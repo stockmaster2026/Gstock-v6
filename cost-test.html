@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>成本區研究 v0.1</title>
+<title>成本區研究 v0.2</title>
 <style>
 :root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--lead:#00d4a8;--accent:#ffd166;--warn:#f7c948;--bad:#ff6b6b;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -19,13 +19,13 @@ table{width:100%;border-collapse:collapse;font-size:.76rem}td{padding:5px 4px;bo
 ul{margin-left:18px;font-size:.8rem;line-height:1.8}
 details{margin-top:8px;font-size:.8rem}summary{cursor:pointer;color:var(--accent);padding:4px 0}
 </style></head><body>
-<h1>🎯 成本區研究 v0.1</h1>
+<h1>🎯 成本區研究 v0.2</h1>
 <div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。</div>
 <div class="ctl"><input id="tk" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="輸入股票代號，空白或逗號分開"><button id="lk">快速查詢（現在的成本區）</button></div>
 <div class="ctl"><button id="go">完整回測全部名單（約 2–3 分鐘）</button></div>
 <div id="status">快速查詢只抓你輸入的股票；完整回測會抓全部名單內個股兩年日線。</div><div id="out"></div>
 <script>
-var VER='v0.1';
+var VER='v0.2';
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -205,22 +205,32 @@ function renderBack(R,nStocks,nSamp,last){
 }
 // ═══ 現在的成本區 ═══
 var RES=null;
+var OKD=0.30; // 「算得出來」的門檻：A～E 最高與最低的差 ÷ 中位數 ≤30%（我訂的，沒驗證過）
 function nowCard(tk,X){
-  prep(X); var t=X.c.length-1; if(X.noVol) return '<div class="card"><div class="hd">'+tk+'</div><div class="sub dim">這檔沒有成交量資料，算不出成交量加權的成本。</div></div>';
+  prep(X); var t=X.c.length-1; if(X.noVol) return '<div class="card"><div class="hd">'+tk+'</div><div class="sub dim">這檔沒有成交量資料，<b>沒辦法算成本，決策樹這一格先跳過。</b></div></div>';
   var o=costs(X,t), px=X.c[t], h='<div class="card big"><div class="hd">'+tk+'　現價 '+px.toFixed(2)+'（資料到 '+fmtD(X.d[t])+'）</div>';
+  var pr=[]; ['A','B','C','D','E'].forEach(function(k){ if(o[k].p!=null) pr.push({k:k,p:o[k].p}); }); pr.sort(function(x,y){return x.p-y.p;});
+  var dd=o.disp, ok=(pr.length>=3&&dd!=null&&dd<=OKD), z=o.Z.p;
+  if(ok){ var lo=pr[0].p, hi=pr[pr.length-1].p, mid=(z!=null?z:o.E.p), gm=px/mid-1;
+    h+='<div class="verdict" style="font-size:1.25rem;margin:8px 0">可以約略估算：<b>最可能的成本範圍 '+lo.toFixed(2)+' ～ '+hi.toFixed(2)+'</b></div>';
+    h+='<div class="sub">白話：幾種算法算出來的價格差不多（最高與最低只差 '+(dd*100).toFixed(0)+'%），所以可以抓一個範圍。現價 '+px.toFixed(2)+' 比範圍中間（'+mid.toFixed(2)+'）'+(gm>=0?'高':'低')+' <b>'+Math.abs(gm*100).toFixed(1)+'%</b>，決策樹這一題選「<b>'+BN[bk(gm)]+'</b>」。'+(px<lo?'現價在範圍下方，表示這批人現在是虧的。':(px>hi?'現價在範圍上方，表示這批人現在是賺的。':'現價就在範圍裡面。'))+'</div>';
+    if(RES){ var d=RES.defs.Z, g=d.G[bk(gm)]; h+='<div class="sub">歷史對照：同一格的時間點 '+g.n+' 個，20 天後中位數 '+sgn(g.m)+'，20 天內碰到 −8% 的比例 '+pp(g.stop)+'（全部樣本平常是 '+sgn(RES.base.m)+'、'+pp(RES.base.stop)+'）。</div>'; }
+    else h+='<div class="sub dim">還沒跑完整回測，所以沒有歷史對照；跑完之後這裡會多一行。</div>';
+  } else {
+    h+='<div class="verdict" style="font-size:1.25rem;margin:8px 0"><b>沒辦法算出可靠的成本，決策樹這一格先跳過。</b></div>';
+    var why=(pr.length<3?'有算出來的價格不到 3 個。':'幾種算法算出來的價格差太多（最高與最低差了 '+(dd*100).toFixed(0)+'%），代表買的人分成不同批，沒有一個大家都在買的價位。');
+    h+='<div class="sub">白話：'+why;
+    if(pr.length>=3){ var bi=0,br=0,i; for(i=0;i<pr.length-1;i++){ var r=pr[i+1].p/pr[i].p; if(r>br){br=r;bi=i;} }
+      if(br>=1.3){ var g1=pr.slice(0,bi+1), g2=pr.slice(bi+1); var f=function(g){ return g[0].p.toFixed(2)+'～'+g[g.length-1].p.toFixed(2)+'（'+g.map(function(x){return x.k;}).join('、')+'）'; };
+        h+='要硬看的話，大概分成兩群：一群約 <b>'+f(g1)+'</b>，另一群約 <b>'+f(g2)+'</b>。兩群中間沒有人買，所以不要拿中間值當成本。'; } }
+    h+='</div>'; }
   var rows=DEFS.map(function(D){ var r=o[D.k], p=r.p; var when='';
     if(D.k==='A'||D.k==='B'||D.k==='C'||D.k==='D') when=(r.i!=null?'從 '+fmtMD(X.d[r.i])+' 起算':'沒有符合條件的日子');
     if(D.k==='E') when=(o.E.p!=null?'價值區（約 70% 成交量）'+o.E.val.toFixed(2)+'～'+o.E.vah.toFixed(2):'');
-    if(D.k==='F') when=(o.F.fb?'沒有放量突破，用一年最低價':'第一個放量突破 '+fmtMD(X.d[o.F.i])+' 前 20 天的平均');
+    if(D.k==='F') when=(o.F.fb?'沒有放量突破，用一年最低價（這不是成本，忽略）':'第一個放量突破 '+fmtMD(X.d[o.F.i])+' 前 20 天的平均');
     if(D.k==='Z') when='A～D 的中位數';
     var g=(p!=null)?(px/p-1)*100:null; return '<tr><td><b>'+D.s+'</b></td><td>'+(p!=null?p.toFixed(2):'—')+'</td><td>'+(g==null?'—':'<b>'+sgn(g)+'</b>')+'</td><td class="dim">'+when+'</td></tr>'; }).join('');
-  h+='<div style="overflow-x:auto"><table><tr class="th"><td>算法</td><td>成本價</td><td>現價比成本高</td><td>說明</td></tr>'+rows+'</table></div>';
-  var z=o.Z.p, gz=z?(px/z-1):null;
-  if(z!=null){ var pr=['A','B','C','D','E'].map(function(k){return o[k].p;}).filter(function(x){return x!=null;}), lo=Math.min.apply(null,pr), hi=Math.max.apply(null,pr);
-    h+='<div class="verdict" style="font-size:1rem;margin-top:8px">成本區大約 <b>'+lo.toFixed(2)+'～'+hi.toFixed(2)+'</b>（中位數 '+z.toFixed(2)+'），現價比中位數高 <b>'+sgn(gz*100)+'</b>，落在決策樹的「'+BN[bk(gz)]+'」這一格。</div>';
-    var dd=o.disp; h+='<div class="sub">白話：'+(dd==null?'有算出來的價格不到 3 個，成本不確定。':(dd<=0.10?'幾種算法算出來的價格最高與最低只差 '+(dd*100).toFixed(0)+'%，彼此靠得近，成本區比較可信。':'幾種算法算出來的價格最高與最低差了 '+(dd*100).toFixed(0)+'%，分得很散，<b>成本不確定</b>，決策樹這一題不要看得太重。'))+'</div>';
-    if(RES){ var d=RES.defs.Z, g=d.G[bk(gz)]; h+='<div class="sub">歷史對照（用成本區 Z）：同一格的時間點 '+g.n+' 個，20 天後中位數 '+sgn(g.m)+'，20 天內碰到 −8% 的比例 '+pp(g.stop)+'（全部樣本平常是 '+sgn(RES.base.m)+'、'+pp(RES.base.stop)+'）。</div>'; }
-    else h+='<div class="sub dim">還沒跑完整回測，所以沒有歷史對照；跑完之後這裡會多一行。</div>'; }
+  h+='<details><summary>點開看每種算法的明細</summary><div style="overflow-x:auto"><table><tr class="th"><td>算法</td><td>成本價</td><td>現價比成本高</td><td>說明</td></tr>'+rows+'</table></div></details>';
   return h+'</div>';
 }
 // ═══ 流程 ═══
