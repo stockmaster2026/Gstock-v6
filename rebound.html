@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>跌深反彈研究 v0.10</title>
+<title>跌深反彈研究 v0.12</title>
 <style>
 :root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--lead:#00d4a8;--accent:#ffd166;--warn:#f7c948;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -18,8 +18,8 @@ input#tk{flex:1;min-width:200px;background:var(--card);color:var(--text);border:
 table{width:100%;border-collapse:collapse;font-size:.78rem}td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}tr.th td{color:var(--dim)}
 ul{margin-left:18px;font-size:.8rem;line-height:1.8}
 </style></head><body>
-<h1>📉➡📈 跌深反彈研究 v0.10</h1>
-<div class="sub dim">問題：股票先跌了一大段、RRG 剛從弱勢轉到「改善」，之後通常會彈多少？最差會跌多少？用的是 rrg.html、dwell.html 同一套引擎（日線、平滑 5 天）、同一份板塊名單，往回看每一次。這是參考用的統計，不是買賣訊號，也不是目標價預測。</div>
+<h1>📉➡📈 跌深反彈研究 v0.12</h1>
+<div class="sub dim">問題：股票先跌了一大段、RRG 剛從弱勢轉到「改善」，之後通常會彈多少？最差會跌多少？用的是 rrg.html、dwell.html 同一套引擎（日線、平滑 5 天）、同一份板塊名單，往回看每一次。這是參考用的統計，不是買賣訊號，也不是目標價預測。<br><b>v0.11 新增：</b>⓪ 大盤現在是反彈第幾天；每一檔標出低點日期、反彈第幾天、站上 5／10／20 日線的日期；⑦⑧⑨ 回測「第幾天進場」「站上均線之後」「反彈高點通常出現在第幾天」。<br><b>v0.12 新增：</b>「可以開始關注」三關檢查（名單廣度／低點守住／底部墊高）、大盤 50·200 日線與跟進日放寬檢查、每檔「底部有沒有墊高」、⑩ 底部墊高之後進場回測、⑪ 名單廣度翻多的歷史紀錄。</div>
 <div class="ctl"><input id="tk" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="輸入股票代號，空白或逗號分開"><button id="lk">快速查詢（幾秒）</button></div>
 <div class="ctl"><button id="go">完整分析全部名單（約 2–3 分鐘）</button></div>
 <div id="status">按「開始分析」會抓全部名單內個股兩年日線。</div><div id="out"></div>
@@ -251,13 +251,13 @@ function el(id){return document.getElementById(id);}
 function dayKey(ts){return Math.floor(ts/86400);}
 function alignPair(secPx,benchPx){
   var map={},i; for(i=0;i<benchPx.dates.length;i++) map[dayKey(benchPx.dates[i])]=benchPx.closes[i];
-  var A=[],B=[],D=[]; for(i=0;i<secPx.dates.length;i++){ var v=map[dayKey(secPx.dates[i])]; if(v===undefined) continue; A.push(secPx.closes[i]); B.push(v); D.push(secPx.dates[i]); }
-  return {sec:A,bench:B,dates:D};
+  var A=[],B=[],D=[],VV=[]; for(i=0;i<secPx.dates.length;i++){ var v=map[dayKey(secPx.dates[i])]; if(v===undefined) continue; A.push(secPx.closes[i]); B.push(v); D.push(secPx.dates[i]); VV.push(secPx.vols?secPx.vols[i]:null); }
+  return {sec:A,bench:B,dates:D,vol:VV};
 }
 function med(a){ if(!a.length) return null; a=a.slice().sort(function(x,y){return x-y;}); var m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; }
 function pct(a,p){ if(!a.length) return null; a=a.slice().sort(function(x,y){return x-y;}); var k=(a.length-1)*p, f=Math.floor(k), c=Math.ceil(k); return a[f]+(a[c]-a[f])*(k-f); }
 function fmtD(ts){ var d=new Date(ts*1000); return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
-var VER='v0.10';
+var VER='v0.12';
 var WATCH_DEF='AXTI AAOI AEHR', FB={ctl:{p:[0.55,0.52,0.43],n20:255,w20:-10.9},a:{p:[0.57,0.48,0.40],n20:546,w20:-17.4},b:{p:[0.48,0.38,0.26],n20:501,w20:-21.5},c:{p:[0.37,0.24,0.15],n20:101,w20:-20.6}}, QN={L:'領先',W:'轉弱',G:'弱勢',I:'改善'};
 var BINS=[{k:'ctl',n:'一般回檔（跌幅小於 15%，對照組）',lo:0,hi:0.15},{k:'a',n:'跌幅 15～30%',lo:0.15,hi:0.30},{k:'b',n:'跌幅 30～50%',lo:0.30,hi:0.50},{k:'c',n:'跌幅 50% 以上',lo:0.50,hi:9}];
 var STOPS=[0.05,0.08,0.10], LEVELS=[0.382,0.5,0.618], FWD=20;
@@ -272,7 +272,296 @@ function refWin(C,ia){ // 前 60 根的高點 H、低點 T（要先高後低才�
   if(ia<59) return null; var H=-1,hi=-1,T=1e18,ti=-1; for(var z=ia-59;z<=ia;z++){ if(C[z]>H){H=C[z];hi=z;} if(C[z]<T){T=C[z];ti=z;} }
   if(hi>=ti||H<=T) return null; return {H:H,T:T,hi:hi,ti:ti,D:1-T/H};
 }
-function analyzeOne(secC,benchC,dates){
+
+// ═══ v0.11:【反彈時間軸＋回測】══════════════════════════════════════════════
+//  日期規則（跟 O'Neil 算「反彈嘗試第幾天」一樣）：低點日＝最近 60 天收盤最低的那天；低點的下一個交易日＝反彈第 1 天
+//  （收盤一定比低點高）；之後只要有一天收盤跌破（或等於）低點，這一波就算失敗，低點換成新的、天數重算。
+//  只用收盤價（IBD 看的是盤中低點，會有一點差別）。「低點」要到之後沒被跌破才知道是不是真的，所以天數永遠是「到今天為止」。
+var KS=[1,2,3,5], MAK=[5,10,20], MKT={spy:null,qqq:null};
+function smaSeries(C,k){ var o=new Array(C.length),s0=0,i; for(i=0;i<C.length;i++){ s0+=C[i]; if(i>=k) s0-=C[i-k]; o[i]=(i>=k-1)?s0/k:null; } return o; }
+function fmtMD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function bounceTL(C,M,w){
+  var N=C.length, ti=w.ti, o={ti:ti,lowPx:C[ti],days:N-1-ti,ma:[]};
+  MAK.forEach(function(k){
+    var a=M[k], px=C[N-1], j, first=-1, lastAbove=-1, streak=0;
+    for(j=ti+1;j<N;j++){ if(a[j]!=null&&C[j]>a[j]){ if(first<0) first=j; lastAbove=j; } }
+    var now=(a[N-1]!=null&&px>a[N-1]);
+    if(now){ for(j=N-1;j>ti&&a[j]!=null&&C[j]>a[j];j--) streak++; }
+    o.ma.push({k:k,first:first,lastAbove:lastAbove,now:now,streak:streak,dist:(a[N-1]!=null)?(px/a[N-1]-1)*100:null});
+  });
+  return o;
+}
+function tlBlock(C,D,M,w){
+  if(!D||!M) return '';
+  var T=bounceTL(C,M,w), h='', head;
+  if(T.days===0) head='今天收盤就是這一段的最低點（'+fmtMD(D[T.ti])+'，'+T.lowPx.toFixed(2)+'），還沒有反彈日。如果下一個交易日收盤比它高，那天就是「反彈第 1 天」。';
+  else head='低點 <b>'+fmtMD(D[T.ti])+'</b>（收盤 '+T.lowPx.toFixed(2)+'）→ 反彈第 1 天是 <b>'+fmtMD(D[T.ti+1])+'</b> → 今天是<b>第 '+T.days+' 天</b>。之後只要有一天收盤跌破 '+T.lowPx.toFixed(2)+'，這一波算失敗、天數重算。';
+  h+='<div class="sub"><b>反彈時間軸</b>　'+head+'</div>';
+  if(T.days===0) return h;
+  var rows=T.ma.map(function(m){ var cell;
+    if(m.first<0) cell='<span class="dim">還沒站上</span>（現價離 '+m.k+' 日線 '+sgn(m.dist)+'）';
+    else if(m.now) cell='<b style="color:var(--lead)">'+fmtMD(D[m.first])+' 站上</b>，目前在上面 '+sgn(m.dist)+'（已連續 '+m.streak+' 天）';
+    else cell=fmtMD(D[m.first])+' 站上過，<b style="color:#ff6b6b">'+fmtMD(D[m.lastAbove])+' 之後又跌回下面</b>（現在離線 '+sgn(m.dist)+'）';
+    return '<tr><td><b>'+m.k+' 日線</b></td><td>'+cell+'</td></tr>'; }).join('');
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td>均線</td><td>低點之後第一次收盤站上它的日子　／　現在</td></tr>'+rows+'</table></div>';
+  var a=T.ma.map(function(m){return m.now;}), cnt=a.filter(function(x){return x;}).length, rd;
+  if(cnt===0) rd='三條線（5、10、20 日）都還在上面沒站上：只是從低點彈起來，還沒站穩。';
+  else if(a[0]&&!a[1]&&!a[2]) rd='只站上 5 日線：短線有反彈，離轉強還有距離，下一個要看 10 日線。';
+  else if(a[0]&&a[1]&&!a[2]) rd='站上 5、10 日線，20 日線還沒：反彈有一定力道，20 日線是下一個考驗。';
+  else if(cnt===3) rd='三條線都站上了：這波反彈已經走了一段，接下來要看會不會又跌回低點。';
+  else rd='目前站在 '+T.ma.filter(function(m){return m.now;}).map(function(m){return m.k;}).join('、')+' 日線上面，不是標準的 5→10→20 順序（例如又跌回短線下面），表示短線在拉鋸。';
+  h+='<div class="sub">白話：'+rd.replace('還在上面沒站上','還在股價上方、沒站上')+'<span class="dim">（這是常見讀法，不是驗證過的規則，回測看 ⑦⑧。）</span></div>';
+  return h;
+}
+function tlCell(P){
+  if(!P||!P.C||!P.M) return '—'; var w=refWin(P.C,P.C.length-1); if(!w) return '—';
+  var T=bounceTL(P.C,P.M,w); if(T.days===0) return '<span class="dim">今天是低點</span>';
+  return '第 '+T.days+' 天<div class="dim" style="font-size:.7rem">低點 '+fmtMD(P.dates[T.ti])+'<br>'+T.ma.map(function(m){return m.k+(m.now?'✓':'✗');}).join(' ')+'</div>';
+}
+// ── 價格型「低點事件」：當天是最近 60 天收盤最低、前面從高點跌 ≥20%。只用當天以前的資料判斷，進場價與之後走勢都在低點之後。──
+function fwdStats(C,e0,low){
+  var N=C.length, e=C[e0], o={}, z;
+  if(e0+5<N) o.r5=(C[e0+5]/e-1)*100;
+  if(e0+10<N){ var mn=1e9, br=false; for(z=e0+1;z<=e0+10;z++){ if(C[z]<mn) mn=C[z]; if(C[z]<=low) br=true; } o.r10=(C[e0+10]/e-1)*100; o.mae10=(mn/e-1)*100; o.br10=br; }
+  return o;
+}
+function lowEvents(C,D,MM){
+  var N=C.length, out=[], i, z;
+  for(i=59;i<N-1;i++){
+    var w=refWin(C,i); if(!w||w.ti!==i||w.D<0.20) continue;
+    var low=C[i], uc=1e9; for(z=i+1;z<N;z++){ if(C[z]<=low){ uc=z-i; break; } }
+    var ev={i:i,date:D[i],D:w.D,uc:uc,obs:N-1-i,days:{},ma:{}};
+    KS.forEach(function(k){ if(i+k<N&&uc>k){ var f=fwdStats(C,i+k,low); f.date=D[i+k]; ev.days[k]=f; } });
+    MAK.forEach(function(k){ var a=MM[k], j; for(j=i+1;j<N;j++){ if(C[j]<=low) break; if(a[j]!=null&&C[j]>a[j]){ var f=fwdStats(C,j,low); f.d=j-i; f.date=D[j]; if(j+3<N) f.hold3=(a[j+3]!=null&&C[j+3]>a[j+3]); ev.ma[k]=f; break; } } });
+    var hr=hlow(C,i); ev.hlb=(hr.b!=null); if(hr.hl&&hr.hl.cj<N){ var ff=fwdStats(C,hr.hl.cj,hr.hl.px); ff.date=D[hr.hl.cj]; ff.d=hr.hl.cj-i; ev.hl=ff; }
+    if(i+20<N){ var mx=-1, md=0; for(z=1;z<=20;z++){ if(C[i+z]>mx){ mx=C[i+z]; md=z; } } ev.pk={day:md,up:(mx/low-1)*100,a1:uc>1}; }
+    out.push(ev);
+  }
+  return out;
+}
+function aggLow(all,minD){
+  var evs=all.filter(function(e){return e.D>=minD;}), R={n0:evs.length,days:{},ma:{},pk:null};
+  var ds=evs.map(function(e){return e.date;}).sort(function(a,b){return a-b;}), mid=ds.length?ds[ds.length>>1]:0;
+  function mm(arr,key){ return med(arr.map(function(f){return f[key];})); }
+  function grp(list){
+    var l10=list.filter(function(f){return f.r10!=null;}), l5=list.filter(function(f){return f.r5!=null;});
+    var a=l10.filter(function(f){return f.date<mid;}), b=l10.filter(function(f){return f.date>=mid;});
+    return {n:list.length,n10:l10.length,r5:mm(l5,'r5'),r10:mm(l10,'r10'),win:l10.length?l10.filter(function(f){return f.r10>0;}).length/l10.length:null,
+            br:l10.length?l10.filter(function(f){return f.br10;}).length/l10.length:null,p10:pct(l10.map(function(f){return f.mae10;}),0.1),h1:mm(a,'r10'),h2:mm(b,'r10'),nh1:a.length,nh2:b.length};
+  }
+  KS.forEach(function(k){
+    var tot=evs.filter(function(e){return e.obs>=k;}), al=tot.filter(function(e){return e.uc>k;});
+    var g=grp(al.map(function(e){return e.days[k];})); g.surv=tot.length?al.length/tot.length:null; g.nTot=tot.length; R.days[k]=g;
+  });
+  MAK.forEach(function(k){
+    var list=evs.filter(function(e){return e.ma[k];}).map(function(e){return e.ma[k];}), g=grp(list), h3=list.filter(function(f){return f.hold3!=null;});
+    g.hold3=h3.length?h3.filter(function(f){return f.hold3;}).length/h3.length:null; g.nh3=h3.length; g.dayMed=med(list.map(function(f){return f.d;})); R.ma[k]=g;
+  });
+  var pk=evs.filter(function(e){return e.pk&&e.pk.a1;}).map(function(e){return e.pk;});
+  function sh(f){ return pk.length?pk.filter(f).length/pk.length:null; }
+  R.pk={n:pk.length,med:med(pk.map(function(p){return p.day;})),le3:sh(function(p){return p.day<=3;}),le5:sh(function(p){return p.day<=5;}),le10:sh(function(p){return p.day<=10;}),up:med(pk.map(function(p){return p.up;}))};
+  var evb=evs.filter(function(e){return e.obs>=20&&e.hlb;}), evh=evb.filter(function(e){return e.hl;});
+  var gl=grp(evh.map(function(e){return e.hl;})); gl.nB=evb.length; gl.nH=evh.length; gl.share=evb.length?evh.length/evb.length:null; gl.dayMed=med(evh.map(function(e){return e.hl.d;})); R.hl=gl;
+  return R;
+}
+function cellR(g){ return g.n10?('<b>'+sgn(g.r10)+'</b>'):'—'; }
+function lowCards(per){
+  var all=[]; Object.keys(per).forEach(function(t){ (per[t].lw||[]).forEach(function(e){ all.push(e); }); });
+  var hd='<div class="card"><div class="hd">⑦⑧⑨ ';
+  if(all.length<30) return hd+'反彈第幾天、站上均線的回測</div><div class="sub">「最近 60 天收盤最低、前面跌超過 20%」的日子只有 '+all.length+' 次（不到 30），沒辦法統計。</div></div>';
+  var A=aggLow(all,0.20), B=aggLow(all,0.30), h='';
+  // ⑦ 第 N 天進場
+  function drow(lab,R,k){ var g=R.days[k]; return '<tr><td>'+lab+'</td><td>第 '+k+' 天</td><td>'+g.n+'</td><td>'+pp(g.surv)+'</td><td>'+sgn(g.r5)+'</td><td>'+cellR(g)+'</td><td>'+pp(g.win)+'</td><td>'+pp(g.br)+'</td><td>'+sgn(g.p10)+'</td><td>'+sgn(g.h1)+' ／ '+sgn(g.h2)+'</td></tr>'; }
+  h+='<div class="card"><div class="hd">⑦ 反彈第 1／2／3／5 天才進場，結果有差嗎？（價格型：先跌 ≥20%、收盤創 60 天新低的日子）</div><div style="overflow-x:auto"><table><tr class="th"><td>前面跌幅</td><td>進場日</td><td>事件數（那天低點還沒被跌破）</td><td>低點撐到那天的比例</td><td>5 天後中位數</td><td>10 天後中位數</td><td>10 天後賺錢的比例</td><td>10 天內又跌破這個低點</td><td>最差 1 成（10 天內最低）</td><td>10 天後：前半段 ／ 後半段</td></tr>'
+    +KS.map(function(k){return drow('≥20%',A,k);}).join('')+KS.map(function(k){return drow('≥30%',B,k);}).join('')+'</table></div>';
+  function readDays(R,lab){ var ks=KS.filter(function(k){return R.days[k]&&R.days[k].r10!=null;}); if(ks.length<2) return '';
+    var vals=ks.map(function(k){return R.days[k].r10;}), mx=Math.max.apply(null,vals), mn=Math.min.apply(null,vals);
+    var s=lab+'：第 '+ks.join('／')+' 天進場，10 天後中位數分別是 '+ks.map(function(k){return sgn(R.days[k].r10);}).join('／')+'；';
+    if(mx-mn<1) s+='差距不到 1 個百分點，看不出哪一天進場比較好。';
+    else { var bk=ks[vals.indexOf(mx)], g=R.days[bk]; s+='最高的是第 '+bk+' 天（'+sgn(mx)+'），前半段 '+sgn(g.h1)+'、後半段 '+sgn(g.h2)+'，兩段不一致就不要當真。'; }
+    return s; }
+  var g1=A.days[1], g5=A.days[5];
+  h+='<div class="sub"><b>白話</b>：這些日子都是「收盤創 60 天新低」，看起來像低點，但<b>'+(g1&&g1.surv!=null?'只有 '+pp(g1.surv)+' 的低點撐到隔天、撐到第 5 天的只剩 '+pp(g5.surv):'')+'</b>——其他的隔天或幾天內又收得更低，等於「第一天反彈」常常不是真的底。進場後 10 天內又跌破那個低點的比例在「10 天內又跌破」那一欄。'
+    +'<br>'+readDays(A,'跌幅 ≥20%')+'<br>'+readDays(B,'跌幅 ≥30%')+'</div>'
+    +'<div class="sub dim">怎麼讀：每一列是「在低點之後第 k 天收盤進場，而且低點到那天都沒被跌破」。這樣的條件是當天就看得到的，沒有偷看後面。同一波下跌常有好幾天連續創新低，每一個「新低」都算一次，所以事件不是獨立的；大盤同一天一起見底也會讓很多檔同時出現。前半／後半是依事件日期的中位數切開。門檻（20%、60 天、收盤價）都是我訂的。</div></div>';
+  // ⑧ 站上均線
+  function mrow(lab,R,k){ var g=R.ma[k]; return '<tr><td>'+lab+'</td><td>'+k+' 日線</td><td>'+g.n+'</td><td>低點後第 '+(g.dayMed==null?'—':g.dayMed)+' 天</td><td>'+pp(g.hold3)+'</td><td>'+sgn(g.r5)+'</td><td>'+cellR(g)+'</td><td>'+pp(g.win)+'</td><td>'+pp(g.br)+'</td><td>'+sgn(g.h1)+' ／ '+sgn(g.h2)+'</td></tr>'; }
+  h+='<div class="card"><div class="hd">⑧ 第一次收盤站上 5／10／20 日線那天進場，之後怎麼走？（低點到那天都沒被跌破）</div><div style="overflow-x:auto"><table><tr class="th"><td>前面跌幅</td><td>站上哪條線</td><td>事件數</td><td>通常是低點後第幾天</td><td>站上後第 3 天收盤還在線上</td><td>5 天後中位數</td><td>10 天後中位數</td><td>10 天後賺錢的比例</td><td>10 天內又跌破低點</td><td>10 天後：前半段 ／ 後半段</td></tr>'
+    +MAK.map(function(k){return mrow('≥20%',A,k);}).join('')+MAK.map(function(k){return mrow('≥30%',B,k);}).join('')+'</table></div>';
+  var m5=A.ma[5], m10=A.ma[10], m20=A.ma[20];
+  h+='<div class="sub"><b>白話</b>：站上 5／10／20 日線那天進場，10 天後中位數是 '+sgn(m5.r10)+'／'+sgn(m10.r10)+'／'+sgn(m20.r10)+'（跌幅 ≥20% 那組）；站上後第 3 天還在線上的比例是 '+pp(m5.hold3)+'／'+pp(m10.hold3)+'／'+pp(m20.hold3)+'——比例越低，代表「站上」越常是假動作，一兩天就掉回去。'
+    +((Math.max(m5.r10,m10.r10,m20.r10)-Math.min(m5.r10,m10.r10,m20.r10))<1?'三條線的 10 天結果差不到 1 個百分點，看不出等到站上哪一條才進場比較好。':'')+'</div>'
+    +'<div class="sub dim">注意：站上均線那天已經離低點好幾天，價格通常已經彈了一段；這裡的報酬是從站上那天的收盤開始算，不是從低點。事件不獨立、倖存者偏差、門檻是我訂的，同 ⑦。</div></div>';
+  // ⑨ 反彈高點在第幾天
+  function prow(lab,R){ var p=R.pk; return '<tr><td>'+lab+'</td><td>'+p.n+'</td><td><b>第 '+(p.med==null?'—':p.med)+' 天</b></td><td>'+pp(p.le3)+'</td><td>'+pp(p.le5)+'</td><td>'+pp(p.le10)+'</td><td>'+sgn(p.up)+'</td></tr>'; }
+  h+='<div class="card"><div class="hd">⑨ 反彈的最高點通常出現在低點後第幾天？（低點後 20 天內收盤最高的那天）</div><div style="overflow-x:auto"><table><tr class="th"><td>前面跌幅</td><td>事件數（低點撐過第 1 天）</td><td>最高點中位數出現在</td><td>第 3 天內就到頂</td><td>第 5 天內</td><td>第 10 天內</td><td>20 天內最高彈（中位數）</td></tr>'+prow('≥20%',A)+prow('≥30%',B)+'</table></div>'
+    +'<div class="sub"><b>白話</b>：反彈的最高點（中位數）落在低點後第 '+(A.pk.med==null?'—':A.pk.med)+' 天；有 '+pp(A.pk.le3)+' 的反彈在 3 天內就到頂、'+pp(A.pk.le5)+' 在 5 天內到頂。這是你問的「反彈好像只有三天」的答案：看這一欄就知道有多少比例真的是幾天就結束。</div>'
+    +'<div class="sub dim">只算低點撐過第 1 天的事件；20 天內最高那天可能發生在低點被跌破之後，所以不等於「一路沒跌破的反彈」。</div></div>';
+  function hrow(lab,R){ var g=R.hl; return '<tr><td>'+lab+'</td><td>'+g.nB+'</td><td>'+g.nH+'（'+pp(g.share)+'）</td><td>低點後第 '+(g.dayMed==null?'—':g.dayMed)+' 天</td><td>'+sgn(g.r5)+'</td><td>'+cellR(g)+'</td><td>'+pp(g.win)+'</td><td>'+pp(g.br)+'</td><td>'+sgn(g.p10)+'</td><td>'+sgn(g.h1)+' ／ '+sgn(g.h2)+'</td></tr>'; }
+  h+='<div class="card"><div class="hd">⑩ 底部墊高（回檔後的低點比前低高）確認的那天進場，之後怎麼走？</div><div style="overflow-x:auto"><table><tr class="th"><td>前面跌幅</td><td>有彈起 ≥5% 的事件（至少觀察 20 天）</td><td>其中出現墊高的底</td><td>通常在</td><td>5 天後中位數</td><td>10 天後中位數</td><td>10 天後賺錢的比例</td><td>10 天內又跌破這個墊高的底</td><td>最差 1 成（10 天內最低）</td><td>10 天後：前半段 ／ 後半段</td></tr>'
+    +hrow('≥20%',A)+hrow('≥30%',B)+'</table></div>';
+  var hA=A.hl, d5=A.days[5], m20=A.ma[20];
+  h+='<div class="sub"><b>白話</b>：低點之後有彈起 5% 的股票裡，有 '+pp(hA.share)+' 後來出現「墊高的底」（至少觀察 20 天），其他的是一路彈沒回檔，或是回檔時又跌破低點。墊高確認那天進場，10 天後中位數是 '+sgn(hA.r10)+'；對照：低點後第 5 天進場是 '+sgn(d5.r10)+'、站上 20 日線進場是 '+sgn(m20.r10)+'。'
+    +((hA.r10!=null&&d5.r10!=null&&m20.r10!=null)?(Math.max(hA.r10,d5.r10,m20.r10)-Math.min(hA.r10,d5.r10,m20.r10)<1?'三者差距不到 1 個百分點，看不出等墊高才進場有比較好。':'三者有差距，但要看前半段／後半段是否同方向，不一致就不要當真。'):'')+'</div>'
+    +'<div class="sub dim">墊高的定義見每檔卡片：低點後彈 ≥5%、回檔 ≥3%、新低點比前低高 ≥1%，前後各 2 天沒有更低（所以進場日要等 2 天才確認）。這是「已經發生」的條件，進場日只用當天以前的資料。事件不獨立、倖存者偏差、門檻是我訂的，同 ⑦。</div></div>';
+  return h;
+}
+// ── 大盤：反彈嘗試第幾天＋確認日（O'Neil Follow-Through Day）──
+function mktCard(){
+  var h='<div class="card big"><div class="hd">⓪ 大盤現在是「反彈第幾天」？（用 O\'Neil 算反彈嘗試的方式）</div>', any=false;
+  [['SPY（標普 500）',MKT.spy],['QQQ（那斯達克 100）',MKT.qqq]].forEach(function(x){
+    var px=x[1]; if(!px||!px.dates||!px.closes||px.dates.length!==px.closes.length) return; any=true;
+    var C=px.closes, D=px.dates, V=px.vols||[], N=C.length, w=refWin(C,N-1);
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><b style="font-size:1.05rem">'+x[0]+'</b>　收盤 '+C[N-1].toFixed(2)+' <span class="dim">（資料到 '+fmtD(D[N-1])+'）</span>';
+    if(!w){ h+='<div class="sub dim">最近 60 個交易日沒有「先高後低」的一段（走勢向上或剛創高），不算在回檔中。</div></div>'; return; }
+    h+='<div class="sub">最近 60 天：高點 '+w.H.toFixed(2)+'（'+fmtMD(D[w.hi])+'）→ 低點 '+w.T.toFixed(2)+'（'+fmtMD(D[w.ti])+'），<b>跌了 '+(w.D*100).toFixed(1)+'%</b>。</div>';
+    var M={5:smaSeries(C,5),10:smaSeries(C,10),20:smaSeries(C,20)};
+    h+=tlBlock(C,D,M,w);
+    var days=N-1-w.ti, ftd=[], j;
+    for(j=w.ti+4;j<N;j++){ if(C[j]/C[j-1]-1>=0.0125&&V[j]!=null&&V[j-1]!=null&&V[j]>V[j-1]) ftd.push(j); }
+    if(days===0) h+='<div class="sub">今天就是這一波的收盤最低點，還沒開始算反彈天數。</div>';
+    else if(ftd.length){ var f=ftd[0]; h+='<div class="sub"><b style="color:var(--lead)">已出現「確認日」</b>：'+fmtMD(D[f])+'（反彈第 '+(f-w.ti)+' 天，當天漲 '+((C[f]/C[f-1]-1)*100).toFixed(1)+'%、成交量比前一天大）'+(ftd.length>1?'；之後還有 '+(ftd.length-1)+' 次類似的日子':'')+'。</div>'; }
+    else h+='<div class="sub">'+(days<4?'今天才第 '+days+' 天，還沒到第 4 天（確認日最早從第 4 天算起）。':'第 4 天起（今天第 '+days+' 天）還沒有「漲 ≥1.25%、而且成交量比前一天大」的日子，所以還沒有確認。')+'</div>';
+    h+=mktExtra(C,D,V,w,N);
+    h+='</div>';
+  });
+  if(!any) h+='<div class="sub dim">這次沒有抓到大盤的日期資料，略過。</div>';
+  h+='<div class="sub dim">規則出處：O\'Neil《How to Make Money in Stocks》與 IBD——低點後第一個收盤上漲的日子＝反彈第 1 天；跌破低點就失敗、重算；第 4 天起，大盤漲幅達門檻、且成交量比前一天大＝「確認日」（Follow-Through Day），通常說第 4～7 天最有意義；不保證反彈會持續。漲幅門檻歷史上用過 1%～1.7%，我取近年常見的 1.25%；我用收盤價判斷低點是否被跌破，IBD 看盤中低點，會有一點差別。這是大盤的訊號，不是個股的買進訊號。</div></div>';
+  return h;
+}
+
+// ═══ v0.12:【底部墊高、名單廣度、三關檢查】══════════════════════════════════════
+//  「底部墊高」我的定義（全是我訂的、沒驗證過）：低點之後收盤彈起 ≥5%；之後回檔 ≥3%；回檔的最低收盤比前一個低點高 ≥1%；
+//  而且那個最低點前後各 2 天收盤都沒有更低（所以要等 2 天才確認）；中間沒有任何一天收盤跌破前一個低點。
+function hlow(C,i){
+  var N=C.length, low=C[i], uc=N, j, b=-1, p, z, z0, Hp, mn;
+  for(j=i+1;j<N;j++){ if(C[j]<=low){ uc=j; break; } }
+  for(j=i+1;j<uc;j++){ if(C[j]>=low*1.05){ b=j; break; } }
+  var res={uc:(uc<N?uc:null),b:(b<0?null:b),hl:null};
+  if(b<0) return res;
+  for(p=b+1;p+2<N&&p+2<uc;p++){
+    mn=true; z0=Math.max(p-2,i+1); for(z=z0;z<=p+2;z++){ if(C[z]<C[p]){ mn=false; break; } }
+    if(!mn) continue;
+    Hp=-1; for(z=b;z<=p;z++){ if(C[z]>Hp) Hp=C[z]; }
+    if(C[p]>low*1.01&&C[p]<=Hp*0.97){ res.hl={j:p,cj:p+2,px:C[p],H:Hp}; break; }
+  }
+  return res;
+}
+function hlBrk(C,q){ for(var k=q.cj+1;k<C.length;k++){ if(C[k]<q.px) return k; } return -1; }
+function hlBlock(C,D,w){
+  var N=C.length, ti=w.ti; if(N-1-ti<1) return '';
+  var r=hlow(C,ti), h='<div class="sub"><b>底部有沒有墊高</b>　';
+  if(r.b==null) h+='低點之後還沒有任何一天收盤比低點高 5% 以上，談不上「墊高」。';
+  else if(!r.hl) h+='已從低點彈起 5% 以上（'+fmtMD(D[r.b])+'），但還沒有出現「回檔之後的低點比前一個低點高」。要等它回檔、守住、再往上，才算墊高。';
+  else { var q=r.hl, brk=hlBrk(C,q);
+    h+='<b>已形成</b>：'+fmtMD(D[q.j])+' 的低點 '+q.px.toFixed(2)+'，比前面的低點 '+C[ti].toFixed(2)+' 高 '+((q.px/C[ti]-1)*100).toFixed(1)+'%（'+fmtMD(D[q.cj])+' 才確認，要等後面連 2 天沒有更低）。'
+      +(brk>=0?'<b style="color:#ff6b6b">但 '+fmtMD(D[brk])+' 又收在它下面</b>，這個墊高的底失效了。':'到今天還沒有跌破它。'); }
+  h+='<div class="dim" style="font-size:.75rem">白話：第二個低點比第一個高，代表這次回檔的賣壓比上次小。定義：低點後彈 ≥5%、之後回檔 ≥3%、新低點比前低高 ≥1%；全是我訂的，沒驗證過。</div></div>';
+  return h;
+}
+function mktExtra(C,D,V,w,N){
+  var days=N-1-w.ti, h='', px=C[N-1], s50=smaAt(C,N-1,50), s200=smaAt(C,N-1,200), j, g, best=-1;
+  if(days>=1) h+='<div class="sub"><b>低點有沒有守住</b>　'+fmtMD(D[w.ti])+' 的收盤低點 '+w.T.toFixed(2)+'，到今天沒有任何一天收盤跌破它。<span class="dim">（跌破就失敗、天數重算）</span></div>';
+  if(s50) h+='<div class="sub"><b>在不在 50／200 日線之上</b>　50 日線'+(px>s50?'<b>上方</b>':'下方')+' '+sgn((px/s50-1)*100)+(s200?'；200 日線'+(px>s200?'<b>上方</b>':'下方')+' '+sgn((px/s200-1)*100):'')+'。<span class="dim">白話：指數還在這兩條線下面，通常只當作「反彈」，還不算轉成上升趨勢（常見讀法，不是驗證過的規則）。</span></div>';
+  if(days>=4){
+    for(j=N-1;j>=w.ti+4;j--){ if(C[j]/C[j-1]-1>=0.01){ best=j; break; } }
+    if(best<0) h+='<div class="sub"><b>跟進日（門檻放寬到 1%）</b>　第 4 天起還沒有漲 ≥1% 的日子。</div>';
+    else {
+      g=C[best]/C[best-1]-1; var vu=(V[best]!=null&&V[best-1]!=null)?(V[best]>V[best-1]):null, sum=0, c=0, z;
+      for(z=best-20;z<best;z++){ if(z>=0&&V[z]!=null){ sum+=V[z]; c++; } }
+      var lowVol=(V[best]!=null&&c>=10&&V[best]<0.6*sum/c), rd;
+      if(g>=0.0125&&vu) rd='漲幅和量都達標，是標準的跟進日。';
+      else if(vu===false) rd='漲幅有到、量沒到，只能算「接近」，要看之後的交易日有沒有補上。';
+      else if(vu) rd='漲幅在 1%～1.25% 之間、量有放大，要看你採用哪個門檻（各家從 1% 到 1.7% 都有）。';
+      else rd='沒有成交量資料，無法判斷。';
+      h+='<div class="sub"><b>跟進日（門檻放寬到 1%～1.7%）</b>　最近一次是 '+fmtMD(D[best])+'（第 '+(best-w.ti)+' 天），漲 '+(g*100).toFixed(2)+'%，成交量'+(vu==null?'沒有資料':(vu?'比前一天大':'沒有比前一天大'))+'。'
+        +(lowVol?'那天成交量只有近 20 天平均的 '+Math.round(V[best]/(sum/c)*100)+'%，可能是半天市或假日前後，量不能直接跟前一天比。':'')+'<br>白話：'+rd+'</div>';
+    }
+  }
+  h+=hlBlock(C,D,w);
+  return h;
+}
+function breadthStat(per){
+  var tk=Object.keys(per), last=null, B={n:0,up2:0,a5:0,a20:0,a50:0,lead:0,u4:0,d4:0,upV:0,dnV:0,upV1:0,dnV1:0,haveV:0,last:null};
+  tk.forEach(function(t){ if(last==null||per[t].last>last) last=per[t].last; }); B.last=last;
+  tk.forEach(function(t){
+    var P=per[t], C=P.C, N=C.length; if(P.last!==last||N<60) return; B.n++;
+    var r=C[N-1]/C[N-2]-1, r1=C[N-2]/C[N-3]-1;
+    if(r>0&&r1>0) B.up2++;
+    if(P.M[5][N-1]!=null&&C[N-1]>P.M[5][N-1]) B.a5++;
+    if(P.M[20][N-1]!=null&&C[N-1]>P.M[20][N-1]) B.a20++;
+    var s50=smaAt(C,N-1,50); if(s50&&C[N-1]>s50) B.a50++;
+    var hi=-1,q; for(q=N-60;q<N;q++){ if(C[q]>hi) hi=C[q]; }
+    if(s50&&C[N-1]>s50&&C[N-1]>=hi*0.85) B.lead++;
+    if(r>=0.04) B.u4++; if(r<=-0.04) B.d4++;
+    var v=P.V; if(v&&v[N-1]!=null&&v[N-2]!=null){ B.haveV++; if(r>0) B.upV+=v[N-1]*C[N-1]; else if(r<0) B.dnV+=v[N-1]*C[N-1]; if(r1>0) B.upV1+=v[N-2]*C[N-2]; else if(r1<0) B.dnV1+=v[N-2]*C[N-2]; }
+  });
+  return B;
+}
+function gateCard(per){
+  var B=breadthStat(per), sp=MKT.spy, h='<div class="card big"><div class="hd">⓪＋ 「可以開始關注」三關檢查（門檻是我訂的，沒驗證過）</div>';
+  if(!B.n||!sp||!sp.closes||!sp.dates) return h+'<div class="sub dim">資料不足，略過。</div></div>';
+  var C=sp.closes, D=sp.dates, N=C.length, w=refWin(C,N-1), days=w?N-1-w.ti:null, r=(w&&days>=1)?hlow(C,w.ti):null, q=r&&r.hl, brk=q?hlBrk(C,q):-1;
+  var g1=(B.a5/B.n)>=0.5, g2=!!(w&&days>=4), g3=!!(q&&brk<0), cnt=(g1?1:0)+(g2?1:0)+(g3?1:0);
+  var miss=[]; if(!g1) miss.push('名單廣度'); if(!g2) miss.push('低點守住到第 4 天'); if(!g3) miss.push('底部墊高');
+  var verdict=(cnt===3)?'三關都過：可以開始把候選股放進觀察名單（這是「開始關注」，不是買進訊號）':(cnt===2?'還差一關（'+miss[0]+'）：接近，但還不到開始關注':'還早（'+cnt+'／3 關）：先觀察，不用急');
+  h+='<div class="verdict" style="font-size:1.15rem">'+verdict+'</div>';
+  function row(ok,t,x){ return '<tr><td><b>'+(ok?'✓':'✗')+'</b></td><td><b>'+t+'</b></td><td>'+x+'</td></tr>'; }
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td></td><td>關卡</td><td>目前狀況（白話）</td></tr>'
+   +row(g1,'① 名單廣度','你的名單 '+B.n+' 檔裡，站上 5 日線的有 '+pp(B.a5/B.n)+'。門檻 ≥50%：代表多數股票已經在短線均線之上，不是只有少數幾檔在漲。')
+   +row(g2,'② 低點守住到第 4 天', w?(days>=1?'大盤 SPY 低點 '+fmtMD(D[w.ti])+'，今天是反彈第 '+days+' 天，這段時間沒有收盤跌破低點。'+(days>=4?'已經過了第 4 天。':'還沒到第 4 天。'):'今天就是低點，還沒有反彈日。'):'SPY 最近 60 天不在回檔中。')
+   +row(g3,'③ 底部墊高', q?('SPY 在 '+fmtMD(D[q.j])+' 的低點比前低高 '+((q.px/C[w.ti]-1)*100).toFixed(1)+'%（'+fmtMD(D[q.cj])+' 確認）'+(brk>=0?'，但 '+fmtMD(D[brk])+' 又跌破，失效。':'，目前還沒跌破。')):(r&&r.b!=null?'SPY 已從低點彈起 5% 以上，但還沒有回檔後守住、比前低更高的低點。':'SPY 還沒從低點彈起 5% 以上。'))
+   +'</table></div>';
+  var rt=B.dnV>0?B.upV/B.dnV:null, rt1=B.dnV1>0?B.upV1/B.dnV1:null;
+  function t(lab,val,rd){ return '<tr><td>'+lab+'</td><td><b>'+val+'</b></td><td>'+rd+'</td></tr>'; }
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td>名單體溫（資料到 '+fmtD(B.last)+'）</td><td>數字</td><td>白話</td></tr>'
+   +t('連續兩天收紅',pp(B.up2/B.n),B.up2/B.n>=0.4?'超過 4 成的股票連兩天都在漲，反彈有一定的擴散。':'不到 4 成的股票連兩天都在漲，多數股票沒跟上。')
+   +t('站上 5 日線',pp(B.a5/B.n),B.a5/B.n>=0.5?'多數已站上短線均線。':(B.a5/B.n<0.3?'多數還在短線均線下面。':'介於中間，還在拉鋸。'))
+   +t('站上 20 日線',pp(B.a20/B.n),B.a20/B.n>=0.5?'多數已回到中短線之上。':'多數還在 20 日線下面，反彈還沒走到這一關。')
+   +t('站上 50 日線',pp(B.a50/B.n),B.a50/B.n>=0.5?'多數已回到中期均線之上。':'多數還在 50 日線下面，中期趨勢還沒翻。')
+   +t('領漲股數（50 日線上、離 60 天高點不到 15%）',B.lead+' 檔',B.lead/B.n<0.1?'真正強的股票還很少（占名單不到 1 成）。市場很難只靠少數股票的逆勢反彈走太遠。':'已經有一批股票站穩，不是只有彈起來而已。')
+   +t('今天漲 ≥4%／跌 ≥4% 的檔數',B.u4+' 檔／'+B.d4+' 檔',B.u4>B.d4*2?'漲得多的股票遠多於跌得多的，今天明顯有人積極買。':(B.d4>B.u4?'跌得多的比漲得多的還多，賣壓還在。':'兩邊差不多。'))
+   +t('上漲股成交金額 ÷ 下跌股成交金額（今天／前一天）',(rt==null?'—':rt.toFixed(1)+'倍')+'／'+(rt1==null?'—':rt1.toFixed(1)+'倍'),'大於 1 代表上漲的股票成交金額比下跌的大。這只是你名單的近似，不是整個市場的真正上漲量／下跌量（真正的 10 倍門檻看的是全市場），數字會小很多，只看方向。')
+   +'</table></div>';
+  h+='<div class="sub dim">三關的意思：①多數股票有跟上；②大盤低點守住、反彈撐過第 4 天（跟進日最早的日子）；③出現「回檔之後低點比前低高」。三關都過只代表「可以開始關注」，不保證反彈會持續；O\'Neil／Minervini 都說跟進日常常失敗，要看領漲股有沒有出來。這三個門檻（50%、第 4 天、墊高定義）都是我訂的，沒有回測驗證。</div>';
+  // 紀錄：每次完整分析存一筆，之後可以回頭驗證
+  try{
+    var key='rebound_gate_v1', H=JSON.parse(localStorage.getItem(key)||'[]'), dk=fmtD(B.last);
+    H=H.filter(function(x){return x.d!==dk;}); H.push({d:dk,g:[g1?1:0,g2?1:0,g3?1:0],a5:Math.round(B.a5/B.n*100),day:days}); H=H.slice(-30); localStorage.setItem(key,JSON.stringify(H));
+    h+='<div class="sub dim"><b>紀錄</b>（每次完整分析存一筆，只存在這支手機／瀏覽器）：'+H.slice(-8).map(function(x){ return x.d+'｜'+x.g.reduce(function(a,b){return a+b;},0)+'／3 關｜5 日線上 '+x.a5+'%｜反彈第 '+(x.day==null?'—':x.day)+' 天'; }).join('　•　')+'</div>';
+  }catch(e){}
+  return h+'</div>';
+}
+// ── 名單廣度「翻多」的歷史：站上 5 日線的比例從 ≤25% 回到 ≥50%，之後 10 天的名單表現 ──
+function thrustCard(per){
+  var tk=Object.keys(per), cnt={}, ab={}, i, k;
+  tk.forEach(function(t){ var P=per[t], C=P.C, Dd=P.dates, m5=P.M[5]; for(i=0;i<C.length;i++){ if(m5[i]==null) continue; k=dayKey(Dd[i]); if(cnt[k]==null){ cnt[k]=0; ab[k]=0; } cnt[k]++; if(C[i]>m5[i]) ab[k]++; } });
+  var keys=Object.keys(cnt).map(Number).sort(function(a,b){return a-b;}), mx=0; keys.forEach(function(x){ if(cnt[x]>mx) mx=cnt[x]; });
+  keys=keys.filter(function(x){return cnt[x]>=0.7*mx;}); var p=keys.map(function(x){return ab[x]/cnt[x];});
+  var hd='<div class="card"><div class="hd">⑪ 名單廣度「翻多」的歷史：站上 5 日線的股票比例從 ≤25% 回到 ≥50%，之後 10 天怎麼走？</div>';
+  if(keys.length<60) return hd+'<div class="sub dim">資料太短，略過。</div></div>';
+  var ev=[], lastI=-99, j, mn;
+  for(j=10;j<keys.length;j++){ mn=1; for(i=j-10;i<j;i++){ if(p[i]<mn) mn=p[i]; } if(p[j]>=0.5&&mn<=0.25&&j-lastI>=15){ ev.push({j:j,mn:mn}); lastI=j; } }
+  var idx={}; tk.forEach(function(t){ var m={}, Dd=per[t].dates; for(var z=0;z<Dd.length;z++) m[dayKey(Dd[z])]=z; idx[t]=m; });
+  function fwd(key){ var a=[]; tk.forEach(function(t){ var z=idx[t][key]; if(z==null) return; var C=per[t].C; if(z+10<C.length) a.push((C[z+10]/C[z]-1)*100); }); return a; }
+  var spx=MKT.spy, spi={}; if(spx&&spx.dates){ for(i=0;i<spx.dates.length;i++) spi[dayKey(spx.dates[i])]=i; }
+  function spf(key){ var z=spi[key]; if(z==null||!spx||z+10>=spx.closes.length) return null; return (spx.closes[z+10]/spx.closes[z]-1)*100; }
+  var base=[], sbase=[]; for(j=0;j<keys.length;j+=5){ var a0=fwd(keys[j]); if(a0.length>=20) base.push(med(a0)); var sv=spf(keys[j]); if(sv!=null) sbase.push(sv); }
+  var bm=med(base), sbm=med(sbase), rows=[], vals=[];
+  ev.forEach(function(e){ var a=fwd(keys[e.j]), m=a.length>=20?med(a):null, up=a.length>=20?a.filter(function(x){return x>0;}).length/a.length:null, sv=spf(keys[e.j]); if(m!=null) vals.push(m);
+    rows.push('<tr><td>'+fmtD(keys[e.j]*86400)+'</td><td>'+pp(e.mn)+' → '+pp(p[e.j])+'</td><td>'+(m==null?'<span class="dim">還不到 10 天</span>':'<b>'+sgn(m)+'</b>')+'</td><td>'+pp(up)+'</td><td>'+sgn(sv)+'</td></tr>'); });
+  var nowMn=1; for(i=Math.max(0,keys.length-11);i<keys.length-1;i++){ if(p[i]<nowMn) nowMn=p[i]; }
+  var nowTxt='現在名單站上 5 日線的比例是 '+pp(p[p.length-1])+'，前 10 天最低曾到 '+pp(nowMn)+'：'+((p[p.length-1]>=0.5&&nowMn<=0.25)?'<b>剛好符合「翻多」條件</b>。':'還沒符合「翻多」條件（要從 ≤25% 回到 ≥50%）。');
+  var h=hd+'<div class="sub">'+nowTxt+'</div>';
+  if(!ev.length) return h+'<div class="sub dim">這段資料裡沒有出現過這種翻多（所以沒有歷史可以對照）。</div></div>';
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td>翻多那天</td><td>站上 5 日線比例（前 10 天最低 → 當天）</td><td>名單 10 天後中位數</td><td>其中上漲的比例</td><td>SPY 10 天後</td></tr>'+rows.join('')+'</table></div>';
+  var em=vals.length?med(vals):null;
+  h+='<div class="sub"><b>白話</b>：這段資料裡有 '+ev.length+' 次。平常任何一天進場，名單 10 天後的中位數是 '+sgn(bm)+'（SPY '+sgn(sbm)+'）；翻多那天進場的中位數是 '+sgn(em)+'。'
+    +(em==null?'':(Math.abs(em-bm)<1?'差距不到 1 個百分點，看不出翻多之後有比較好。':(em>bm?'翻多之後比平常高 '+(em-bm).toFixed(1)+' 個百分點，但事件只有 '+vals.length+' 次，只能當參考。':'翻多之後反而比平常低 '+(bm-em).toFixed(1)+' 個百分點，但事件只有 '+vals.length+' 次，只能當參考。')))+'</div>'
+   +'<div class="sub dim">限制：資料只有約 18 個月，翻多只發生 '+ev.length+' 次，彼此還可能是同一波行情；名單是現在還在的股票（倖存者偏差），門檻（25%、50%、10 天、事件間隔 15 天）是我訂的。這張表是「看看」，不是規則。</div></div>';
+  return h;
+}
+function analyzeOne(secC,benchC,dates,vols){
   var o=calculateRRG(secC,benchC,null), R=o.ratios, M=o.moms, n=R.length; if(!n) return null; var off=secC.length-n, N=secC.length, q=new Array(N), i;
   for(i=0;i<n;i++){ q[off+i]=(R[i]==null||M[i]==null)?null:(R[i]>=100?(M[i]>=100?'L':'W'):(M[i]>=100?'I':'G')); }
   var ev=[];
@@ -288,7 +577,8 @@ function analyzeOne(secC,benchC,dates){
   // 現在狀態
   var now=null; if(q[N-1]==='I'){ var s=N-1; while(s>0&&q[s-1]==='I') s--; if(q[s-1]==='G'){ var w2=refWin(secC,s); if(w2){ var cn=secC[N-1]; var s150=smaAt(secC,N-1,150), s150p=smaAt(secC,N-1-20,150); now={days:N-s,D:w2.D,H:w2.H,T:w2.T,c:cn,rN:(cn-w2.T)/(w2.H-w2.T),st2:(s150&&s150p)?(cn>s150&&s150>s150p):null}; } } }
   var qd=0; for(var z=N-1;z>=0&&q[z]===q[N-1];z--) qd++;
-  return {ev:ev,now:now,last:dates[N-1],qNow:q[N-1],qDays:qd,C:secC,dates:dates};
+  var MM={5:smaSeries(secC,5),10:smaSeries(secC,10),20:smaSeries(secC,20)}; var lw=lowEvents(secC,dates,MM);
+  return {ev:ev,now:now,last:dates[N-1],qNow:q[N-1],qDays:qd,C:secC,dates:dates,M:MM,lw:lw,V:vols||null};
 }
 async function run(){
   el('go').disabled=true; el('out').innerHTML='';
@@ -296,8 +586,9 @@ async function run(){
   secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(!t) return; if(!tkSec[t]){ tkSec[t]=[]; uniq.push(t); } if(tkSec[t].indexOf(s.name)<0) tkSec[t].push(s.name); }); });
   setStatus('抓大盤 SPY…'); var spy; try{ spy=await fetchPrice('SPY'); }catch(e){ setStatus('❌ 抓不到 SPY：'+e.message); el('go').disabled=false; return; }
   if(!spy.dates){ setStatus('❌ 大盤沒有日期資料'); el('go').disabled=false; return; }
+  MKT.spy=spy; try{ MKT.qqq=await fetchPrice('QQQ'); }catch(e){ MKT.qqq=null; }
   var per={}, failed=[], done=0, next=0, t0=Date.now();
-  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('no_dates'); var al=alignPair(px,spy); if(al.sec.length<WARMUP+30) throw new Error('too_short'); per[t]=analyzeOne(al.sec,al.bench,al.dates); if(!per[t]) throw new Error('no_rrg'); }catch(e){ failed.push(t); } done++; var left=uniq.length-done, eta=Math.round((Date.now()-t0)/done*left/1000); setStatus('分析 '+done+'/'+uniq.length+' 檔（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'); await sleep(200); } }
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('no_dates'); var al=alignPair(px,spy); if(al.sec.length<WARMUP+30) throw new Error('too_short'); per[t]=analyzeOne(al.sec,al.bench,al.dates,al.vol); if(!per[t]) throw new Error('no_rrg'); }catch(e){ failed.push(t); } done++; var left=uniq.length-done, eta=Math.round((Date.now()-t0)/done*left/1000); setStatus('分析 '+done+'/'+uniq.length+' 檔（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'); await sleep(200); } }
   await Promise.all([worker(),worker(),worker()]);
   RES={per:per,tkSec:tkSec,failed:failed};
   setStatus('完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔抓不到已略過：'+failed.slice(0,10).join('、'):''));
@@ -320,11 +611,12 @@ async function lookup(){
   var tks=parseTk(); if(!tks.length){ setStatus('請先輸入股票代號'); return; } saveTk(tks);
   el('go').disabled=true; el('lk').disabled=true; setStatus('抓大盤 SPY…');
   var spy; try{ spy=await fetchPrice('SPY'); }catch(e){ setStatus('❌ 抓不到 SPY：'+e.message); el('go').disabled=false; el('lk').disabled=false; return; }
+  MKT.spy=spy; try{ MKT.qqq=await fetchPrice('QQQ'); }catch(e){ MKT.qqq=null; }
   var per={}, bad=[], i;
-  for(i=0;i<tks.length;i++){ var t=tks[i]; setStatus('分析 '+t+'（'+(i+1)+'/'+tks.length+'）…'); try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('no_dates'); var al=alignPair(px,spy); if(al.sec.length<WARMUP+30) throw new Error('too_short'); per[t]=analyzeOne(al.sec,al.bench,al.dates); if(!per[t]) throw new Error('no_rrg'); }catch(e){ bad.push(t); } await sleep(150); }
+  for(i=0;i<tks.length;i++){ var t=tks[i]; setStatus('分析 '+t+'（'+(i+1)+'/'+tks.length+'）…'); try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('no_dates'); var al=alignPair(px,spy); if(al.sec.length<WARMUP+30) throw new Error('too_short'); per[t]=analyzeOne(al.sec,al.bench,al.dates,al.vol); if(!per[t]) throw new Error('no_rrg'); }catch(e){ bad.push(t); } await sleep(150); }
   var L=loadStats(), tkSec={}; sectorsOf().forEach(function(sc){ sc.stocks.forEach(function(x){ x=String(x||'').toUpperCase().trim(); if(!tkSec[x]) tkSec[x]=[]; tkSec[x].push(sc.name); }); });
   RES=RES||{}; RES.tkSec=tkSec;
-  el('out').innerHTML=watchCard(per,tks,function(b){ return L.S[b.k]; },tkSec,L.src);
+  el('out').innerHTML=mktCard()+watchCard(per,tks,function(b){ return L.S[b.k]; },tkSec,L.src);
   setStatus('完成（快速查詢）· '+Object.keys(per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''));
   el('go').disabled=false; el('lk').disabled=false;
 }
@@ -341,7 +633,7 @@ function watchCard(per,tks,getG,tkSec,src){
     if(!w){ h+='<div class="sub dim">最近 60 個交易日的低點在高點之前（走勢向上或剛創高），沒有「先高後低」的一段下跌，不套用跌深反彈對照。</div></div>'; return; }
     var b=binOf(w.D), g=getG(b), got=(px-w.T)/(w.H-w.T);
     h+='<div class="sub">最近 60 天：高點 '+w.H.toFixed(2)+'（'+fmtD(P.dates[w.hi])+'）→ 低點 '+w.T.toFixed(2)+'（'+fmtD(P.dates[w.ti])+'），<b>跌了 '+Math.round(w.D*100)+'%</b>；現在已彈回這段跌幅的 <b>'+(got<=0.005?'0%（今天就在低點附近）':Math.round(got*100)+'%')+'</b>。</div>';
-    var bs=bounceState(C,w); h+='<div class="sub">'+stBadge(bs)+' '+bs.txt+'</div>'; var sr=strengthR(C,w); h+='<div class="sub"><b>反彈力道</b> '+stBadge(sr)+' '+sr.txt+'</div>'; logItems.push({t:t,sn:secN,c:px,H:w.H,T:w.T,D:w.D,st2:st2,k:bs.k}); logTs=P.last;
+    h+=tlBlock(C,P.dates,P.M,w); h+=hlBlock(C,P.dates,w); var bs=bounceState(C,w); h+='<div class="sub"><b>反彈狀態</b>（最高點之後的走勢）'+stBadge(bs)+' '+bs.txt+'</div>'; var sr=strengthR(C,w); h+='<div class="sub"><b>反彈力道</b>（這一波最高點時彈得多不多）'+stBadge(sr)+' '+sr.txt+'</div>'; logItems.push({t:t,sn:secN,c:px,H:w.H,T:w.T,D:w.D,st2:st2,k:bs.k}); logTs=P.last;
     if(w.D<0.15){ h+='<div class="sub dim">這一段跌幅不到 15%，不算「跌深」，下面價位只當參考。</div>'; }
     // v0.8：每一檔加一段醒目的白話——「這類股票歷史上走到哪裡的比例」＋賠率
     var LN=['38.2%','50%','61.8%'], seg=[], nxt=-1, kk;
@@ -427,9 +719,9 @@ function strengthR(C,w){
   var N=C.length, mx=-1, i, k=binOf(w.D).k; for(i=w.ti;i<N;i++){ if(C[i]>mx) mx=C[i]; }
   var up=(mx/w.T-1)*100, med=MEDB[k], r=up/med, days=N-1-w.ti, g,col,txt;
   if(up<3) return {short:'還沒開始彈',col:'#8b93a8',txt:'低點後最高只彈 '+up.toFixed(1)+'%，談不上力道。'};
-  if(r>=1.3){ g='偏強'; col='#00d4a8'; txt='已彈 +'+up.toFixed(0)+'%（'+days+' 天），這個跌幅級距歷史上 20 天內最大反彈的中位數約 +'+med+'%，已經比一半以上的同類反彈更高。如果你手上有，可以開始留意獲利了結、把停利抬高；不代表一定要賣，統計沒有告訴我們超過之後的下一步。'; }
-  else if(r>=0.7){ g='正常'; col='#6aa7ff'; txt='已彈 +'+up.toFixed(0)+'%（'+days+' 天），跟歷史中位數 +'+med+'% 差不多，在典型範圍內。'; }
-  else { g='偏弱'; col='#ffb454'; txt='已彈 +'+up.toFixed(0)+'%（'+days+' 天），還不到歷史中位數 +'+med+'%。'; }
+  if(r>=1.3){ g='偏強'; col='#00d4a8'; txt='這一波最高彈到 +'+up.toFixed(0)+'%（低點後 '+days+' 天內），這個跌幅級距歷史上 20 天內最大反彈的中位數約 +'+med+'%，已經比一半以上的同類反彈更高。如果你手上有，可以開始留意獲利了結、把停利抬高；不代表一定要賣，統計沒有告訴我們超過之後的下一步。'; }
+  else if(r>=0.7){ g='正常'; col='#6aa7ff'; txt='這一波最高彈到 +'+up.toFixed(0)+'%（低點後 '+days+' 天內），跟歷史中位數 +'+med+'% 差不多，在典型範圍內。'; }
+  else { g='偏弱'; col='#ffb454'; txt='這一波最高彈到 +'+up.toFixed(0)+'%（低點後 '+days+' 天內），還不到歷史中位數 +'+med+'%。'; }
   return {short:g,col:col,txt:txt};
 }
 function strCell(P){ if(!P||!P.C) return '—'; var w=refWin(P.C,P.C.length-1); if(!w) return '—'; var s=strengthR(P.C,w); return stBadge(s)+'<div class="dim" style="font-size:.7rem">'+s.txt.split('；')[0].split('。')[0]+'</div>'; }
@@ -438,7 +730,7 @@ function render(){
   if(!RES) return; var all=[], per=RES.per, last=null;
   Object.keys(per).forEach(function(t){ var P=per[t]; P.ev.forEach(function(e){ e.t=t; all.push(e); }); if(last==null||P.last>last) last=P.last; });
   var G={}; BINS.forEach(function(b){ G[b.k]=summarize(all.filter(function(e){return binOf(e.D)===b;})); });
-  var deep=summarize(all.filter(function(e){return e.D>=0.30;})), h='';
+  var deep=summarize(all.filter(function(e){return e.D>=0.30;})), h=mktCard()+gateCard(per);
   // ① 結論
   h+='<div class="card big"><div class="hd">① 一句話結論：股票先跌了一大段、RRG 剛從弱勢轉到改善，之後會彈多少？風險多大？</div>';
   if(deep.n20>=30){
@@ -464,14 +756,16 @@ function render(){
   var list=[]; Object.keys(per).forEach(function(t){ var n=per[t].now; if(n&&n.D>=0.20&&n.days<=10) list.push({t:t,sn:(RES.tkSec[t]||[])[0]||'',n:n}); });
   list.sort(function(a,b){return b.n.D-a.n.D;});
   var rows=list.map(function(x){ var n=x.n, b=binOf(n.D), s=G[b.k], hit=function(L,i){ return n.rN<L?pp(s.lv[i].p):'已過'; };
-    return '<tr><td><b>'+x.t+'</b><div class="dim" style="font-size:.7rem">'+x.sn+'</div></td><td>第 '+n.days+' 天</td><td>'+sgn(-n.D*100)+'</td><td>'+Math.round(n.rN*100)+'%</td><td>'+n.c.toFixed(2)+'</td><td>'+(n.T+0.382*(n.H-n.T)).toFixed(2)+'（'+hit(0.382,0)+'）</td><td>'+(n.T+0.5*(n.H-n.T)).toFixed(2)+'（'+hit(0.5,1)+'）</td><td>'+(n.T+0.618*(n.H-n.T)).toFixed(2)+'（'+hit(0.618,2)+'）</td><td>'+sgn(s.w20)+'</td><td>'+bsCell(per[x.t])+'</td><td>'+strCell(per[x.t])+'</td><td style="color:'+(n.st2?'#00d4a8':'#ff6b6b')+'">'+(n.st2==null?'—':(n.st2?'Stage 2':'不在 Stage 2'))+'</td></tr>'; }).join('');
+    return '<tr><td><b>'+x.t+'</b><div class="dim" style="font-size:.7rem">'+x.sn+'</div></td><td>第 '+n.days+' 天</td><td>'+tlCell(per[x.t])+'</td><td>'+sgn(-n.D*100)+'</td><td>'+Math.round(n.rN*100)+'%</td><td>'+n.c.toFixed(2)+'</td><td>'+(n.T+0.382*(n.H-n.T)).toFixed(2)+'（'+hit(0.382,0)+'）</td><td>'+(n.T+0.5*(n.H-n.T)).toFixed(2)+'（'+hit(0.5,1)+'）</td><td>'+(n.T+0.618*(n.H-n.T)).toFixed(2)+'（'+hit(0.618,2)+'）</td><td>'+sgn(s.w20)+'</td><td>'+bsCell(per[x.t])+'</td><td>'+strCell(per[x.t])+'</td><td style="color:'+(n.st2?'#00d4a8':'#ff6b6b')+'">'+(n.st2==null?'—':(n.st2?'Stage 2':'不在 Stage 2'))+'</td></tr>'; }).join('');
   h+='<div class="card"><div class="hd">⑤ 今天剛轉到改善、而且前面跌超過 20% 的股票（資料到 '+fmtD(last)+'）</div>'
-   +(list.length?'<div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>改善第幾天</td><td>前面跌幅</td><td>已彈回</td><td>現價</td><td>38.2% 價位（機率）</td><td>50% 價位（機率）</td><td>61.8% 價位（機率）</td><td>同組最差 1 成</td><td>反彈狀態</td><td>反彈力道</td><td>K 線</td></tr>'+rows+'</table></div>':'<div class="sub">目前沒有符合的股票。</div>')
+   +(list.length?'<div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>改善第幾天（RRG）</td><td>反彈第幾天（價格；低點日／站上 5·10·20 日線 ✓✗）</td><td>前面跌幅</td><td>已彈回</td><td>現價</td><td>38.2% 價位（機率）</td><td>50% 價位（機率）</td><td>61.8% 價位（機率）</td><td>同組最差 1 成</td><td>反彈狀態</td><td>反彈力道</td><td>K 線</td></tr>'+rows+'</table></div>':'<div class="sub">目前沒有符合的股票。</div>')
    +'<div class="sub dim">白話：價位＝低點＋前面跌幅×比例，括號是這個跌幅組歷史上 20 天內碰到的機率；「已過」代表現價已經超過那個位置。這是歷史統計，不是目標價預測，也不是買進建議。「不在 Stage 2」的依你的規則本來就不買。<br><b>反彈力道</b>：這一波從低點彈了多少，對照 11/9 真實分析同跌幅組「20 天內最大反彈」的中位數；偏強＝已比一半以上同類反彈更高，持有的人可留意獲利了結（不是賣出訊號）；中位數是「20 天內最大」不是整段終點；同板塊常一起漲，不是獨立證據；門檻我訂的。<br><b>反彈狀態</b>：用低點之後的走勢分類（繼續反彈中／反彈停滯／反彈結束／還沒開始彈；彈回前面跌幅 6 成以上會加註「到壓力區」），規則是我訂的、沒驗證過；「結束」要等價格吐回去才看得出來，有落後。</div></div>';
-  h+=trackCard(per,last); saveSnap(list,last);
+  h+=trackCard(per,last); saveSnap(list,last); h+=lowCards(per); h+=thrustCard(per);
   h+='<div class="card warn"><div class="hd">⚠ 這份統計的限制</div><ul><li>用的是現在的板塊名單往回看，一路跌下去、已經下市或被踢出的股票不在裡面（倖存者偏差），<b>反彈的數字很可能比實際好看</b>。</li>'
    +'<li>資料只有約 '+Math.round(Object.values(per)[0].ev.length>=0?18:18)+' 個月，行情特殊；事件彼此不獨立（很多股票同一天一起轉）。</li>'
    +'<li>只用收盤價，沒有盤中高低點，也沒有算滑價、股息；跌幅分組（15%、30%、50%）、停損比例、20 天都是我定的，沒驗證過。</li>'
+   +'<li>⑦⑧⑨ 用的是「最近 60 天收盤最低、前面跌超過 20%」的日子，跟 ①～⑥ 的 RRG 事件定義不同；判斷只用當天以前的資料，但同一波下跌的連續新低會重複算、很多股票同一天一起見底（事件不獨立）、名單是現在還在的股票（倖存者偏差），門檻全是我訂的、沒驗證。</li>'
+   +'<li>v0.12 的「三關檢查」「底部墊高」「名單廣度」：門檻（50%、第 4 天、彈 5%／回檔 3%／高 1%）全是我訂的；名單廣度只看你的板塊名單，不是整個市場；上漲／下跌量是名單的近似；⑩⑪ 樣本少、事件不獨立，只能當參考。</li>'
    +'<li>RRG 只用來定義「剛轉到改善」，引擎跟 rrg.html、dwell.html 相同（日線、平滑 5 天）。</li></ul></div>';
   el('out').innerHTML=h;
 }
