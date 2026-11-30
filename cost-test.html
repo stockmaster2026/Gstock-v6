@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>成本區研究 v0.1</title>
+<style>
+:root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--lead:#00d4a8;--accent:#ffd166;--warn:#f7c948;--bad:#ff6b6b;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:14px;max-width:900px;margin:0 auto}
+h1{font-size:1.3rem;margin:6px 0 4px}.sub{font-size:.8rem;line-height:1.7;margin-top:6px}.dim{color:var(--dim)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+button{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;font-family:inherit}
+button#go{background:var(--accent);color:#1a1a1a;font-weight:700;border-color:var(--accent)}button:disabled{opacity:.4}
+input#tk{flex:1;min-width:200px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 12px;border-radius:10px;font-size:1rem;font-family:inherit}
+#status{font-size:.8rem;color:var(--dim);margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card.big{border-color:var(--lead)}.card.warn{border-color:var(--warn)}
+.hd{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:8px}
+.verdict{font-size:1.1rem;line-height:1.6}.verdict b{color:var(--lead)}
+table{width:100%;border-collapse:collapse;font-size:.76rem}td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}tr.th td{color:var(--dim)}
+ul{margin-left:18px;font-size:.8rem;line-height:1.8}
+details{margin-top:8px;font-size:.8rem}summary{cursor:pointer;color:var(--accent);padding:4px 0}
+</style></head><body>
+<h1>🎯 成本區研究 v0.1</h1>
+<div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。</div>
+<div class="ctl"><input id="tk" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="輸入股票代號，空白或逗號分開"><button id="lk">快速查詢（現在的成本區）</button></div>
+<div class="ctl"><button id="go">完整回測全部名單（約 2–3 分鐘）</button></div>
+<div id="status">快速查詢只抓你輸入的股票；完整回測會抓全部名單內個股兩年日線。</div><div id="out"></div>
+<script>
+var VER='v0.1';
+var STORAGE_KEY_RADAR='rrg_sectors_v2';
+  var BUILTIN_WATCHLIST = [
+    {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
+    {name:'軟體 SaaS',stocks:'NOW CRM DDOG SNOW MDB TEAM HUBS WDAY ADBE INTU PLTR ORCL DT ESTC NTNX GTLB VEEV SNPS'.split(' ')},
+    {name:'AI 晶片',stocks:'NVDA AVGO AMD TSM ARM MPWR INTC QCOM SITM LSCC TSEM GFS ASX'.split(' ')},
+    {name:'半導體設備',stocks:'ASML AMAT LRCX KLAC AEHR TER ONTO KLIC CAMT ENTG MKSI FORM NVMI ACMR'.split(' ')},
+    {name:'光通訊',stocks:'COHR LITE AAOI AXTI GLW MRVL CIEN FN ANET POET ALAB CRDO MTSI VIAV CLS SMTC MXL APH'.split(' ')},
+    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P SMCI HPE DELL AMKR RMBS PENG SIMO'.split(' ')},
+    {name:'AI 電力散熱（發電端）',stocks:'OKLO CEG TLN SMR NNE VST NRG BWXT'.split(' ')},
+    {name:'AI 電力設備（含散熱）',stocks:'VRT BE GEV PWR ETN MOD NVT AAON POWL FIX STRL CW FLEX GNRC JCI'.split(' ')},
+    {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
+    {name:'生技與醫材',stocks:'LLY NVO ISRG TEM CRSP NTRA HIMS RXRX VKTX ALNY AMGN SYK MDT NTLA BEAM ARWR IONS VRTX GH ILMN MRNA ABBV'.split(' ')},
+    {name:'金融',stocks:'JPM GS MS BLK KKR BX SCHW COIN HOOD V ARCC APO SYF ALLY AXP COF MA CME SPGI BAC'.split(' ')},
+    {name:'量子運算',stocks:'IONQ RGTI QBTS QUBT LAES ARQQ'.split(' ')},
+    // v2.11.0 新增：防禦型個股（科技走弱時，資金常跑去的「大家天天用、不太受景氣影響」的大公司）。個股，會進個股排名。
+    //   日用品／零售：COST WMT PG KO PEP CL MDLZ PM MCD　醫療：JNJ ABT MRK　公用事業與必需服務：DUK SO NEE WM
+    {name:'其他成長股',stocks:'UBER DASH ABNB DUOL CAVA SHOP MELI SE NFLX CRCL AFRM SOFI NU TOST APP RDDT TTD DOCU CELH DKNG'.split(' ')},
+    {name:'防禦型個股',stocks:'COST WMT PG KO PEP CL MDLZ PM MCD JNJ ABT MRK DUK SO NEE WM'.split(' ')},
+    {name:'七巨頭',stocks:'AAPL MSFT GOOGL AMZN NVDA META TSLA'.split(' ')},
+    // v2.10.0 新增：傳統大類股 ETF（SPDR 11 大類）。只用來看「資金有沒有從成長股轉去防禦／傳統類股」，
+    //   etf:true ＝ 不進「個股排名」（排名是個股對個股，混進 ETF 會失真）。
+    {name:'傳統類股 ETF',etf:true,stocks:'XLP XLU XLV XLE XLI XLY XLF XLB XLRE XLC XLK'.split(' ')}
+  ];
+  function readRadarSectors() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY_RADAR);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map(function(s){ if (s.tickers) return {name:s.name,stocks:s.tickers,etf:!!s.etf}; return s; }).filter(function(s){ return s && s.name && s.stocks && s.stocks.length>0; });
+      }
+      return null;
+    } catch(e) { return null; }
+  }
+  // v2.11.0：已存過名單的人，新加的內建組（防禦型個股）也要出現 —— 沒有就補在最後面。
+  var MERGE_BUILTIN = ['防禦型個股','其他成長股'];
+  function getSectorList() {
+    var fromRadar=readRadarSectors(); if(!fromRadar) return BUILTIN_WATCHLIST;
+    // v2.13.0：舊名單裡還是「AI 電力與散熱」一組的，自動換成拆開後的兩組（發電端／設備端）。已存的名單不會被其他改動影響。
+    if(fromRadar.some(function(x){return x.name==='AI 電力與散熱';})){
+      var _g=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力散熱（發電端）';})[0];
+      var _e=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力設備（含散熱）';})[0];
+      var _out=[];
+      fromRadar.forEach(function(x){ if(x.name==='AI 電力與散熱'){ if(_g)_out.push(_g); if(_e)_out.push(_e); } else _out.push(x); });
+      fromRadar=_out;
+    }
+    MERGE_BUILTIN.forEach(function(n){ if(!fromRadar.some(function(x){return x.name===n;})){ var b=BUILTIN_WATCHLIST.filter(function(x){return x.name===n;})[0]; if(b) fromRadar=fromRadar.concat([b]); } });
+    return fromRadar;
+  }
+var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
+function el(id){return document.getElementById(id);}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function setStatus(h){ el('status').innerHTML=h; }
+function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
+function tryProxy(pi,t,errs){
+  if(pi>=PROXIES.length) return Promise.reject(new Error('all_proxies_failed ｜ '+errs.join(' / ')));
+  var url='https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d';
+  return fetch(PROXIES[pi]+encodeURIComponent(url)).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); }).then(function(j){
+    if(!j.chart||!j.chart.result||!j.chart.result.length) throw new Error('no_chart');
+    var R=j.chart.result[0], q=R.indicators&&R.indicators.quote&&R.indicators.quote[0], ts=R.timestamp;
+    if(!q||!q.close||!ts) throw new Error('no_data');
+    var X={d:[],o:[],h:[],l:[],c:[],v:[]}, i;
+    for(i=0;i<q.close.length;i++){ var c=q.close[i],h=q.high[i],l=q.low[i],o=q.open[i]; if(c==null||h==null||l==null||o==null||isNaN(c)) continue;
+      X.d.push(ts[i]); X.o.push(o); X.h.push(h); X.l.push(l); X.c.push(c); X.v.push((q.volume&&q.volume[i]!=null&&!isNaN(q.volume[i]))?q.volume[i]:0); }
+    if(X.c.length<200) throw new Error('too_short');
+    return X;
+  }).catch(function(e){ errs.push('P'+(pi+1)+'='+((e&&e.message)||e)); return tryProxy(pi+1,t,errs); });
+}
+function fetchOHLC(t){ return tryProxy(0,t,[]); }
+// ═══ 計算 ═══
+function med(a){ if(!a.length) return null; a=a.slice().sort(function(x,y){return x-y;}); var m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; }
+function pctl(a,p){ if(!a.length) return null; a=a.slice().sort(function(x,y){return x-y;}); var k=(a.length-1)*p,f=Math.floor(k),c=Math.ceil(k); return a[f]+(a[c]-a[f])*(k-f); }
+function sgn(v){ return v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%'; }
+function pp(v){ return v==null?'—':Math.round(v*100)+'%'; }
+function fmtMD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function fmtD(ts){ var d=new Date(ts*1000); return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function prep(X){ var n=X.c.length,PV=[0],VV=[0],i; for(i=0;i<n;i++){ var tp=(X.h[i]+X.l[i]+X.c[i])/3; PV.push(PV[i]+tp*X.v[i]); VV.push(VV[i]+X.v[i]); } X.PV=PV; X.VV=VV; var z=0; for(i=0;i<n;i++){ if(X.v[i]===0) z++; } X.noVol=(z>n*0.1); }
+function avwap(X,a,t){ var v=X.VV[t+1]-X.VV[a]; return v>0?(X.PV[t+1]-X.PV[a])/v:null; }
+var DEFS=[
+ {k:'A',n:'A 近 60 天最低收盤點起算的成交量加權均價',s:'A 最近大跌低點'},
+ {k:'B',n:'B 近 120 天最低價起算的成交量加權均價',s:'B 半年低點'},
+ {k:'C',n:'C 近 120 天成交量最大那天起算的成交量加權均價',s:'C 爆量日'},
+ {k:'D',n:'D 近 120 天最大「放量跳空上漲」那天起算的成交量加權均價（財報跳空的近似）',s:'D 跳空日'},
+ {k:'E',n:'E 近 120 天的成交量分布 POC（成交量最大的價位）',s:'E 成交量最大價位'},
+ {k:'F',n:'F 現行做法的近似：第一個放量突破前 20 天的平均價（沒有突破就用一年最低價）',s:'F 現行近似'},
+ {k:'Z',n:'Z 成本區中位數（A、B、C、D 有算出來的取中位數）',s:'Z 成本區'}
+];
+function costs(X,t){
+  var o={}, c=X.c,h=X.h,l=X.l,v=X.v,op=X.o,i, a;
+  a=t-59; for(i=t-59;i<=t;i++){ if(c[i]<c[a]) a=i; } o.A={p:avwap(X,a,t),i:a};
+  a=t-119; for(i=t-119;i<=t;i++){ if(l[i]<l[a]) a=i; } o.B={p:avwap(X,a,t),i:a};
+  a=t-119; for(i=t-119;i<=t;i++){ if(v[i]>v[a]) a=i; } o.C=(v[a]>0)?{p:avwap(X,a,t),i:a}:{p:null};
+  var bg=-1,bi=-1; for(i=t-119;i<=t;i++){ if(i<51) continue; var gap=op[i]/c[i-1]-1; if(gap<0.05) continue; var s0=0; for(var q=i-50;q<i;q++) s0+=v[q]; if(v[i]<2*s0/50) continue; if(gap>bg){ bg=gap; bi=i; } }
+  o.D=(bi>=0)?{p:avwap(X,bi,t),i:bi}:{p:null};
+  // E: 成交量分布（日線近似：每天的量平均攤在當天高低點之間）
+  var lo=1e18,hi=-1e18; for(i=t-119;i<=t;i++){ if(l[i]<lo) lo=l[i]; if(h[i]>hi) hi=h[i]; }
+  if(hi>lo&&!X.noVol){ var NB=40, bw=(hi-lo)/NB, B=new Array(NB).fill(0), tot=0;
+    for(i=t-119;i<=t;i++){ var b0=Math.floor((l[i]-lo)/bw), b1=Math.min(NB-1,Math.floor((h[i]-lo)/bw)); if(b1<b0) b1=b0; var share=v[i]/(b1-b0+1); for(var b=b0;b<=b1;b++) B[b]+=share; tot+=v[i]; }
+    var pk=0; for(i=1;i<NB;i++){ if(B[i]>B[pk]) pk=i; }
+    var acc=B[pk], L=pk, H=pk; while(acc<0.7*tot&&(L>0||H<NB-1)){ var dn=L>0?B[L-1]:-1, up=H<NB-1?B[H+1]:-1; if(up>=dn){ H++; acc+=B[H]; } else { L--; acc+=B[L]; } }
+    o.E={p:lo+(pk+0.5)*bw, val:lo+L*bw, vah:lo+(H+1)*bw}; } else o.E={p:null};
+  // F
+  var fj=-1; for(var j=Math.max(41,t-125);j<=t;j++){ var mx=-1; for(var z=j-40;z<j;z++){ if(c[z]>mx) mx=c[z]; } if(c[j]<=mx) continue; var sv=0; for(z=j-50;z<j;z++) sv+=v[z]; if(j-50<0) continue; if(v[j]>=1.4*sv/50){ fj=j; break; } }
+  if(fj>=0){ var sm=0,k0=Math.max(0,fj-20),cnt=0; for(i=k0;i<fj;i++){ sm+=(h[i]+l[i]+c[i])/3; cnt++; } o.F={p:sm/cnt,i:fj,from:k0}; }
+  else { var ml=1e18; for(i=Math.max(0,t-250);i<=t;i++){ if(l[i]<ml) ml=l[i]; } o.F={p:ml,fb:true}; }
+  var arr=['A','B','C','D'].map(function(k){return o[k].p;}).filter(function(x){return x!=null;});
+  o.Z={p:arr.length>=2?med(arr):null};
+  var all=['A','B','C','D','E'].map(function(k){return o[k].p;}).filter(function(x){return x!=null;});
+  o.disp=all.length>=3?(Math.max.apply(null,all)-Math.min.apply(null,all))/med(all):null;
+  return o;
+}
+var BN=['低於成本','0–20%','20–40%','40–60%','60% 以上'];
+function bk(g){ return g<0?0:(g<0.2?1:(g<0.4?2:(g<0.6?3:4))); }
+function sample(X,t){
+  var c=X.c, o=costs(X,t), s={d:X.d[t],g:{},disp:o.disp}, mn=1e9, k;
+  for(k=t+1;k<=t+20;k++){ if(c[k]<mn) mn=c[k]; }
+  s.f20=(c[t+20]/c[t]-1)*100; s.mae=(mn/c[t]-1)*100; s.f60=(t+60<c.length)?(c[t+60]/c[t]-1)*100:null;
+  DEFS.forEach(function(D){ var p=o[D.k].p; s.g[D.k]=(p!=null&&p>0)?(c[t]/p-1):null; });
+  return s;
+}
+function analyzeStock(X){ prep(X); if(X.noVol) return null; var S=[], t, N=X.c.length; for(t=130;t+20<N;t+=5) S.push(sample(X,t)); return S; }
+// ═══ 彙整 ═══
+function grpStats(list,mid){
+  var a=list.filter(function(s){return s.d<mid;}), b=list.filter(function(s){return s.d>=mid;});
+  var f=list.map(function(s){return s.f20;});
+  return {n:list.length,m:med(f),win:list.length?list.filter(function(s){return s.f20>0;}).length/list.length:null,
+    stop:list.length?list.filter(function(s){return s.mae<=-8;}).length/list.length:null,p10:pctl(f,0.1),
+    m60:med(list.filter(function(s){return s.f60!=null;}).map(function(s){return s.f60;})),h1:a.length>=15?med(a.map(function(s){return s.f20;})):null,h2:b.length>=15?med(b.map(function(s){return s.f20;})):null,n1:a.length,n2:b.length};
+}
+function aggregate(all){
+  var mids=all.map(function(s){return s.d;}).sort(function(a,b){return a-b;}), mid=mids[mids.length>>1], R={base:grpStats(all,mid),defs:{}};
+  DEFS.forEach(function(D){
+    var have=all.filter(function(s){return s.g[D.k]!=null;}), B=[[],[],[],[],[]];
+    have.forEach(function(s){ B[bk(s.g[D.k])].push(s); });
+    var G=B.map(function(l){return grpStats(l,mid);});
+    var near=B[1], far=B[2].concat(B[3],B[4]), gn=grpStats(near,mid), gf=grpStats(far,mid);
+    var sep=(gn.n>=20&&gf.n>=20)?gn.m-gf.m:null, s1=(gn.h1!=null&&gf.h1!=null)?gn.h1-gf.h1:null, s2=(gn.h2!=null&&gf.h2!=null)?gn.h2-gf.h2:null;
+    R.defs[D.k]={n:have.length,G:G,sep:sep,s1:s1,s2:s2,gn:gn,gf:gf};
+  });
+  // 一致度：Z 成本區分成「三個價格靠得近」與「分得很散」
+  var tight=all.filter(function(s){return s.g.Z!=null&&s.disp!=null&&s.disp<=0.10}), wide=all.filter(function(s){return s.g.Z!=null&&s.disp!=null&&s.disp>0.10});
+  function sepOf(list){ var n=list.filter(function(s){var b=bk(s.g.Z);return b===1;}), f=list.filter(function(s){var b=bk(s.g.Z);return b>=2;}); return {nn:n.length,nf:f.length,sep:(n.length>=20&&f.length>=20)?med(n.map(function(s){return s.f20;}))-med(f.map(function(s){return s.f20;})):null}; }
+  R.tight=sepOf(tight); R.wide=sepOf(wide); R.nt=tight.length; R.nw=wide.length;
+  return R;
+}
+function cellG(g){ return g.n?('<b>'+sgn(g.m)+'</b><div class="dim">'+g.n+'</div>'):'—'; }
+function consist(d){ if(d.s1==null||d.s2==null) return '樣本不足'; if(d.s1>0&&d.s2>0) return '前後半段都對'; if(d.s1<0&&d.s2<0) return '前後半段都相反'; return '前後半段不一致'; }
+function renderBack(R,nStocks,nSamp,last){
+  var h='<div class="card big"><div class="hd">① 結論：離「成本」越近，之後 20 天真的越好嗎？</div>';
+  var ok=[],no=[],unk=[];
+  DEFS.forEach(function(D){ var d=R.defs[D.k]; if(d.sep==null){ unk.push(D); return; } var c=consist(d); if(d.sep>=1&&c==='前後半段都對') ok.push({D:D,d:d}); else no.push({D:D,d:d,c:c}); });
+  ok.sort(function(a,b){return b.d.sep-a.d.sep;});
+  if(ok.length){ h+='<div class="verdict">決策樹的方向（越靠近成本越好）在 <b>'+ok.length+' 種</b>算法下成立：'+ok.map(function(x){return x.D.s+'（0–20% 比 20% 以上高 '+x.d.sep.toFixed(1)+' 個百分點）';}).join('、')+'。</div>'; }
+  else h+='<div class="verdict">沒有任何一種算法能穩定看出「離成本越近越好」（要求：差距 ≥1 個百分點，而且前後半段都同方向）。</div>';
+  h+='<div class="sub">白話：我把每檔股票每 5 個交易日取一個時間點，算「那天的價格比成本高多少」，分成低於成本／0–20%／20–40%／40–60%／60% 以上，再看這些時間點之後 20 天的結果。「差距」＝離成本 0–20% 那組的 20 天後中位數，減掉離成本 20% 以上那組（20–40%、40–60%、60% 以上合併，因為單獨看樣本太少）。差距 <1 個百分點視為沒差；前半段、後半段（依日期對半切）方向不一致就不要當真。'
+    +(no.length?'<br>沒通過的：'+no.map(function(x){return x.D.s+'（差距 '+sgn(x.d.sep)+'，'+x.c+'）';}).join('、')+'。':'')+(unk.length?'<br>樣本不足、不能判斷：'+unk.map(function(x){return x.s;}).join('、')+'。':'')+'</div>';
+  h+='<div class="sub dim">全部樣本 '+nSamp+' 個時間點（'+nStocks+' 檔，資料到 '+fmtD(last)+'）。所有樣本 20 天後的中位數是 '+sgn(R.base.m)+'、賺錢比例 '+pp(R.base.win)+'、20 天內碰到 −8% 的比例 '+pp(R.base.stop)+'；各組要跟這個「平常水準」比。</div></div>';
+  // ② 總表
+  h+='<div class="card"><div class="hd">② 各種成本算法：每一格＝20 天後中位數（下面小字是樣本數）</div><div style="overflow-x:auto"><table><tr class="th"><td>成本算法</td>'+BN.map(function(x){return '<td>價格比成本高：'+x+'</td>';}).join('')+'<td>0–20% 比 ≥20% 高多少</td><td>前半／後半段</td></tr>'
+   +DEFS.map(function(D){ var d=R.defs[D.k]; return '<tr><td><b>'+D.s+'</b></td>'+d.G.map(function(g){return '<td>'+cellG(g)+'</td>';}).join('')+'<td><b>'+sgn(d.sep)+'</b></td><td>'+sgn(d.s1)+' ／ '+sgn(d.s2)+'<div class="dim">'+consist(d)+'</div></td></tr>'; }).join('')+'</table></div>'
+   +'<div class="sub dim">每種算法的完整說明：'+DEFS.map(function(D){return D.n;}).join('；')+'。</div></div>';
+  // ③ 一致度
+  h+='<div class="card"><div class="hd">③ 幾種算法算出來的成本「靠得近」的時候，會比較準嗎？</div>'
+   +'<div class="sub">成本區 Z 算出來之後，我再看 A、B、C、D、E 五個價格彼此差多少。<b>靠得近（最高與最低差 ≤10%）</b>的時間點 '+R.nt+' 個，離成本 0–20% 比 20% 以上高 <b>'+sgn(R.tight.sep)+'</b>（樣本 '+R.tight.nn+'／'+R.tight.nf+'）；<b>分得很散（>10%）</b>的 '+R.nw+' 個，差距 <b>'+sgn(R.wide.sep)+'</b>（樣本 '+R.wide.nn+'／'+R.wide.nf+'）。'
+   +((R.tight.sep!=null&&R.wide.sep!=null)?(Math.abs(R.tight.sep-R.wide.sep)<1?'兩邊差不多，看不出「成本靠得近」比較可靠。':(R.tight.sep>R.wide.sep?'靠得近的時候分得比較清楚，所以顯示成本區時，三個價格分得很散就該標「成本不確定」。':'分得很散的時候反而分得比較清楚，這跟直覺相反，樣本也有限，不要依靠。')):'樣本不足。')+'</div></div>';
+  // ④ 細表
+  h+='<div class="card"><div class="hd">④ 每種算法的完整數字（點開看）</div>'+DEFS.map(function(D){ var d=R.defs[D.k];
+    return '<details><summary>'+D.n+'（有成本的時間點 '+d.n+' 個）</summary><div style="overflow-x:auto"><table><tr class="th"><td>價格比成本高</td><td>樣本數</td><td>20 天後中位數</td><td>賺錢比例</td><td>20 天內碰 −8%</td><td>最差 1 成</td><td>60 天後中位數</td><td>前／後半段</td></tr>'
+     +d.G.map(function(g,i){ return '<tr><td>'+BN[i]+'</td><td>'+g.n+'</td><td><b>'+sgn(g.m)+'</b></td><td>'+pp(g.win)+'</td><td>'+pp(g.stop)+'</td><td>'+sgn(g.p10)+'</td><td>'+sgn(g.m60)+'</td><td>'+sgn(g.h1)+' ／ '+sgn(g.h2)+'</td></tr>'; }).join('')+'</table></div></details>'; }).join('')+'</div>';
+  h+='<div class="card warn"><div class="hd">⚠ 限制（請一起看）</div><ul>'
+   +'<li>「主力成本」沒有人能精確知道。公開資料（例如季度持股）只有持股、沒有買進價，所以這裡全是用價格與成交量推估。</li>'
+   +'<li>成交量分布（E）只有日線：我把每天的量平均攤在當天的高低點之間，不是真正逐筆成交，專業軟體用分鐘線，會比這個準。</li>'
+   +'<li>F 是「現行做法的近似」：用簡單規則找第一個放量突破（收盤高於前 40 天、量 ≥1.4 倍均量），不等於 ACCUM 完整的突破判斷，所以 F 的結果只能當參考，不能直接當成 ACCUM 的成績。</li>'
+   +'<li>資料只有約 2 年，行情特殊；同一檔股票相隔 5 天的樣本，20 天的結果會重疊，不是獨立的；很多股票同一天一起漲跌；名單是現在還在的股票（倖存者偏差），數字可能偏樂觀。</li>'
+   +'<li>只用收盤價判斷、沒有算滑價；錨點的選法（60 天、120 天、跳空 5%、量 ≥2 倍）與分組（20%、40%、60%）都是我訂的，沒有驗證過。</li></ul></div>';
+  return h;
+}
+// ═══ 現在的成本區 ═══
+var RES=null;
+function nowCard(tk,X){
+  prep(X); var t=X.c.length-1; if(X.noVol) return '<div class="card"><div class="hd">'+tk+'</div><div class="sub dim">這檔沒有成交量資料，算不出成交量加權的成本。</div></div>';
+  var o=costs(X,t), px=X.c[t], h='<div class="card big"><div class="hd">'+tk+'　現價 '+px.toFixed(2)+'（資料到 '+fmtD(X.d[t])+'）</div>';
+  var rows=DEFS.map(function(D){ var r=o[D.k], p=r.p; var when='';
+    if(D.k==='A'||D.k==='B'||D.k==='C'||D.k==='D') when=(r.i!=null?'從 '+fmtMD(X.d[r.i])+' 起算':'沒有符合條件的日子');
+    if(D.k==='E') when=(o.E.p!=null?'價值區（約 70% 成交量）'+o.E.val.toFixed(2)+'～'+o.E.vah.toFixed(2):'');
+    if(D.k==='F') when=(o.F.fb?'沒有放量突破，用一年最低價':'第一個放量突破 '+fmtMD(X.d[o.F.i])+' 前 20 天的平均');
+    if(D.k==='Z') when='A～D 的中位數';
+    var g=(p!=null)?(px/p-1)*100:null; return '<tr><td><b>'+D.s+'</b></td><td>'+(p!=null?p.toFixed(2):'—')+'</td><td>'+(g==null?'—':'<b>'+sgn(g)+'</b>')+'</td><td class="dim">'+when+'</td></tr>'; }).join('');
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td>算法</td><td>成本價</td><td>現價比成本高</td><td>說明</td></tr>'+rows+'</table></div>';
+  var z=o.Z.p, gz=z?(px/z-1):null;
+  if(z!=null){ var pr=['A','B','C','D','E'].map(function(k){return o[k].p;}).filter(function(x){return x!=null;}), lo=Math.min.apply(null,pr), hi=Math.max.apply(null,pr);
+    h+='<div class="verdict" style="font-size:1rem;margin-top:8px">成本區大約 <b>'+lo.toFixed(2)+'～'+hi.toFixed(2)+'</b>（中位數 '+z.toFixed(2)+'），現價比中位數高 <b>'+sgn(gz*100)+'</b>，落在決策樹的「'+BN[bk(gz)]+'」這一格。</div>';
+    var dd=o.disp; h+='<div class="sub">白話：'+(dd==null?'有算出來的價格不到 3 個，成本不確定。':(dd<=0.10?'幾種算法算出來的價格最高與最低只差 '+(dd*100).toFixed(0)+'%，彼此靠得近，成本區比較可信。':'幾種算法算出來的價格最高與最低差了 '+(dd*100).toFixed(0)+'%，分得很散，<b>成本不確定</b>，決策樹這一題不要看得太重。'))+'</div>';
+    if(RES){ var d=RES.defs.Z, g=d.G[bk(gz)]; h+='<div class="sub">歷史對照（用成本區 Z）：同一格的時間點 '+g.n+' 個，20 天後中位數 '+sgn(g.m)+'，20 天內碰到 −8% 的比例 '+pp(g.stop)+'（全部樣本平常是 '+sgn(RES.base.m)+'、'+pp(RES.base.stop)+'）。</div>'; }
+    else h+='<div class="sub dim">還沒跑完整回測，所以沒有歷史對照；跑完之後這裡會多一行。</div>'; }
+  return h+'</div>';
+}
+// ═══ 流程 ═══
+function parseTk(){ var v=(el('tk')&&el('tk').value)||''; var a=v.toUpperCase().split(/[^A-Z0-9.\-]+/).filter(function(x){return x;}); var u=[]; a.forEach(function(x){ if(u.indexOf(x)<0) u.push(x); }); return u.slice(0,10); }
+async function lookup(){
+  var tks=parseTk(); if(!tks.length){ setStatus('請先輸入股票代號'); return; } try{ localStorage.setItem('rebound_watch',tks.join(' ')); }catch(e){}
+  el('go').disabled=true; el('lk').disabled=true; var h='', bad=[], i;
+  for(i=0;i<tks.length;i++){ setStatus('分析 '+tks[i]+'（'+(i+1)+'/'+tks.length+'）…'); try{ var X=await fetchOHLC(tks[i]); h+=nowCard(tks[i],X); }catch(e){ bad.push(tks[i]); } await sleep(150); }
+  el('out').innerHTML=h+'<div class="sub dim">成本區是推估，不是事實；錨點的選法是我訂的，沒驗證過。要知道哪一種算法比較可靠，請跑「完整回測」。</div>';
+  setStatus('完成'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):'')); el('go').disabled=false; el('lk').disabled=false;
+}
+async function run(){
+  el('go').disabled=true; el('lk').disabled=true; el('out').innerHTML='';
+  var secs=sectorsOf(), uniq=[]; secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(t&&uniq.indexOf(t)<0) uniq.push(t); }); });
+  var all=[], failed=[], done=0, next=0, t0=Date.now(), nOk=0, last=0;
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var X=await fetchOHLC(t); var S=analyzeStock(X); if(!S) throw new Error('no_vol'); S.forEach(function(s){ all.push(s); }); nOk++; if(X.d[X.d.length-1]>last) last=X.d[X.d.length-1]; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); setStatus('分析中 '+done+'／'+uniq.length+'（約剩 '+eta+' 秒）'); await sleep(60); } }
+  await Promise.all([worker(),worker(),worker()]);
+  if(all.length<300){ setStatus('樣本太少（'+all.length+'），可能是網路問題。'); el('go').disabled=false; el('lk').disabled=false; return; }
+  RES=aggregate(all);
+  setStatus('完成 · '+nOk+' 檔、'+all.length+' 個時間點'+(failed.length?' · ⚠ '+failed.length+' 檔抓不到或沒有量已略過':''));
+  el('out').innerHTML=renderBack(RES,nOk,all.length,last); el('go').disabled=false; el('lk').disabled=false;
+}
+window.addEventListener('DOMContentLoaded',function(){ el('go').addEventListener('click',run); el('lk').addEventListener('click',lookup); try{ el('tk').value=localStorage.getItem('rebound_watch')||''; }catch(e){} });
+</script></body></html>
