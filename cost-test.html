@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>成本區研究 v0.3</title>
+<title>成本區研究 v0.4</title>
 <style>
 :root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--lead:#00d4a8;--accent:#ffd166;--warn:#f7c948;--bad:#ff6b6b;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -19,13 +19,14 @@ table{width:100%;border-collapse:collapse;font-size:.76rem}td{padding:5px 4px;bo
 ul{margin-left:18px;font-size:.8rem;line-height:1.8}
 details{margin-top:8px;font-size:.8rem}summary{cursor:pointer;color:var(--accent);padding:4px 0}
 </style></head><body>
-<h1>🎯 成本區研究 v0.3</h1>
-<div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。<b>v0.3 新增 ⑫：</b>回到過去的某一天算成本，再看之後股價回到成本區時有沒有撐住，並跟「隨便挪一個價位」比。</div>
+<h1>🎯 成本區研究 v0.4</h1>
+<div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。<b>v0.4 新增「時光機」：</b>選一檔股票、選過去某一天，看當天算出的成本範圍，以及後來 5／10／15／20 天的走勢。<b>v0.3 新增 ⑫：</b>回到過去的某一天算成本，再看之後股價回到成本區時有沒有撐住，並跟「隨便挪一個價位」比。</div>
 <div class="ctl"><input id="tk" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="輸入股票代號，空白或逗號分開"><button id="lk">快速查詢（現在的成本區）</button></div>
+<div class="ctl"><input id="tk2" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="一檔股票，例如 MU" style="max-width:160px"><input id="dt" type="text" autocomplete="off" spellcheck="false" placeholder="日期，例如 2026-06-01，可多個用逗號分開"><button id="tm">⏪ 時光機：回到那天看成本</button></div><div id="out3"></div>
 <div class="ctl"><button id="go">完整回測全部名單（約 2–3 分鐘）</button><button id="go2">⑫ 成本區有沒有撐住（約 2–3 分鐘）</button></div>
 <div id="status">快速查詢只抓你輸入的股票；完整回測會抓全部名單內個股兩年日線。</div><div id="out"></div><div id="out2"></div>
 <script>
-var VER='v0.3';
+var VER='v0.4';
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -206,14 +207,14 @@ function renderBack(R,nStocks,nSamp,last){
 // ═══ 現在的成本區 ═══
 var RES=null;
 var OKD=0.30; // 「算得出來」的門檻：A～E 最高與最低的差 ÷ 中位數 ≤30%（我訂的，沒驗證過）
-function nowCard(tk,X){
-  prep(X); var t=X.c.length-1; if(X.noVol) return '<div class="card"><div class="hd">'+tk+'</div><div class="sub dim">這檔沒有成交量資料，<b>沒辦法算成本，決策樹這一格先跳過。</b></div></div>';
-  var o=costs(X,t), px=X.c[t], h='<div class="card big"><div class="hd">'+tk+'　現價 '+px.toFixed(2)+'（資料到 '+fmtD(X.d[t])+'）</div>';
+function nowCard(tk,X,tt,extra){
+  prep(X); var t=(tt==null?X.c.length-1:tt); if(X.noVol) return '<div class="card"><div class="hd">'+tk+'</div><div class="sub dim">這檔沒有成交量資料，<b>沒辦法算成本，決策樹這一格先跳過。</b></div></div>';
+  var o=costs(X,t), px=X.c[t], h='<div class="card big"><div class="hd">'+tk+(tt==null?'　現價 ':'　當天收盤 ')+px.toFixed(2)+(tt==null?'（資料到 ':'（')+fmtD(X.d[t])+'）</div>';
   var pr=[]; ['A','B','C','D','E'].forEach(function(k){ if(o[k].p!=null) pr.push({k:k,p:o[k].p}); }); pr.sort(function(x,y){return x.p-y.p;});
   var dd=o.disp, ok=(pr.length>=3&&dd!=null&&dd<=OKD), z=o.Z.p;
   if(ok){ var lo=pr[0].p, hi=pr[pr.length-1].p, mid=(z!=null?z:o.E.p), gm=px/mid-1;
     h+='<div class="verdict" style="font-size:1.25rem;margin:8px 0">可以約略估算：<b>最可能的成本範圍 '+lo.toFixed(2)+' ～ '+hi.toFixed(2)+'</b></div>';
-    h+='<div class="sub">白話：幾種算法算出來的價格差不多（最高與最低只差 '+(dd*100).toFixed(0)+'%），所以可以抓一個範圍。現價 '+px.toFixed(2)+' 比範圍中間（'+mid.toFixed(2)+'）'+(gm>=0?'高':'低')+' <b>'+Math.abs(gm*100).toFixed(1)+'%</b>，決策樹這一題選「<b>'+BN[bk(gm)]+'</b>」。'+(px<lo?'現價在範圍下方，表示這批人現在是虧的。':(px>hi?'現價在範圍上方，表示這批人現在是賺的。':'現價就在範圍裡面。'))+'</div>';
+    h+='<div class="sub">白話：幾種算法算出來的價格差不多（最高與最低只差 '+(dd*100).toFixed(0)+'%），所以可以抓一個範圍。'+(tt==null?'現價 ':'當天收盤 ')+px.toFixed(2)+' 比範圍中間（'+mid.toFixed(2)+'）'+(gm>=0?'高':'低')+' <b>'+Math.abs(gm*100).toFixed(1)+'%</b>，決策樹這一題選「<b>'+BN[bk(gm)]+'</b>」。'+(px<lo?'現價在範圍下方，表示這批人現在是虧的。':(px>hi?'現價在範圍上方，表示這批人現在是賺的。':'現價就在範圍裡面。'))+'</div>';
     if(RES){ var d=RES.defs.Z, g=d.G[bk(gm)]; h+='<div class="sub">歷史對照：同一格的時間點 '+g.n+' 個，20 天後中位數 '+sgn(g.m)+'，20 天內碰到 −8% 的比例 '+pp(g.stop)+'（全部樣本平常是 '+sgn(RES.base.m)+'、'+pp(RES.base.stop)+'）。</div>'; }
     else h+='<div class="sub dim">還沒跑完整回測，所以沒有歷史對照；跑完之後這裡會多一行。</div>';
   } else {
@@ -231,7 +232,7 @@ function nowCard(tk,X){
     if(D.k==='Z') when='A～D 的中位數';
     var g=(p!=null)?(px/p-1)*100:null; return '<tr><td><b>'+D.s+'</b></td><td>'+(p!=null?p.toFixed(2):'—')+'</td><td>'+(g==null?'—':'<b>'+sgn(g)+'</b>')+'</td><td class="dim">'+when+'</td></tr>'; }).join('');
   h+='<details><summary>點開看每種算法的明細</summary><div style="overflow-x:auto"><table><tr class="th"><td>算法</td><td>成本價</td><td>現價比成本高</td><td>說明</td></tr>'+rows+'</table></div></details>';
-  return h+'</div>';
+  return h+(extra||'')+'</div>';
 }
 // ═══ 流程 ═══
 function parseTk(){ var v=(el('tk')&&el('tk').value)||''; var a=v.toUpperCase().split(/[^A-Z0-9.\-]+/).filter(function(x){return x;}); var u=[]; a.forEach(function(x){ if(u.indexOf(x)<0) u.push(x); }); return u.slice(0,10); }
@@ -334,5 +335,57 @@ async function run2(){
   setStatus('完成 · '+nOk+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔抓不到或沒有量已略過':''));
   el('out2').innerHTML=supRender(R,nOk,last); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false;
 }
-window.addEventListener('DOMContentLoaded',function(){ el('go').addEventListener('click',run); el('go2').addEventListener('click',run2); el('lk').addEventListener('click',lookup); try{ el('tk').value=localStorage.getItem('rebound_watch')||''; }catch(e){} });
+
+// ═══ v0.4：時光機（回到某一天看成本區，再看後來的走勢）═══
+function parseDates(v,lastTs){ var out=[], ly=new Date(lastTs*1000).getUTCFullYear(); (v||'').split(/[,，;；\s]+/).forEach(function(x){ if(!x) return; var m=x.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/), y,mo,d;
+  if(m){ y=+m[1]; mo=+m[2]; d=+m[3]; } else { m=x.match(/^(\d{1,2})[-\/.](\d{1,2})$/); if(!m) return; mo=+m[1]; d=+m[2]; y=ly; if(Date.UTC(y,mo-1,d,23,59)/1000>lastTs) y--; }
+  out.push({y:y,m:mo,d:d,ts:Date.UTC(y,mo-1,d,23,59)/1000}); }); return out.slice(0,8); }
+function tmChart(X,t,lo,hi){
+  var a=Math.max(0,t-60), b=Math.min(X.c.length-1,t+25), W=700, H=200, P=28, mn=1e18, mx=-1e18, i;
+  for(i=a;i<=b;i++){ mn=Math.min(mn,X.l[i]); mx=Math.max(mx,X.h[i]); } if(lo!=null){ mn=Math.min(mn,lo); mx=Math.max(mx,hi); }
+  var sx=function(k){ return P+(k-a)/(b-a||1)*(W-2*P); }, sy=function(v){ return H-P-(v-mn)/(mx-mn||1)*(H-2*P); };
+  var pts=[]; for(i=a;i<=b;i++) pts.push(sx(i).toFixed(1)+','+sy(X.c[i]).toFixed(1));
+  var g='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:700px;background:#0f1424;border-radius:8px">';
+  if(lo!=null) g+='<rect x="'+P+'" y="'+sy(hi).toFixed(1)+'" width="'+(W-2*P)+'" height="'+Math.max(2,sy(lo)-sy(hi)).toFixed(1)+'" fill="#f5c542" opacity="0.22"/>';
+  g+='<polyline fill="none" stroke="#e8eaf0" stroke-width="1.6" points="'+pts.join(' ')+'"/>';
+  g+='<line x1="'+sx(t).toFixed(1)+'" y1="6" x2="'+sx(t).toFixed(1)+'" y2="'+(H-6)+'" stroke="#2ecc9a" stroke-dasharray="4 3"/>';
+  g+='<text x="'+(sx(t)+4).toFixed(1)+'" y="16" fill="#2ecc9a" font-size="11">選的那天</text>';
+  g+='<text x="'+P+'" y="'+(H-8)+'" fill="#8a93a8" font-size="10">'+fmtMD(X.d[a])+'</text><text x="'+(W-P-30)+'" y="'+(H-8)+'" fill="#8a93a8" font-size="10">'+fmtMD(X.d[b])+'</text>';
+  g+='<text x="4" y="'+sy(mx).toFixed(1)+'" fill="#8a93a8" font-size="10">'+mx.toFixed(0)+'</text><text x="4" y="'+sy(mn).toFixed(1)+'" fill="#8a93a8" font-size="10">'+mn.toFixed(0)+'</text>';
+  return g+'</svg>'+(lo!=null?'<div class="sub dim">黃色帶＝當天算出的成本範圍；白線＝收盤價；綠色虛線＝選的那天（虛線右邊就是「後來」）。</div>':'<div class="sub dim">白線＝收盤價；綠色虛線＝選的那天（虛線右邊就是「後來」）。當天算不出可靠成本，所以沒有成本帶。</div>');
+}
+function tmAfter(X,t,o){
+  var c=X.c,l=X.l,h=X.h,N=c.length,px=c[t],pr=[]; ['A','B','C','D','E'].forEach(function(k){ if(o[k].p!=null) pr.push(o[k].p); });
+  var ok=(pr.length>=3&&o.disp!=null&&o.disp<=OKD), lo=ok?Math.min.apply(null,pr):null, hi=ok?Math.max.apply(null,pr):null;
+  var hs=[5,10,15,20].filter(function(k){return t+k<N;}), s='';
+  if(!hs.length) return {html:'<div class="sub"><b>這一天離資料結尾太近，還沒有「後來」的資料可以看。</b></div>',lo:lo,hi:hi};
+  s+='<div class="verdict" style="font-size:1.05rem;margin:10px 0 4px"><b>後來的走勢</b></div><div style="overflow-x:auto"><table><tr class="th"><td>多久以後</td><td>日期</td><td>收盤價</td><td>比當天漲跌</td>'+(ok?'<td>跟成本範圍比</td>':'')+'</tr>';
+  hs.forEach(function(k){ var q=c[t+k], pos=''; if(ok){ pos=(q>hi?'在範圍上方':(q<lo?'<b>跌到範圍下方</b>':'在範圍裡面')); }
+    s+='<tr><td><b>'+k+' 天</b></td><td class="dim">'+fmtMD(X.d[t+k])+'</td><td>'+q.toFixed(2)+'</td><td><b>'+sgn((q/px-1)*100)+'</b></td>'+(ok?'<td>'+pos+'</td>':'')+'</tr>'; });
+  s+='</table></div>';
+  var e=Math.min(t+20,N-1), mn=1e18,mxx=-1e18,i; for(i=t+1;i<=e;i++){ if(l[i]<mn) mn=l[i]; if(h[i]>mxx) mxx=h[i]; }
+  s+='<div class="sub">白話：之後 '+(e-t)+' 天內，最低價 '+mn.toFixed(2)+'（比當天收盤低 '+Math.abs((mn/px-1)*100).toFixed(1)+'%），最高價 '+mxx.toFixed(2)+'（高 '+((mxx/px-1)*100).toFixed(1)+'%）。';
+  if(ok){ var j=-1; for(i=t+1;i<=e;i++){ if(l[i]<=hi){ j=i; break; } }
+    if(px<=hi) s+='當天股價本來就已經在成本範圍裡或下方，沒有「回到成本區」可看。';
+    else if(j<0) s+='<b>這段時間股價沒有回跌到成本範圍</b>，所以沒有機會檢驗它有沒有撐住。';
+    else { var br=-1; for(i=j;i<=Math.min(j+10,N-1);i++){ if(c[i]<lo){ br=i; break; } }
+      s+='股價在 '+fmtMD(X.d[j])+' 回跌碰到成本範圍上緣，之後 10 天內'+(br<0?'<b>沒有任何一天收盤跌破範圍下緣（撐住）</b>。':'<b>在 '+fmtMD(X.d[br])+' 收盤跌破了範圍下緣（沒撐住）</b>。'); } }
+  else s+='當天算不出可靠成本，所以沒有成本範圍可以對照。';
+  s+='</div>'; return {html:s,lo:lo,hi:hi};
+}
+async function timeMachine(){
+  var tk=((el('tk2').value||'').toUpperCase().match(/[A-Z0-9.\-]+/)||[''])[0]; if(!tk){ setStatus('請先輸入一檔股票代號'); return; }
+  el('go').disabled=true; el('lk').disabled=true; el('go2').disabled=true; el('tm').disabled=true; setStatus('抓 '+tk+' 的資料…'); var X;
+  try{ X=await fetchOHLC(tk); }catch(e){ setStatus('抓不到 '+tk+' 的資料。'); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false; el('tm').disabled=false; return; }
+  prep(X); var ds=parseDates(el('dt').value,X.d[X.d.length-1]), h='';
+  if(!ds.length) h='<div class="card"><div class="sub"><b>日期看不懂。</b>請用 2026-06-01 或 6/1 這種寫法，多個日期用逗號分開。</div></div>';
+  ds.forEach(function(D){ var t=-1,i; for(i=0;i<X.d.length;i++){ if(X.d[i]<=D.ts) t=i; }
+    var lab=D.y+'/'+D.m+'/'+D.d;
+    if(t<130){ h+='<div class="card"><div class="hd">'+tk+'　'+lab+'</div><div class="sub"><b>這一天太早，資料不夠算成本。</b>最早可以選 '+(X.d.length>130?fmtD(X.d[130]):'—')+' 之後的日期（需要前面約半年的資料）。</div></div>'; return; }
+    if(D.ts-X.d[t]>6*86400){ h+='<div class="card"><div class="hd">'+tk+'　'+lab+'</div><div class="sub"><b>這一天晚於資料範圍。</b></div></div>'; return; }
+    var o=costs(X,t), A=tmAfter(X,t,o), ex=tmChart(X,t,A.lo,A.hi)+A.html+'<div class="sub dim">一個例子只是個案，不能拿來判斷算法準不準；整體有沒有用請看 ⑫。實際取到的交易日是 '+fmtD(X.d[t])+'。</div>';
+    h+=nowCard(tk,X,t,ex); });
+  el('out3').innerHTML=h; setStatus('完成'); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false; el('tm').disabled=false;
+}
+window.addEventListener('DOMContentLoaded',function(){ el('tm').addEventListener('click',timeMachine); el('go').addEventListener('click',run); el('go2').addEventListener('click',run2); el('lk').addEventListener('click',lookup); try{ el('tk').value=localStorage.getItem('rebound_watch')||''; }catch(e){} });
 </script></body></html>
