@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>成本區研究 v0.2</title>
+<title>成本區研究 v0.3</title>
 <style>
 :root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--lead:#00d4a8;--accent:#ffd166;--warn:#f7c948;--bad:#ff6b6b;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -19,13 +19,13 @@ table{width:100%;border-collapse:collapse;font-size:.76rem}td{padding:5px 4px;bo
 ul{margin-left:18px;font-size:.8rem;line-height:1.8}
 details{margin-top:8px;font-size:.8rem}summary{cursor:pointer;color:var(--accent);padding:4px 0}
 </style></head><body>
-<h1>🎯 成本區研究 v0.2</h1>
-<div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。</div>
+<h1>🎯 成本區研究 v0.3</h1>
+<div class="sub dim">問題：決策樹裡的「距主力成本漲幅」，成本到底要怎麼抓才比較接近？這頁用好幾種專業的算法（錨定成交量加權均價、成交量分布）各算一次，再用你名單裡的股票過去兩年的資料檢查：<b>離成本越近，之後 20 天真的比較好嗎？</b>哪一種算法分得最清楚？「主力成本」沒有人能精確知道，這裡算的全是推估。<b>v0.3 新增 ⑫：</b>回到過去的某一天算成本，再看之後股價回到成本區時有沒有撐住，並跟「隨便挪一個價位」比。</div>
 <div class="ctl"><input id="tk" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="輸入股票代號，空白或逗號分開"><button id="lk">快速查詢（現在的成本區）</button></div>
-<div class="ctl"><button id="go">完整回測全部名單（約 2–3 分鐘）</button></div>
-<div id="status">快速查詢只抓你輸入的股票；完整回測會抓全部名單內個股兩年日線。</div><div id="out"></div>
+<div class="ctl"><button id="go">完整回測全部名單（約 2–3 分鐘）</button><button id="go2">⑫ 成本區有沒有撐住（約 2–3 分鐘）</button></div>
+<div id="status">快速查詢只抓你輸入的股票；完整回測會抓全部名單內個股兩年日線。</div><div id="out"></div><div id="out2"></div>
 <script>
-var VER='v0.2';
+var VER='v0.3';
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -243,15 +243,96 @@ async function lookup(){
   setStatus('完成'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):'')); el('go').disabled=false; el('lk').disabled=false;
 }
 async function run(){
-  el('go').disabled=true; el('lk').disabled=true; el('out').innerHTML='';
+  el('go').disabled=true; el('lk').disabled=true; el('go2').disabled=true; el('out').innerHTML='';
   var secs=sectorsOf(), uniq=[]; secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(t&&uniq.indexOf(t)<0) uniq.push(t); }); });
   var all=[], failed=[], done=0, next=0, t0=Date.now(), nOk=0, last=0;
   async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var X=await fetchOHLC(t); var S=analyzeStock(X); if(!S) throw new Error('no_vol'); S.forEach(function(s){ all.push(s); }); nOk++; if(X.d[X.d.length-1]>last) last=X.d[X.d.length-1]; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); setStatus('分析中 '+done+'／'+uniq.length+'（約剩 '+eta+' 秒）'); await sleep(60); } }
   await Promise.all([worker(),worker(),worker()]);
-  if(all.length<300){ setStatus('樣本太少（'+all.length+'），可能是網路問題。'); el('go').disabled=false; el('lk').disabled=false; return; }
+  if(all.length<300){ setStatus('樣本太少（'+all.length+'），可能是網路問題。'); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false; return; }
   RES=aggregate(all);
   setStatus('完成 · '+nOk+' 檔、'+all.length+' 個時間點'+(failed.length?' · ⚠ '+failed.length+' 檔抓不到或沒有量已略過':''));
-  el('out').innerHTML=renderBack(RES,nOk,all.length,last); el('go').disabled=false; el('lk').disabled=false;
+  el('out').innerHTML=renderBack(RES,nOk,all.length,last); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false;
 }
-window.addEventListener('DOMContentLoaded',function(){ el('go').addEventListener('click',run); el('lk').addEventListener('click',lookup); try{ el('tk').value=localStorage.getItem('rebound_watch')||''; }catch(e){} });
+
+// ═══ v0.3：成本區有沒有撐住（回到過去某天算成本，再看之後股價回到成本區時的反應）═══
+// 規則（先寫死，跑完不改；全是我訂的、沒驗證過）：
+// 1. 每 5 個交易日取一個時間點 t，只用 t 以前的資料算成本。
+// 2. 成本區：A～E 各自 ±3%；R＝算得出來時 A～E 的最低～最高（見 OKD）。
+// 3. 只看 t 當天股價比成本區上緣高 13% 以上的時間點（讓真的、上移 8%、下移 8% 三種都有空間，才公平）。
+// 4. 往後 60 個交易日內，第一次最低價碰到區間上緣＝「回到成本區」。
+// 5. 回到成本區後 10 天內，沒有任何一天收盤跌破區間下緣＝「撐住」。
+// 6. 對照組：同一檔、同一天，把成本區整個往下挪 8%、往上挪 8%，用完全相同的規則再測一次。
+// 7. 過關要全部成立：撐住率比對照組（往下、往上兩種合併）高 ≥5 個百分點；10 天後中位數比對照組高 ≥1 個百分點；5 天、15 天方向相同；前後半段撐住率都比對照組高；真的與對照各 ≥50 個事件。
+var SUP_KEYS=[['A','A 最近大跌低點 ±3%'],['B','B 半年低點 ±3%'],['C','C 爆量日 ±3%'],['D','D 跳空日 ±3%'],['E','E 成交量最大價位 ±3%'],['R','R 成本範圍（算得出來時）']];
+function simLevel(X,t,top,bot,f){
+  var c=X.c,l=X.l,N=c.length,T=top*f,B=bot*f,j,e=Math.min(t+60,N-16);
+  for(j=t+1;j<=e;j++){ if(l[j]<=T) break; }
+  if(j>e) return null;
+  var br=false,i; for(i=j;i<=j+10;i++){ if(c[i]<B){ br=true; break; } }
+  return {d:X.d[j],hold:br?0:1,r5:(c[j+5]/c[j]-1)*100,r10:(c[j+10]/c[j]-1)*100,r15:(c[j+15]/c[j]-1)*100};
+}
+function supportStock(X){
+  prep(X); if(X.noVol) return null; var out={A:[],B:[],C:[],D:[],E:[],R:[]}, t, N=X.c.length;
+  for(t=130;t+17<N;t+=5){
+    var o=costs(X,t), px=X.c[t], lv={};
+    ['A','B','C','D','E'].forEach(function(k){ var p=o[k].p; if(p!=null&&p>0) lv[k]=[p*1.03,p*0.97]; });
+    var pr=['A','B','C','D','E'].map(function(k){return o[k].p;}).filter(function(x){return x!=null;});
+    if(pr.length>=3&&o.disp!=null&&o.disp<=OKD) lv.R=[Math.max.apply(null,pr),Math.min.apply(null,pr)];
+    Object.keys(lv).forEach(function(k){ var top=lv[k][0],bot=lv[k][1]; if(px<top*1.13) return;
+      var a=simLevel(X,t,top,bot,1), b=simLevel(X,t,top,bot,0.92), c2=simLevel(X,t,top,bot,1.08);
+      if(a) out[k].push({v:'real',e:a}); if(b) out[k].push({v:'lo',e:b}); if(c2) out[k].push({v:'hi',e:c2}); });
+  }
+  return out;
+}
+function supStat(arr){ var n=arr.length; if(!n) return {n:0}; var h=0,i; for(i=0;i<n;i++) h+=arr[i].hold; return {n:n,hold:h/n,m5:med(arr.map(function(x){return x.r5;})),m10:med(arr.map(function(x){return x.r10;})),m15:med(arr.map(function(x){return x.r15;}))}; }
+function supAgg(all){
+  var R={};
+  SUP_KEYS.forEach(function(K){ var k=K[0], ev=all[k]; var real=ev.filter(function(x){return x.v==='real';}).map(function(x){return x.e;}), ctl=ev.filter(function(x){return x.v!=='real';}).map(function(x){return x.e;});
+    var ds=real.map(function(x){return x.d;}).sort(function(a,b){return a-b;}), cut=ds.length?ds[ds.length>>1]:0;
+    function half(a,first){ return a.filter(function(x){return first?x.d<=cut:x.d>cut;}); }
+    function dH(first){ var r=supStat(half(real,first)), a=supStat(half(ctl,first)); if(r.n<15||a.n<15) return null; return (r.hold-a.hold)*100; }
+    var r=supStat(real), a=supStat(ctl), why=[], pass=false, enough=(r.n>=50&&a.n>=50), d={};
+    if(!enough){ why.push('事件不到 50 個，樣本不足，無法判斷'); }
+    else { d.h=(r.hold-a.hold)*100; d.r5=r.m5-a.m5; d.r10=r.m10-a.m10; d.r15=r.m15-a.m15; d.h1=dH(true); d.h2=dH(false);
+      if(d.h<5) why.push('撐住率只比對照組高 '+d.h.toFixed(1)+' 個百分點（要 ≥5）');
+      if(d.r10<1) why.push('10 天後中位數只比對照組高 '+d.r10.toFixed(1)+' 個百分點（要 ≥1）');
+      if(!(d.r5>0&&d.r10>0&&d.r15>0)) why.push('5／10／15 天方向不一致');
+      if(d.h1==null||d.h2==null||!(d.h1>0&&d.h2>0)) why.push('前後半段撐住率不是都比對照組高');
+      pass=(why.length===0); }
+    R[k]={real:r,ctl:a,d:d,why:why,pass:pass,enough:enough};
+  });
+  return R;
+}
+function supRender(R,nStocks,last){
+  var np=0, ne=0; SUP_KEYS.forEach(function(K){ if(R[K[0]].pass) np++; if(R[K[0]].enough) ne++; });
+  var h='<div class="card big" style="border-color:'+(np?'#2ecc9a':'#f5c542')+'"><div class="hd">⑫ 成本區有沒有撐住？（股價回到成本區之後的反應）</div>';
+  h+='<div class="verdict" style="font-size:1.25rem;margin:8px 0"><b>'+(ne===0?'樣本太少，這次無法判斷。':(np===0?'測得出來的 '+ne+' 種成本區裡，沒有任何一種比「隨便挪一個價位」更能撐住。':(np===1?ne+' 種裡只有 1 種過關，同時測好幾種時，有 1 種湊巧過關很常見，先不要信。':ne+' 種裡有 '+np+' 種過關，可以往下看是哪幾種。')))+'</b></div>';
+  h+='<div class="sub">白話：我回到過去每一天，只用當天以前的資料算成本區；之後股價如果回跌碰到這個區域，就看 10 天內有沒有跌破它。再拿「同一天把成本區往下或往上挪 8%」當對照，看真的成本區有沒有比隨便一個價位更能撐住。如果沒有比較好，就代表算出來的成本區沒有特別的意義。</div>';
+  h+='<div style="overflow-x:auto"><table><tr class="th"><td>成本區</td><td>事件數</td><td>撐住率（真／對照）</td><td>5 天後中位數</td><td>10 天後中位數</td><td>15 天後中位數</td><td>前／後半段撐住率差</td><td>判定</td></tr>';
+  SUP_KEYS.forEach(function(K){ var r=R[K[0]], a=r.real, d=r.d, c=function(x,y){ return x==null||y==null?'—':sgn(x)+'<div class="dim">對照 '+sgn(y)+'</div>'; };
+    h+='<tr><td><b>'+K[1]+'</b></td><td>'+a.n+'<div class="dim">對照 '+r.ctl.n+'</div></td>'
+      +(a.n&&r.ctl.n?'<td><b>'+pp(a.hold)+'</b><div class="dim">對照 '+pp(r.ctl.hold)+'</div></td><td>'+c(a.m5,r.ctl.m5)+'</td><td>'+c(a.m10,r.ctl.m10)+'</td><td>'+c(a.m15,r.ctl.m15)+'</td>':'<td>—</td><td>—</td><td>—</td><td>—</td>')
+      +'<td>'+(d.h1==null||d.h2==null?'—':sgn(d.h1).replace('%','')+' ／ '+sgn(d.h2).replace('%','')+'<div class="dim">百分點</div>')+'</td>'
+      +'<td>'+(r.pass?'<b style="color:#2ecc9a">過關</b>':(r.enough?'<b>沒過</b>':'<b class="dim">樣本不足</b>')+'<div class="dim">'+(r.why[0]||'')+'</div>')+'</td></tr>'; });
+  h+='</table></div>';
+  h+='<div class="sub dim">資料到 '+fmtD(last)+'，'+nStocks+' 檔。「撐住率」＝回到成本區後 10 天內沒有任何一天收盤跌破區間下緣的比例；「中位數」＝回到成本區那天收盤價之後 5／10／15 天的漲跌中位數。對照組＝同一天把成本區往下挪 8% 與往上挪 8% 兩種合併。</div>';
+  h+='<details><summary>限制（請一起看）</summary><ul class="sub">'
+   +'<li>這只能檢查「成本區有沒有當成支撐」，不能證明那就是主力真正的成本；真的成本沒人知道。</li>'
+   +'<li>對照組是把成本區挪 8%，位置不同，之前的跌幅也不同，往下挪的對照組更不容易被碰到，所以不是完美的對照。</li>'
+   +'<li>每 5 天取一個時間點，相鄰時間點可能碰到同一次回檔，事件不是獨立的；資料只有約 2 年；名單是現在還在的股票，數字可能偏樂觀。</li>'
+   +'<li>所有門檻（±3%、13%、60 天、10 天、8%、5 個百分點、1 個百分點、50 個事件）都是我訂的，沒驗證過；只用收盤與最低價判斷，沒算滑價。</li></ul></details></div>';
+  return h;
+}
+async function run2(){
+  el('go').disabled=true; el('lk').disabled=true; el('go2').disabled=true; el('out2').innerHTML='';
+  var secs=sectorsOf(), uniq=[]; secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(t&&uniq.indexOf(t)<0) uniq.push(t); }); });
+  var all={A:[],B:[],C:[],D:[],E:[],R:[]}, failed=[], done=0, next=0, t0=Date.now(), nOk=0, last=0;
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var X=await fetchOHLC(t); var S=supportStock(X); if(!S) throw new Error('no_vol'); Object.keys(S).forEach(function(k){ S[k].forEach(function(x){ all[k].push(x); }); }); nOk++; if(X.d[X.d.length-1]>last) last=X.d[X.d.length-1]; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); setStatus('分析中 '+done+'／'+uniq.length+'（約剩 '+eta+' 秒）'); await sleep(60); } }
+  await Promise.all([worker(),worker(),worker()]);
+  if(nOk<30){ setStatus('抓到的股票太少（'+nOk+'），可能是網路問題。'); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false; return; }
+  var R=supAgg(all);
+  setStatus('完成 · '+nOk+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔抓不到或沒有量已略過':''));
+  el('out2').innerHTML=supRender(R,nOk,last); el('go').disabled=false; el('lk').disabled=false; el('go2').disabled=false;
+}
+window.addEventListener('DOMContentLoaded',function(){ el('go').addEventListener('click',run); el('go2').addEventListener('click',run2); el('lk').addEventListener('click',lookup); try{ el('tk').value=localStorage.getItem('rebound_watch')||''; }catch(e){} });
 </script></body></html>
