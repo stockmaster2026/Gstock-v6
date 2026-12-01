@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>整合篩選 v1.6</title>
+<title>整合篩選 v1.8</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -37,7 +37,7 @@ details>summary{cursor:pointer;font-weight:800;font-size:14px;color:#445;margin:
 </style>
 </head>
 <body class="asofMode">
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">整合<span>篩選</span> v1.6</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">整合<span>篩選</span> v1.8</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div id="verdict" class="verdict todayOnly" style="background:#fff7d6">準備中…</div>
@@ -747,12 +747,58 @@ function grpStat(fn){ var g=POOL.P.filter(fn), e1=g.filter(function(x){return !x
   return {n:g.length,n1:e1.length,n2:e2.length,win:g.length?g.filter(function(x){return x.ex>0;}).length/g.length:null,med:medv(g.map(function(x){return x.ex;})),m1:medv(e1),m2:medv(e2)}; }
 function dimLine(label,fn){
   var s=grpStat(fn);
-  if(s.n<40||s.n1<15||s.n2<15) return {t:label+'：過去類似的入選只有 '+s.n+' 筆，太少，沒辦法參考。',k:0};
+  if(s.n<40||s.n1<15||s.n2<15) return {n:s.n,t:label+'：過去類似的入選只有 '+s.n+' 筆，太少，沒辦法參考。',k:0};
   var d=s.med-POOL.pm, d1=s.m1-POOL.pm1, d2=s.m2-POOL.pm2, cons=(d1>0&&d2>0)||(d1<0&&d2<0), k=0, v;
   if(Math.abs(d)<1||!cons) v='跟所有入選差不多'+((Math.abs(d)>=1&&!cons)?'（差距有，但前後半段方向不一致，不能當訊號）':'，沒有一致的訊號')+'。';
   else if(d>0){ k=1; v='偏好一點（比所有入選多 '+d.toFixed(1)+' 個百分點，前後半段方向一致），不過差距仍小。'; }
   else { k=-1; v='偏弱（比所有入選少 '+Math.abs(d).toFixed(1)+' 個百分點，前後半段方向一致），值得多想一下。'; }
-  return {t:label+'：過去 '+s.n+' 筆類似的入選，10 天後比大盤多漲的中位數 <b>'+sg(s.med)+'</b>，'+Math.round(s.win*100)+'% 贏過大盤（所有入選是 '+sg(POOL.pm)+'）。→ '+v,k:k};
+  return {n:s.n,t:label+'：過去 '+s.n+' 筆類似的入選，10 天後比大盤多漲的中位數 <b>'+sg(s.med)+'</b>，'+Math.round(s.win*100)+'% 贏過大盤（所有入選是 '+sg(POOL.pm)+'）。→ '+v,k:k};
+}
+function tradeRow(arr,stop){
+  var out=arr.map(function(x){ return (stop!=null&&x.m<=-stop)?-stop:x.r; });
+  var w=out.filter(function(v){return v>0;}), l=out.filter(function(v){return v<=0;});
+  var aw=w.length?avg(w):null, al=l.length?-avg(l):null, st=stop!=null?arr.filter(function(x){return x.m<=-stop;}).length:0;
+  return {n:out.length,win:out.length?w.length/out.length:null,aw:aw,al:al,rr:(aw!=null&&al>0)?aw/al:null,ex:out.length?avg(out):null,stopped:out.length?st/out.length:0};
+}
+function tradeGroups(){
+  var Pz=POOL.P, mk=function(f){ return Pz.filter(f).map(function(x){return {r:x.r10,m:x.m10};}); };
+  var G=[{name:'所有入選（全期）',arr:mk(function(x){return true;})},{name:'最近約 2 個月的入選',arr:mk(function(x){return x.rec;})}];
+  var dd=mk(function(x){return x.def;}); if(dd.length>=30) G.push({name:'防禦型入選（全期）',arr:dd});
+  var w3=Pz.filter(function(x){return x.r3!=null;}).map(function(x){return {r:x.r3,m:x.m3};}); if(w3.length>=30) G.push({name:'改成入選後第 3 天才買（一樣持有 10 天，對照「先觀察」）',arr:w3});
+  G.push({name:'不挑（全部股票，對照）',arr:POOL.A2});
+  return G;
+}
+var STOPS=[null,5,8,10];
+function tradeTable(){
+  var G=tradeGroups(), rows=[];
+  G.forEach(function(g){ STOPS.forEach(function(st,j){ var t=tradeRow(g.arr,st);
+    rows.push('<tr'+(g.arr.length<30?' style="color:#999"':'')+'>'+(j===0?'<td rowspan="'+STOPS.length+'"><b>'+g.name+'</b><br><span style="font-size:11.5px;color:#667">'+g.arr.length+' 筆</span></td>':'')+'<td>'+(st==null?'不設停損':'停損 −'+st+'%')+'</td><td><b>'+(t.win==null?'—':Math.round(t.win*100)+'%')+'</b></td><td>'+(t.aw==null?'—':'+'+t.aw.toFixed(1)+'%')+'</td><td>'+(t.al==null?'—':'−'+t.al.toFixed(1)+'%')+'</td><td><b>'+(t.rr==null?'—':t.rr.toFixed(2))+'</b></td><td><b class="'+(t.ex>=0?'pos':'neg')+'">'+sg(t.ex)+'</b></td><td>'+(st==null?'—':Math.round(t.stopped*100)+'%')+'</td></tr>'); }); });
+  return '<div class="tw"><table class="t"><tr><th>分組</th><th>做法</th><th>賺錢的機率</th><th>賺的時候<br>平均賺</th><th>賠的時候<br>平均賠</th><th>賺賠比</th><th>每筆平均<br>賺賠</th><th>被停損<br>的比例</th></tr>'+rows.join('')+'</table></div>';
+}
+function tradeReading(){
+  var G=tradeGroups(), all=tradeRow(G[0].arr,8), rec=tradeRow(G[1].arr,8), base=tradeRow(POOL.A2,8), nf=tradeRow(G[0].arr,null);
+  var be=nf.rr?1/(1+nf.rr):null;
+  var L=[];
+  L.push('<b>買進後 10 天，賺錢的機率有多少？</b>過去所有入選股：<b>'+Math.round(nf.win*100)+'%</b>（不挑的全部股票是 '+Math.round(tradeRow(POOL.A2,null).win*100)+'%）；最近約 2 個月的入選是 <b>'+(rec.win==null?'—':Math.round(tradeRow(G[1].arr,null).win*100)+'%')+'</b>。');
+  L.push('<b>賺賠比是什麼？</b>＝賺的時候平均賺多少 ÷ 賠的時候平均賠多少。不設停損時是 <b>'+(nf.rr==null?'—':nf.rr.toFixed(2))+'</b>'+(be!=null?'：賺賠比這麼高，賺錢機率只要超過 '+Math.round(be*100)+'% 就不虧；實際是 '+Math.round(nf.win*100)+'%。':'。'));
+  L.push('<b>設 8% 停損後</b>：所有入選每筆平均 <b>'+sg(all.ex)+'</b>（不挑是 '+sg(base.ex)+'）；最近約 2 個月的入選每筆平均 <b>'+sg(rec.ex)+'</b>。');
+  return L.map(function(t){return '<div style="margin:4px 0">'+t+'</div>';}).join('');
+}
+var SUMLIST=[], SUMINFO={};
+function peerBlock(r,k){
+  var same=SUMLIST.filter(function(x){return x.sec===r.sec;}).sort(function(a,b){ return (b.rs==null?-1e9:b.rs)-(a.rs==null?-1e9:a.rs); });
+  if(same.length<=1) return {html:'<div style="margin:3px 0">同板塊（'+esc(r.sec||'—')+'）這天只有這一檔入選，沒有同伴可以對照。</div>',k:0,line:null};
+  var parts=same.map(function(x){ var I=SUMINFO[x.t]; return (x.t===r.t?'<b>'+esc(x.t)+'（這檔）</b>':esc(x.t))+'：入榜第 '+I.n+' 天'+(I.n>1?'，入榜後 '+sg(I.since):'，這天才入榜'); });
+  var est=same.filter(function(x){return x.t!==r.t&&SUMINFO[x.t].n>=3;}), med=est.length?medv(est.map(function(x){return SUMINFO[x.t].since;})):null;
+  var state=med==null?'p0':(med>=3?'pu':(med<=-3?'pd':'pn')), fn={p0:function(x){return x.peerN===0;},pu:function(x){return x.peerN>=1&&x.peerMed>=3;},pd:function(x){return x.peerN>=1&&x.peerMed<=-3;},pn:function(x){return x.peerN>=1&&x.peerMed>-3&&x.peerMed<3;}}[state];
+  var lab={p0:'同板塊沒有「已入榜 ≥3 天」的同伴',pu:'同板塊已站穩的同伴入榜後平均上漲（中位數 '+(med==null?'':sg(med))+'）',pd:'同板塊已站穩的同伴入榜後平均下跌（中位數 '+(med==null?'':sg(med))+'）',pn:'同板塊已站穩的同伴入榜後持平（中位數 '+(med==null?'':sg(med))+'）'}[state];
+  var dl=dimLine(lab,fn);
+  return {html:'<div style="margin:3px 0"><b>同板塊 '+same.length+' 檔入選</b>（依近 3 個月相對強度由強到弱）：'+parts.join('；')+'。</div><div style="margin:3px 0;padding-left:8px;border-left:3px solid '+(dl.k<0?'#c62828':(dl.k>0?'#0d8a3f':'#cfd6e4'))+'">'+dl.t+'</div>',k:dl.k,line:dl};
+}
+function sizeLine(r){
+  var B=BARS[r.t], i=idxOfDate(B,r.d), sd=stdev60(B,i); if(sd==null) return '';
+  var s10=sd*Math.sqrt(10), mult=8/s10, rd=(mult<1?'小於 1 倍：停損太貼近，容易被正常來回洗出去，要嘛放寬停損（部位相對縮小）、要嘛不買':(mult<2?'1～2 倍：停損離正常來回的幅度不算近也不算遠':'超過 2 倍：停損離得很寬，不容易被洗到，但真的被打到時賠得多'));
+  return '<div style="margin:3px 0">這檔平常 10 個交易日大約會上下動 ±'+s10.toFixed(1)+'%（以最近 60 天波動算）。停損設 8% 相當於它平常波動的 <b>'+mult.toFixed(1)+' 倍</b>（'+rd+'）。若每筆最多賠帳戶的 1%，停損 8% 對應的部位上限約是帳戶的 <b>12.5%</b>（1% ÷ 8%）。</div>';
 }
 function summaryCard(r,k){
   var S=BARS['SPY'], B=BARS[r.t], i=idxOfDate(B,r.d), w=waveInfo(B,i), ld=listDays(r.t,k,60), L=[], head=[];
@@ -763,7 +809,7 @@ function summaryCard(r,k){
     var prev=w.ups.slice(0,w.state==='up'?w.n-1:w.n); if(prev.length) head.push('之前的波段：'+prev.map(function(u){return '第 '+u.n+' 波 '+sg(u.gain*100)+'（'+u.days+' 天）';}).join('、')+'。');
     if(w.early) head.push('<span style="color:#b3262e">（資料開頭就在漲，最早那一波可能不是真正的第一波。）</span>');
   } else head.push('股價還沒有明確的上漲波段（漲 ≥15%）。');
-  head.push('入榜第 <b>'+ld.n+'</b> 天'+(ld.capped?'以上':'')+'，第一天是 '+esc(S.d[ld.firstK])+(fr?'（當時「'+esc(fr.pos)+'」）':'')+'。');
+  head.push('入榜第 <b>'+ld.n+'</b> 天'+(ld.capped?'以上':'')+'，第一天是 '+esc(S.d[ld.firstK])+(fr?'（當時「'+esc(fr.pos)+'」，收盤 $'+fr.px.toFixed(2)+'，到現在 '+sg((r.px/fr.px-1)*100)+'）':'')+'。');
   if(w&&w.state==='up'){
     L.push(dimLine('股價第 '+(w.n>=3?'3 波以上':w.n+' 波'),w.n>=3?function(x){return x.wn>=3;}:(w.n===2?function(x){return x.wn===2;}:function(x){return x.wn===1;})));
     var g=w.sinceStart*100; L.push(dimLine('這一波已漲'+(g<30?'不到 30%':(g<80?' 30～80%':'超過 80%')),g<30?function(x){return x.wg!=null&&x.wg<30;}:(g<80?function(x){return x.wg!=null&&x.wg>=30&&x.wg<80;}:function(x){return x.wg!=null&&x.wg>=80;})));
@@ -772,20 +818,28 @@ function summaryCard(r,k){
   if(r.rs!=null) L.push(dimLine(r.rs>=POOL.rmed?'近 3 個月比大盤強很多':'近 3 個月比大盤只強一點',r.rs>=POOL.rmed?function(x){return x.rs!=null&&x.rs>=POOL.rmed;}:function(x){return x.rs!=null&&x.rs<POOL.rmed;}));
   if(r.sec==='防禦型個股') L.push(dimLine('防禦型個股',function(x){return x.def;}));
   if(r.secL==='順風'||r.secL==='小心') L.push(dimLine('板塊標籤「'+r.secL+'」',function(x){return x.secL===r.secL;}));
-  var weak=L.filter(function(x){return x.k<0;}).length, good=L.filter(function(x){return x.k>0;}).length;
-  var sum=(weak+good===0)?'整體：這檔的各項狀況，在過去的回測裡<b>都沒有一致的強弱訊號</b>，也就是歷史資料沒辦法告訴你這檔比別的入選股更值得或更不值得；要不要參與，主要靠你自己對圖形、停損位置和部位大小的判斷。':'整體：有 <b>'+weak+'</b> 項偏弱跡象、<b>'+good+'</b> 項偏好跡象（都是差距小的歷史對照，不是預測）。';
+  var PB=peerBlock(r,k); if(PB.line) L.push(PB.line);
+  var flagged=L.filter(function(x){return x.k!==0&&x.n>=40;}), plain=L.filter(function(x){return !(x.k!==0);});
+  var def=r.sec==='防禦型個股', G=tradeGroups(), gi=0; if(def){ for(var gg=0;gg<G.length;gg++) if(G[gg].name.indexOf('防禦型')===0) gi=gg; }
+  var tg=tradeRow(G[gi].arr,null), t8=tradeRow(G[gi].arr,8), tr=tradeRow(G[1].arr,null), tr8=tradeRow(G[1].arr,8);
+  var verdict='<b>歷史成績（買進後 10 天）：</b>跟這檔同一類（'+G[gi].name.replace('（全期）','')+'）的入選股，賺錢機率 <b>'+Math.round(tg.win*100)+'%</b>，賺賠比 <b>'+(tg.rr==null?'—':tg.rr.toFixed(2))+'</b>；設 8% 停損後每筆平均 <b class="'+(t8.ex>=0?'pos':'neg')+'">'+sg(t8.ex)+'</b>。最近約 2 個月的所有入選：賺錢機率 <b>'+(tr.win==null?'—':Math.round(tr.win*100)+'%')+'</b>，設 8% 停損後每筆平均 <b class="'+(tr8.ex>=0?'pos':'neg')+'">'+sg(tr8.ex)+'</b>。';
+  var flagTxt=flagged.length?'<div style="font-size:13.5px;line-height:1.7;margin-top:4px"><b>有一致跡象的項目：</b>'+flagged.map(function(x){return '<div style="margin:3px 0;padding-left:8px;border-left:3px solid '+(x.k<0?'#c62828':'#0d8a3f')+'">'+x.t+'</div>';}).join('')+'</div>':'<div style="font-size:13.5px;margin-top:4px;color:#445">這檔的各項狀況（第幾波、已漲多少、入榜幾天、相對強度、板塊標籤）在歷史上都<b>沒有一致的好壞差別</b>，所以上面是「同一類入選股」的平均，不是針對這檔的預測。</div>';
   return '<div class="card"><div style="font-size:16px"><b>'+esc(r.t)+'</b> <span class="sub">'+esc(r.nm||'')+'　收盤 $'+r.px.toFixed(2)+'　板塊 '+esc(r.sec||'—')+'（'+esc(r.secL)+'）　'+esc(r.pos)+'</span></div>'
    +'<div style="margin:4px 0;line-height:1.7">'+head.join(' ')+'</div>'
-   +'<div style="font-size:13.5px;line-height:1.7">'+L.map(function(x){return '<div style="margin:3px 0;padding-left:8px;border-left:3px solid '+(x.k<0?'#c62828':(x.k>0?'#0d8a3f':'#cfd6e4'))+'">'+x.t+'</div>';}).join('')+'</div>'
-   +'<div style="margin-top:5px;font-weight:700">'+sum+'</div>'
-   +'<div class="sub" style="margin-top:4px">提醒：回測裡入選股的好成績，有一大部分來自事前看不出來的單日大漲（8% 以上）；整體優勢本來就小。要不要參與，請自己對照這檔的停損位置：跌破哪裡就認賠、最多願意賠幾%。</div></div>';
+   +'<div style="background:#eef6ff;border-radius:8px;padding:7px 10px;line-height:1.7">'+verdict+'</div>'+flagTxt+'<div style="font-size:13.5px;line-height:1.7;margin-top:6px"><b>同板塊對照：</b>'+PB.html+'</div><div style="font-size:13.5px;line-height:1.7;margin-top:4px"><b>停損與部位：</b>'+sizeLine(r)+'</div>'
+   +'<details style="margin-top:4px"><summary class="sub" style="cursor:pointer">展開：各項狀況的歷史對照（'+L.length+' 項）</summary><div style="font-size:13px;line-height:1.7">'+L.map(function(x){return '<div style="margin:3px 0;padding-left:8px;border-left:3px solid '+(x.k<0?'#c62828':(x.k>0?'#0d8a3f':'#cfd6e4'))+'">'+x.t+'</div>';}).join('')+'</div></details>'
+   +'<div class="sub" style="margin-top:4px">提醒：好成績有一大部分來自事前看不出來的單日大漲（8% 以上）。要不要參與，請自己對照這檔的停損位置：跌破哪裡就認賠、最多願意賠幾%。</div></div>';
 }
 async function makeSummaries(list,k,targetId,btn){
   var tg=el(targetId); btn.disabled=true;
   if(!POOL){ tg.innerHTML='<div class="read">先跑一次「找原因」的歷史對照（約半分鐘）…</div>'; try{ await runPool(); }catch(e){} }
   if(!POOL){ tg.innerHTML='<div class="read">歷史對照沒跑成，請稍後再按一次。</div>'; btn.disabled=false; return; }
-  var head='<div style="background:#fff7d6;border:2px solid #e0b100;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.7"><b>怎麼讀這些小結：</b>每一項都是「過去跟這檔狀況類似的入選股」實際 10 天後比大盤多漲多少（中位數）。只有「差距超過 1 個百分點、而且前半段和後半段方向一致、筆數夠多」才寫成偏好／偏弱，其他一律寫「差不多」。<br><span style="color:#b3262e">⚠ 資料只有約 15 個月、以 AI 行情為主，樣本互相重疊，所有門檻都是我訂的；這是幫你多想一步，不是買賣訊號。</span><br><b>對照其他工具：</b>charts 看這檔板塊走到第幾棒、timemachine 看板塊週期位置、TradingView 的 Pine 看有沒有買訊號——這幾個角度互相獨立，一致時比較有把握，不一致就是要小心的地方。</div>';
-  if(targetId==='sumAsof') head+='<div style="background:#ffeaea;border:2px solid #c62828;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.7"><b>⚠ 回到過去某一天時要注意：</b>這份歷史對照用的是整段約 15 個月的資料，<b>包含你選的那一天「之後」的結果</b>，所以它不是「當時就能知道」的資訊，只是用來看這檔的狀況在整體裡算哪一類。要驗證「當時能不能事前看出來」，請看上面那張表的實際 5／10／15 天結果，不要看這裡的對照。</div>';
+  var head='<div style="background:#fff7d6;border:2px solid #e0b100;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.7"><div style="font-weight:900;font-size:15px;margin-bottom:4px">買進成功的機率與賺賠比（過去入選股，買進後持有 10 天）</div>'+tradeReading()+tradeTable()
+   +'<div class="sub" style="line-height:1.7"><b>怎麼讀表：</b>「賺錢的機率」＝10 天後收盤比買進價高的比例；「賺賠比」＝賺的時候平均賺多少 ÷ 賠的時候平均賠多少；「每筆平均賺賠」＝把賺和賠都算進去，每買一筆平均賺或賠多少（這才是最後有沒有賺錢的數字）；停損列＝10 天內任何一天收盤跌破該幅度就當作在那個價位賣出。<br><span style="color:#b3262e">⚠ 這是估算：①用收盤價算停損，實際盤中可能更早被洗出去、跳空時賠得比停損線更多，所以實際會比表上差；②一律以入選當天收盤買進、固定持有 10 天，跟你實際進出不同；③沒算手續費與滑價；④停損 5／8／10% 是我試的，沒驗證；⑤約 15 個月、以 AI 行情為主，最近 2 個月才是現在這種行情；⑥同一檔不同天會重複算，樣本互相重疊。</span></div></div>'
+   +'<div style="background:#f1f7ec;border:2px solid #7fae5a;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.7"><b>部位大小怎麼算（純算術，不是預測）：</b>部位占帳戶的比例 ＝ 每筆最多願意賠帳戶的幾% ÷ 停損距離。例如每筆最多賠帳戶 1%、停損 8%，部位上限約帳戶的 12.5%；停損 5% 是 20%；停損 10% 是 10%。停損離得越遠，部位就要越小，這樣被打到時賠的金額才一樣。<b>每筆最多賠幾%、停損放哪裡，是你的風險決定，我只負責算；</b>歷史成績表裡「改成第 3 天才買」那一列，是用來檢查「先觀察再進場」有沒有比較好。</div>'
+   +'<div style="background:#fff7d6;border:2px solid #e0b100;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.7"><b>對照其他工具：</b>charts 看這檔板塊走到第幾棒、timemachine 看板塊週期位置、TradingView 的 Pine 看有沒有買訊號——這幾個角度互相獨立，一致時比較有把握，不一致就是要小心的地方。</div>';
+  if(targetId==='sumAsof') head+='<div style="background:#ffeaea;border:2px solid #c62828;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.7"><b>⚠ 回到過去某一天時要注意：</b>這份歷史成績用的是整段約 15 個月的資料，<b>包含你選的那一天「之後」的結果</b>，所以不是「當時就能知道」的資訊。要驗證「當時準不準」，請看上面那張表的實際 5／10／15 天結果，不要看這裡。</div>';
+  SUMLIST=list; SUMINFO={}; list.forEach(function(r){ try{ var L0=listDays(r.t,k,60); SUMINFO[r.t]={n:L0.n,since:(L0.px0>0?(r.px/L0.px0-1)*100:0)}; }catch(e){ SUMINFO[r.t]={n:1,since:0}; } });
   var out=[]; list.forEach(function(r){ try{ out.push(summaryCard(r,k)); }catch(e){} });
   tg.innerHTML=head+out.join(''); btn.disabled=false;
 }
@@ -854,21 +908,23 @@ async function runPool(){
   var S=BARS['SPY'], out=el('pool'), btn=el('btnPool'); btn.disabled=true;
   var last=S.d.length-1, ks=[]; for(var k=170;k+15<=last;k+=5) ks.push(k);
   if(ks.length<8){ out.innerHTML='<div class="read">資料不夠長，沒辦法加總。</div>'; btn.disabled=false; return; }
-  var tk=Object.keys(T2S).filter(function(t){return BARS[t];}), P=[], A=[], half=ks[Math.floor(ks.length/2)];
+  var tk=Object.keys(T2S).filter(function(t){return BARS[t];}), P=[], A=[], A2=[], half=ks[Math.floor(ks.length/2)];
   for(var n=0;n<ks.length;n++){
     var k2=ks[n]; btn.textContent='計算中 '+(n+1)+'／'+ks.length+' …';
     await new Promise(function(r){ setTimeout(r,0); });
     var sma=0; for(var q=k2-49;q<=k2;q++) sma+=S.c[q]; sma/=50; var m50=S.c[k2]>sma;
     tk.forEach(function(t){ try{
       var r=judge(t,k2,true); if(!r) return; var B=BARS[t], f=fwd(B,S,r.d,k2,10), f5=fwd(B,S,r.d,k2,5), f15=fwd(B,S,r.d,k2,15); if(!f||!f5||!f15) return;
-      A.push(f.ex);
+      A.push(f.ex); A2.push({r:f.r,m:f.mdd});
       if(r.pass){ var i=idxOfDate(B,r.d); var j=idxOfDate(B,S.d[k2+15]);
         var g3=(i>63&&B.c[i-63]>0)?(B.c[i]/B.c[i-63]-1)*100:null, hh=0; for(var qh=Math.max(0,i-251);qh<=i;qh++) if(B.c[qh]>hh) hh=B.c[qh];
         var s2=0; for(var qs=i;qs>=0&&B.stg[qs]===2;qs--) s2++;
         var rc=false; for(var jj=i-1;jj>=i-10&&jj>=32&&!rc;jj--){ var h3=0; for(var q4=jj-30;q4<jj;q4++) if(B.c[q4]>h3) h3=B.c[q4]; if(B.c[jj]>h3){ var dip=false; for(var kk=jj+1;kk<i;kk++) if(B.c[kk]<h3) dip=true; if(dip&&B.c[i]>h3) rc=true; } }
-        var ld2=listDays(r.t,k2,25).n, wv=waveInfo(B,i); P.push({wn:(wv&&wv.state==='up')?wv.n:0,wg:(wv&&wv.state==='up')?wv.sinceStart*100:null,wdown:!!(wv&&wv.state==='down'),ld:ld2,s2:s2,rc:rc,g3:g3,fh:(B.c[i]/hh-1)*100,def:r.sec==='防禦型個股',sec:r.sec,ex:f.ex,ex5:f5.ex,ex15:f15.ex,mdd:f15.mdd,late:k2>=half,vx:r.vx,rs:r.rs,pos:r.pos,secL:r.secL,bonus:r.bonus,vol:stdev60(B,i),jump:maxJump(B,i,j),m50:m50}); }
+        var LD2=listDays(r.t,k2,25), ld2=LD2.n, wv=waveInfo(B,i), r3=null, m3=null; if(i+3<j){ r3=(B.c[j]/B.c[i+3]-1)*100; m3=0; for(var q3=i+4;q3<=j;q3++){ var x3=B.c[q3]/B.c[i+3]-1; if(x3<m3) m3=x3; } m3*=100; } P.push({k:k2,since:(LD2.px0>0?(r.px/LD2.px0-1)*100:0),r3:r3,m3:m3,r10:f.r,m10:f.mdd,dt:r.d,rec:(n>=ks.length-8),wn:(wv&&wv.state==='up')?wv.n:0,wg:(wv&&wv.state==='up')?wv.sinceStart*100:null,wdown:!!(wv&&wv.state==='down'),ld:ld2,s2:s2,rc:rc,g3:g3,fh:(B.c[i]/hh-1)*100,def:r.sec==='防禦型個股',sec:r.sec,ex:f.ex,ex5:f5.ex,ex15:f15.ex,mdd:f15.mdd,late:k2>=half,vx:r.vx,rs:r.rs,pos:r.pos,secL:r.secL,bonus:r.bonus,vol:stdev60(B,i),jump:maxJump(B,i,j),m50:m50}); }
     }catch(e){} });
   }
+  (function(){ var by={}; P.forEach(function(x){ var key=x.k+'|'+(x.sec||''); (by[key]=by[key]||[]).push(x); });
+    P.forEach(function(x){ var g=by[x.k+'|'+(x.sec||'')]||[], pe=g.filter(function(y){return y!==x&&y.ld>=3;}); x.peerN=pe.length; x.peerMed=pe.length?medv(pe.map(function(y){return y.since;})):null; }); })();
   var base=medv(A), pm=medv(P.map(function(x){return x.ex;}));
   var vols=P.map(function(x){return x.vol;}).filter(function(x){return x!=null;}), vmed=medv(vols);
   var rsv=P.map(function(x){return x.rs;}).filter(function(x){return x!=null;}), rmed=medv(rsv);
@@ -900,7 +956,7 @@ async function runPool(){
   h+='<div class="tw"><table class="t"><tr><th>各板塊的入選股（由好到壞，10 天）</th><th>筆數</th><th>贏大盤的比例</th><th>比大盤多漲中位數</th></tr>'+srows.join('')+'</table></div><div class="sub">看哪些板塊在拖累入選的整體成績。注意同一板塊的股票常一起漲跌，筆數雖多、實際獨立的訊息很少。</div>';
   h+='<div class="read"><b>怎麼讀：</b>兩個相對的分組（例如有量 vs 沒量）中位數差很多，而且「前半段」和「後半段」方向一致、筆數都夠多，才可能是真的原因；只有一半段成立、或筆數少（灰字），多半是運氣。最後兩列是「事後才知道」的事件，只用來看有沒有被大漲事件（像財報跳空）撐起來，<b>不能拿來事前篩選</b>。</div>';
   h+='<div class="sub" style="color:#b3262e;font-weight:700">⚠ 限制：①樣本互相重疊（10～15 天的窗口、每 5 天取一次），實際獨立的訊息比筆數少；②只涵蓋約 1 年、同一種市場環境；③一次比 20 多組，湊巧「某組看起來有用」的機率很高；④板塊名單是今天的（存活偏差）；⑤門檻都是我訂的。所以這裡只能「縮小懷疑範圍」，找到可疑的特徵後，要用 screen-test／combo-test 的大樣本再驗證，才能改篩選規則。</div>';
-  POOL={P:P,base:base,pm:pm,rmed:rmed,pm1:medv(P.filter(function(x){return !x.late;}).map(function(x){return x.ex;})),pm2:medv(P.filter(function(x){return x.late;}).map(function(x){return x.ex;})),days:ks.length};
+  POOL={P:P,A2:A2,base:base,pm:pm,rmed:rmed,pm1:medv(P.filter(function(x){return !x.late;}).map(function(x){return x.ex;})),pm2:medv(P.filter(function(x){return x.late;}).map(function(x){return x.ex;})),days:ks.length};
   out.innerHTML=h; btn.textContent='🔬 重新跑「找原因」'; btn.disabled=false;
 }
 async function init(){
