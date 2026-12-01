@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.1</title>
+<title>反彈力道地圖 v0.2</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -17,13 +17,14 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .row .nm{width:118px;flex-shrink:0;font-size:.85rem}.row .th{flex:1;height:16px;background:#0d1220;border-radius:8px;position:relative;overflow:hidden}.row .th i{display:block;height:16px;border-radius:8px}.row .th u{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffff66}
 .row .vl{width:150px;flex-shrink:0;font-size:.75rem;text-align:right}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.1</h1>
+<h1>🌄 反彈力道地圖 v0.2（新：可選板塊／自選個股、地圖整理）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.1', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.2', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -128,7 +129,7 @@ function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.get
 function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
 function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
 function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[]; for(i=0;i<px.dates.length;i++){ var v=m[dayKey(px.dates[i])]; if(v===undefined) continue; A.push(px.closes[i]); B.push(v); D.push(px.dates[i]); } return {c:A,b:B,d:D}; }
-var MODE='sec', SECF='', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
+var MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
 // 反彈計算：低點＝最近 60 根裡最低收盤；前高＝低點之前 60 根裡最高收盤（只看最近一段，不拿很早的舊高點）
 function bounce(c,b,d,minDrop){
   var n=c.length, last=n-1, lo=Math.max(0,n-60), li=lo, i;
@@ -161,63 +162,89 @@ async function run(){
   el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
   render(); el('go').disabled=false;
 }
+var SELSEC={}, CUST=[], TAIL=null, SAVED={};
+try{ SAVED=JSON.parse(localStorage.getItem('rbmap_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||[]; }catch(e){}
+function saveScope(){ try{ localStorage.setItem('rbmap_scope_v1',JSON.stringify({sec:Object.keys(SELSEC),cust:CUST})); }catch(e){} }
+function hasSel(){ return Object.keys(SELSEC).length>0; }
+function selTickers(){ var o={}; Object.keys(SELSEC).forEach(function(n){ var s=DATA.sectors[n]; if(s) s.members.forEach(function(t){ if(!o[t]) o[t]=n; }); }); return o; }
 function items(){
   var out=[], skip=[];
-  if(MODE==='sec'){ Object.keys(DATA.sectors).forEach(function(n){ var s=DATA.sectors[n], r=bounce(s.c,s.b,s.d,SECMIN); if(r.ok){ r.name=n; r.key=n; out.push(r); } else skip.push({name:n,why:r.why}); }); }
-  else { Object.keys(DATA.per).forEach(function(t){ if(SECF&&DATA.tkSec[t]!==SECF) return; var p=DATA.per[t], r=bounce(p.c,p.b,p.d,STKMIN); if(r.ok){ r.name=t; r.key=t; r.sec=DATA.tkSec[t]; out.push(r); } else skip.push({name:t,why:r.why}); }); }
+  if(MODE==='sec'){ Object.keys(DATA.sectors).forEach(function(n){ if(hasSel()&&!SELSEC[n]) return; var s=DATA.sectors[n], r=bounce(s.c,s.b,s.d,SECMIN); if(r.ok){ r.name=n; r.key=n; out.push(r); } else skip.push({name:n,why:r.why}); }); }
+  else { var st=selTickers(), hs=hasSel(), hc=CUST.length>0;
+    Object.keys(DATA.per).forEach(function(t){ var inS=hs&&st[t], inC=CUST.indexOf(t)>=0; if((hs||hc)&&!inS&&!inC) return; var p=DATA.per[t], r=bounce(p.c,p.b,p.d,inC?3:STKMIN); if(r.ok){ r.name=t; r.key=t; r.sec=inS?st[t]:(DATA.tkSec[t]||'自選'); r.cust=inC; out.push(r); } else skip.push({name:t,why:r.why}); }); }
   return {out:out,skip:skip};
+}
+async function addCustom(txt){
+  var list=String(txt||'').toUpperCase().split(/[^A-Z0-9.\-]+/).filter(function(x){return x;}), bad=[], i;
+  for(i=0;i<list.length;i++){ var t=list[i]; if(CUST.indexOf(t)>=0) continue;
+    if(!DATA.per[t]){ el('status').innerHTML='抓自選 '+t+'…'; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:DATA.spy.dates,closes:DATA.spy.closes}); if(al.c.length<80) throw new Error('short'); DATA.per[t]=al; }catch(e){ bad.push(t); continue; } }
+    CUST.push(t); }
+  saveScope(); el('status').innerHTML='完成 · '+Object.keys(DATA.per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''); render();
 }
 function zone(r){ if(r.retr>=50) return r.rel>=0?'A':'C'; return r.rel>=0?'B':'D'; }
 var ZC={A:'#3ddc97',B:'#6ec6ff',C:'#ffd166',D:'#ff6b6b'}, ZT={A:'彈得最強',B:'剛起彈、已比大盤強',C:'收復多、但沒贏大盤',D:'還沒彈起來／偏弱'};
 function render(){
   if(!DATA) return;
-  var I=items(), L=I.out, spyB=bounce(DATA.spy.closes,DATA.spy.closes,DATA.spy.dates,5), h='';
-  // 控制列
+  var I=items(), L=I.out, spyB=bounce(DATA.spy.closes,DATA.spy.closes,DATA.spy.dates,5), h='', i;
   var secNames=Object.keys(DATA.sectors);
-  h+='<div class="ctl"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button>'+(MODE==='stk'?'<select id="secF"><option value="">全部板塊</option>'+secNames.map(function(n){return '<option'+(SECF===n?' selected':'')+'>'+n+'</option>';}).join('')+'</select>':'')+'</div>';
-  // 一句話結論
+  h+='<div class="ctl"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button></div>';
+  h+='<div class="card"><div class="hd">要看哪些？（點板塊名字開關，可多選；都不選＝全部）</div><div class="chips">'+secNames.map(function(n){return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'</button>';}).join('')+(hasSel()?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div>';
+  if(MODE==='stk'){ h+='<div class="ctl" style="margin-bottom:4px"><input id="cust" placeholder="自選個股，例如 MU SNDK LITE（空格或逗號隔開）" autocapitalize="characters"><button id="addC">加入</button></div>'+(CUST.length?'<div class="chips">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'<button class="chip clr" id="clrCust">清除自選</button></div>':'')+'<div class="sub dim">個股模式＝你點的板塊的成分股 ＋ 你加的自選個股（名單外的股票會即時去抓）。都沒選就是全部。</div>'; }
+  var scope=(MODE==='sec'?'板塊':'個股')+'：'+(hasSel()?Object.keys(SELSEC).join('、'):(MODE==='sec'||!CUST.length?'全部':''))+(MODE==='stk'&&CUST.length?(hasSel()?' ＋ ':'')+'自選 '+CUST.join('、'):'')+'（地圖上 '+L.length+' 個）';
+  h+='<div class="sub" style="margin-top:6px">目前看 → <b>'+scope+'</b></div></div>';
   var A=L.filter(function(r){return zone(r)==='A';}).sort(function(a,b){return b.retr-a.retr;}), noD=L.filter(function(r){return zone(r)==='D';}).length;
-  var v; if(!L.length) v='目前沒有符合「最近一段跌夠深」的'+(MODE==='sec'?'板塊':'個股')+'。'; else {
-    v='共 <b>'+L.length+'</b> '+(MODE==='sec'?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'目前在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的垂直虛線）。':''); }
+  var v; if(!L.length) v='目前選的範圍裡，沒有符合「最近一段跌夠深」的'+(MODE==='sec'?'板塊':'個股')+'。'; else {
+    v='範圍內共 <b>'+L.length+'</b> '+(MODE==='sec'?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的橘色虛線）。':''); }
   h+='<div class="card big"><div class="hd">① 一句話結論</div><div class="verdict">'+v+'</div></div>';
-  // 地圖
-  h+='<div class="card"><div class="hd">② 反彈力道地圖（'+(MODE==='sec'?'板塊':'個股')+'）</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已經收復前面跌幅的多少（越右越多；100%＝回到前高，130%+＝已經漲過前高很多）；縱軸＝從低點到現在，比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深；線尾＝5 天前的位置。點泡泡看細節。</div>'+mapSvg(L,spyB)+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>';
-  // 溫度計排行
-  var S=L.slice().sort(function(a,b){return b.retr-a.retr;}), lim=MODE==='stk'?30:S.length;
-  h+='<div class="card"><div class="hd">③ 反彈進度條（已收復多少；虛線＝一半）</div>'+S.slice(0,lim).map(function(r){ var z=zone(r); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'</div></div>'; }).join('')+(MODE==='stk'&&S.length>lim?'<div class="sub dim">只顯示收復最多的前 '+lim+' 檔；其餘在地圖上。</div>':'')+'</div>';
-  // 細節
+  var tailOn=TAIL===null?L.length<=40:TAIL;
+  h+='<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示 5 天前的尾巴':'顯示 5 天前的尾巴')+'</button>'+(L.length>40&&!tailOn?'<span class="sub dim">（東西多時預設關掉，免得太亂）</span>':'')+'</div>'+mapSvg(L,spyB,tailOn)+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>';
+  var S=L.slice().sort(function(a,b){return b.retr-a.retr;}), lim=MODE==='stk'?40:S.length;
+  h+='<div class="card"><div class="hd">③ 反彈進度條（已收復多少；虛線＝一半）</div>'+S.slice(0,lim).map(function(r){ var z=zone(r); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'</div></div>'; }).join('')+(MODE==='stk'&&S.length>lim?'<div class="sub dim">只顯示收復最多的前 '+lim+' 檔；縮小範圍可以看到全部。</div>':'')+'</div>';
   h+='<div id="detail"></div>';
-  var sk=I.skip; h+='<div class="card"><div class="hd">最近一段沒跌多少、不放在地圖上的（'+sk.length+'）</div><div class="sub dim">'+(sk.length?sk.slice(0,60).map(function(x){return x.name;}).join('、')+(sk.length>60?'…':''):'無')+'<br>白話：沒有先跌一段，就談不上「反彈」。門檻：板塊最近一段跌幅 ≥ '+SECMIN+'%、個股 ≥ '+STKMIN+'%（我訂的，未驗證）。</div></div>';
-  h+='<div class="card warn"><div class="hd">⚠ 這張圖的限制</div><ul class="sub" style="padding-left:18px;margin:0"><li>「低點」＝最近 60 個交易日裡最低的收盤；「前高」＝低點之前 60 個交易日裡最高的收盤，只看最近一段，不拿更早的高點。這個定義是我訂的，沒有驗證過。</li><li>這張圖只告訴你「現在誰彈得強」，<b>不是買進訊號</b>。rebound.html 的歷史統計顯示：跌越深的股票反彈越大，但風險也越大，之後很少變成真正的領先股。</li><li>板塊＝名單內成分股的等權平均；名單是現在的，下市或被踢掉的不在裡面（倖存者偏差）。</li><li>收復比例會受前高怎麼找影響；如果最近有很大的假跌破或跳空，圖上位置要對照 K 線。</li><li>資料是 Yahoo 日線，日期是美東交易日。</li></ul></div>';
-  el('out').innerHTML=h; wire(L);
+  var sk=I.skip; h+='<div class="card"><div class="hd">最近一段沒跌多少、不放在地圖上的（'+sk.length+'）</div><div class="sub dim">'+(sk.length?sk.slice(0,60).map(function(x){return x.name;}).join('、')+(sk.length>60?'…':''):'無')+'<br>白話：沒有先跌一段，就談不上「反彈」。門檻：板塊最近一段跌幅 ≥ '+SECMIN+'%、個股 ≥ '+STKMIN+'%（自選個股放寬到 3%）（我訂的，未驗證）。</div></div>';
+  h+='<div class="card warn"><div class="hd">⚠ 這張圖的限制</div><ul class="sub" style="padding-left:18px;margin:0"><li>「低點」＝最近 60 個交易日裡最低的收盤；「前高」＝低點之前 60 個交易日裡最高的收盤，只看最近一段，不拿更早的高點。這個定義是我訂的，沒有驗證過。</li><li>這張圖只告訴你「現在誰彈得強」，<b>不是買進訊號</b>。rebound.html 的歷史統計顯示：跌越深的股票反彈越大，但風險也越大，之後很少變成真正的領先股。</li><li>板塊＝名單內成分股的等權平均；名單是現在的，下市或被踢掉的不在裡面（倖存者偏差）。</li><li>圖上超出刻度的點會貼在邊緣，真正數字看下面的進度條或點進去看。</li><li>資料是 Yahoo 日線，日期是美東交易日。</li></ul></div>';
+  var keepY=window.pageYOffset; el('out').innerHTML=h; wire(L);
   if(SEL){ var f=L.filter(function(r){return r.key===SEL;})[0]; if(f) detail(f); }
 }
-function mapSvg(L,spyB){
-  var W=1000,H=600,ml=64,mr=20,mt=20,mb=48, pw=W-ml-mr, ph=H-mt-mb, XM=130;
-  var ys=L.map(function(r){return Math.abs(r.rel);}).concat(L.map(function(r){return Math.abs(r.rel5);})), YM=Math.max(10,Math.min(60,Math.ceil((Math.max.apply(null,ys.concat([5]))*1.15)/5)*5));
-  function XR(r){ if(r.retr<=XM) return X(r.retr); var hh=0,kk=r.key; for(var q=0;q<kk.length;q++) hh=(hh*31+kk.charCodeAt(q))%97; return X(XM-(hh%9)); } function X(v){ return ml+Math.max(0,Math.min(XM,v))/XM*pw; } function Y(v){ return mt+ph/2-Math.max(-YM,Math.min(YM,v))/YM*(ph/2); }
-  var s='<svg viewBox="0 0 '+W+' '+H+'">';
-  s+='<rect x="'+X(50)+'" y="'+mt+'" width="'+(X(XM)-X(50))+'" height="'+(Y(0)-mt)+'" fill="#3ddc9722"/><rect x="'+ml+'" y="'+mt+'" width="'+(X(50)-ml)+'" height="'+(Y(0)-mt)+'" fill="#6ec6ff1a"/><rect x="'+X(50)+'" y="'+Y(0)+'" width="'+(X(XM)-X(50))+'" height="'+(mt+ph-Y(0))+'" fill="#ffd1661a"/><rect x="'+ml+'" y="'+Y(0)+'" width="'+(X(50)-ml)+'" height="'+(mt+ph-Y(0))+'" fill="#ff6b6b1a"/>';
-  s+='<text x="'+(X(XM)-8)+'" y="'+(mt+22)+'" text-anchor="end" fill="#3ddc97" font-size="17" font-weight="700">🔥 彈得最強</text><text x="'+(ml+8)+'" y="'+(mt+22)+'" fill="#6ec6ff" font-size="15" font-weight="700">🌱 剛起彈、已比大盤強</text><text x="'+(X(XM)-8)+'" y="'+(mt+ph-10)+'" text-anchor="end" fill="#ffd166" font-size="15" font-weight="700">收復多、沒贏大盤</text><text x="'+(ml+8)+'" y="'+(mt+ph-10)+'" fill="#ff6b6b" font-size="15" font-weight="700">💤 還沒彈起來</text>';
-  s+='<line x1="'+X(50)+'" y1="'+mt+'" x2="'+X(50)+'" y2="'+(mt+ph)+'" stroke="#ffffff55" stroke-dasharray="6 5"/><line x1="'+ml+'" y1="'+Y(0)+'" x2="'+(ml+pw)+'" y2="'+Y(0)+'" stroke="#ffffff55" stroke-dasharray="6 5"/>';
-  [0,25,50,75,100,130].forEach(function(t){ s+='<text x="'+X(t)+'" y="'+(H-26)+'" text-anchor="middle" fill="#8d96b5" font-size="13">'+(t===130?'130%+':t+'%')+'</text>'; });
-  [-YM,-YM/2,0,YM/2,YM].forEach(function(t){ s+='<text x="'+(ml-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" fill="#8d96b5" font-size="13">'+(t>0?'+':'')+Math.round(t)+'</text>'; });
-  s+='<text x="'+(ml+pw/2)+'" y="'+(H-6)+'" text-anchor="middle" fill="#c9d0ea" font-size="14">已收復前面跌幅的多少 →</text><text transform="translate(16 '+(mt+ph/2)+') rotate(-90)" text-anchor="middle" fill="#c9d0ea" font-size="14">比大盤多漲（百分點）↑</text>';
-  if(spyB&&spyB.ok){ s+='<line x1="'+X(spyB.retr)+'" y1="'+mt+'" x2="'+X(spyB.retr)+'" y2="'+(mt+ph)+'" stroke="#ffb84d" stroke-width="2" stroke-dasharray="3 4"/><text x="'+(X(spyB.retr)+5)+'" y="'+(mt+ph/2-6)+'" fill="#ffb84d" font-size="12">大盤已收復 '+Math.round(spyB.retr)+'%</text>'; }
-  s+='<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffffffaa"/></marker></defs>';
-  var big=L.slice().sort(function(a,b){return MODE==='sec'?b.retr-a.retr:b.rel-a.rel;}), maxLab=MODE==='sec'?99:25, labeled=big.slice(0,maxLab), lset={}; labeled.forEach(function(r){lset[r.key]=1;});
-  L.forEach(function(r){ var x1=X(r.retr5),y1=Y(r.rel5),x2=XR(r),y2=Y(r.rel); if(Math.abs(x2-x1)+Math.abs(y2-y1)>6) s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+ZC[zone(r)]+'" stroke-opacity=".55" stroke-width="2" marker-end="url(#ar)"/>'; });
-  var placed=[];
-  L.slice().sort(function(a,b){return a.drop-b.drop;}).forEach(function(r){ var rad=Math.max(6,Math.min(16,-r.drop/2.2)), x=XR(r), y=Y(r.rel), z=zone(r);
-    s+='<circle data-k="'+r.key+'" cx="'+x+'" cy="'+y+'" r="'+rad+'" fill="'+ZC[z]+'" fill-opacity="'+(MODE==='sec'?.8:.7)+'" stroke="'+(SEL===r.key?'#fff':'#0e1220')+'" stroke-width="'+(SEL===r.key?3:1.5)+'" style="cursor:pointer"/>'; });
-  L.slice().sort(function(a,b){return b.retr-a.retr;}).forEach(function(r){ if(!lset[r.key]) return; var rad=Math.max(6,Math.min(16,-r.drop/2.2)), x=XR(r), y=Y(r.rel), t=r.name, w=t.length*(MODE==='sec'?14:9)+6, fs=MODE==='sec'?13:11, cand=[[x+rad+3,y+4,'start'],[x-rad-3,y+4,'end'],[x,y-rad-4,'middle'],[x,y+rad+14,'middle']], ok=false;
-    for(var ci=0;ci<cand.length&&!ok;ci++){ var c=cand[ci], lx=c[2]==='start'?c[0]:(c[2]==='end'?c[0]-w:c[0]-w/2), ly=c[1]-fs, hit=false; if(lx<ml||lx+w>W-4) continue; for(var pi=0;pi<placed.length;pi++){ var p=placed[pi]; if(lx<p.x+p.w&&lx+w>p.x&&ly<p.y+p.h&&ly+fs+2>p.y){ hit=true; break; } } if(!hit){ ok=true; placed.push({x:lx,y:ly,w:w,h:fs+2}); s+='<text data-k="'+r.key+'" x="'+c[0]+'" y="'+c[1]+'" text-anchor="'+c[2]+'" fill="#fff" font-size="'+fs+'" font-weight="700" style="cursor:pointer;paint-order:stroke;stroke:#0e1220;stroke-width:3px">'+t+'</text>'; } } });
+function q(a,p){ var s=a.slice().sort(function(x,y){return x-y;}); if(!s.length) return 0; var k=(s.length-1)*p, f=Math.floor(k), c=Math.min(s.length-1,f+1); return s[f]+(s[c]-s[f])*(k-f); }
+function mapSvg(L,spyB,tailOn){
+  var W=1000,H=620,ml=64,mr=24,mt=24,mb=52, pw=W-ml-mr, ph=H-mt-mb, many=L.length>60;
+  var rv=L.map(function(r){return r.rel;}); if(tailOn) rv=rv.concat(L.map(function(r){return r.rel5;}));
+  var hi=Math.max(q(rv,L.length>25?.96:1),0), lo=Math.min(q(rv,L.length>25?.04:0),0), sp=Math.max(hi-lo,10);
+  var ymax=Math.max(10,Math.ceil((hi+sp*.08)/5)*5), ymin=Math.min(-5,Math.floor((lo-sp*.08)/5)*5);
+  var p95=q(L.map(function(r){return r.retr;}),.95), sr=spyB&&spyB.ok?spyB.retr:50, XM=Math.min(130,Math.max(60,Math.ceil((Math.max(p95,sr)+12)/10)*10));
+  var padY=(ymax-ymin)*.03;
+  function X(v){ return ml+Math.max(0,Math.min(XM,v))/XM*pw; }
+  function Y(v){ v=Math.max(ymin+padY,Math.min(ymax-padY,v)); return mt+(ymax-v)/(ymax-ymin)*ph; }
+  function XR(r){ if(r.retr<=XM) return X(r.retr); var hh=0,kk=r.key; for(var qq=0;qq<kk.length;qq++) hh=(hh*31+kk.charCodeAt(qq))%97; return X(XM*(1-(hh%9)/130)); }
+  var s='<svg viewBox="0 0 '+W+' '+H+'">', y0=Y(0), x50=X(50);
+  s+='<rect x="'+x50+'" y="'+mt+'" width="'+(X(XM)-x50)+'" height="'+(y0-mt)+'" fill="#3ddc9722"/><rect x="'+ml+'" y="'+mt+'" width="'+(x50-ml)+'" height="'+(y0-mt)+'" fill="#6ec6ff1a"/><rect x="'+x50+'" y="'+y0+'" width="'+(X(XM)-x50)+'" height="'+(mt+ph-y0)+'" fill="#ffd1661a"/><rect x="'+ml+'" y="'+y0+'" width="'+(x50-ml)+'" height="'+(mt+ph-y0)+'" fill="#ff6b6b1a"/>';
+  s+='<text x="'+(X(XM)-8)+'" y="'+(mt+20)+'" text-anchor="end" fill="#3ddc97" font-size="16" font-weight="700" opacity=".8">🔥 彈得最強</text><text x="'+(ml+8)+'" y="'+(mt+20)+'" fill="#6ec6ff" font-size="14" font-weight="700" opacity=".8">🌱 剛起彈、已比大盤強</text><text x="'+(X(XM)-8)+'" y="'+(mt+ph-8)+'" text-anchor="end" fill="#ffd166" font-size="14" font-weight="700" opacity=".8">收復多、沒贏大盤</text><text x="'+(ml+8)+'" y="'+(mt+ph-8)+'" fill="#ff6b6b" font-size="14" font-weight="700" opacity=".8">💤 還沒彈起來</text>';
+  s+='<line x1="'+x50+'" y1="'+mt+'" x2="'+x50+'" y2="'+(mt+ph)+'" stroke="#ffffff44" stroke-dasharray="6 5"/><line x1="'+ml+'" y1="'+y0+'" x2="'+(ml+pw)+'" y2="'+y0+'" stroke="#ffffff55" stroke-dasharray="6 5"/>';
+  var xt=[0,25,50,75,100].filter(function(t){return t<XM-8;}); xt.push(XM); xt.forEach(function(t){ s+='<text x="'+X(t)+'" y="'+(H-30)+'" text-anchor="middle" fill="#8d96b5" font-size="13">'+(t===XM&&XM>=130?'130%+':t+'%')+'</text>'; });
+  var yt=[ymin,Math.round(ymin/2/5)*5,0,Math.round(ymax/2/5)*5,ymax]; yt.forEach(function(t){ s+='<text x="'+(ml-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" fill="#8d96b5" font-size="13">'+(t>0?'+':'')+t+'</text>'; });
+  s+='<text x="'+(ml+pw/2)+'" y="'+(H-8)+'" text-anchor="middle" fill="#c9d0ea" font-size="14">已收復前面跌幅的多少 →</text><text transform="translate(16 '+(mt+ph/2)+') rotate(-90)" text-anchor="middle" fill="#c9d0ea" font-size="14">比大盤多漲（百分點）↑</text>';
+  if(spyB&&spyB.ok){ s+='<line x1="'+X(spyB.retr)+'" y1="'+mt+'" x2="'+X(spyB.retr)+'" y2="'+(mt+ph)+'" stroke="#ffb84d" stroke-width="2" stroke-dasharray="3 4"/><text x="'+(X(spyB.retr)+5)+'" y="'+(y0+16)+'" fill="#ffb84d" font-size="12">大盤已收復 '+Math.round(spyB.retr)+'%</text>'; }
+  s+='<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffffffaa"/></marker></defs>';
+  function rad(r){ return many?Math.max(3.5,Math.min(9,-r.drop/4.5)):Math.max(6,Math.min(16,-r.drop/2.2)); }
+  var all=L.length<=40, maxLab=all?99:(MODE==='sec'?99:22), big=L.slice().sort(function(a,b){return b.rel-a.rel;}), lset={}; big.slice(0,maxLab).forEach(function(r){lset[r.key]=1;}); if(SEL) lset[SEL]=1; L.forEach(function(r){ if(r.cust) lset[r.key]=1; });
+  L.forEach(function(r){ if(!tailOn&&r.key!==SEL) return; var x1=X(r.retr5),y1=Y(r.rel5),x2=XR(r),y2=Y(r.rel); if(Math.abs(x2-x1)+Math.abs(y2-y1)>6) s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+ZC[zone(r)]+'" stroke-opacity="'+(SEL&&r.key!==SEL?.15:.6)+'" stroke-width="'+(r.key===SEL?3:1.6)+'" marker-end="url(#ar)"/>'; });
+  L.slice().sort(function(a,b){return a.drop-b.drop;}).forEach(function(r){ var z=zone(r), dim=SEL&&r.key!==SEL;
+    s+='<circle data-k="'+r.key+'" cx="'+XR(r)+'" cy="'+Y(r.rel)+'" r="'+rad(r)+'" fill="'+ZC[z]+'" fill-opacity="'+(dim?.25:(many?.6:.78))+'" stroke="'+(SEL===r.key?'#fff':(r.cust?'#ffb84d':'#0e1220'))+'" stroke-width="'+(SEL===r.key?3:(r.cust?2.5:1))+'" style="cursor:pointer"/>'; });
+  var placed=[{x:X(XM)-130,y:mt+4,w:130,h:20},{x:ml+4,y:mt+4,w:170,h:20},{x:X(XM)-130,y:mt+ph-24,w:130,h:20},{x:ml+4,y:mt+ph-24,w:120,h:20}];
+  L.slice().sort(function(a,b){ return (b.key===SEL)-(a.key===SEL)||(b.cust?1:0)-(a.cust?1:0)||b.retr-a.retr; }).forEach(function(r){ if(!lset[r.key]) return; var rd=rad(r), x=XR(r), y=Y(r.rel), t=r.name, fs=MODE==='sec'?13:12, w=t.length*(MODE==='sec'?13:8.5)+6, cand=[[x+rd+3,y+4,'start'],[x-rd-3,y+4,'end'],[x,y-rd-4,'middle'],[x,y+rd+14,'middle'],[x+rd+3,y-rd,'start'],[x-rd-3,y-rd,'end']], ok=false;
+    for(var ci=0;ci<cand.length&&!ok;ci++){ var c=cand[ci], lx=c[2]==='start'?c[0]:(c[2]==='end'?c[0]-w:c[0]-w/2), ly=c[1]-fs, hit=false; if(lx<ml||lx+w>W-4||ly<mt-2||ly+fs>mt+ph+4) continue; for(var pi=0;pi<placed.length;pi++){ var p=placed[pi]; if(lx<p.x+p.w&&lx+w>p.x&&ly<p.y+p.h&&ly+fs+2>p.y){ hit=true; break; } } if(!hit){ ok=true; placed.push({x:lx,y:ly,w:w,h:fs+2}); s+='<text data-k="'+r.key+'" x="'+c[0]+'" y="'+c[1]+'" text-anchor="'+c[2]+'" fill="#fff" font-size="'+fs+'" font-weight="700" style="cursor:pointer;paint-order:stroke;stroke:#0e1220;stroke-width:3px">'+t+'</text>'; } } });
   return s+'</svg>';
 }
 function wire(L){
   el('mSec').onclick=function(){ MODE='sec'; SEL=null; render(); }; el('mStk').onclick=function(){ MODE='stk'; SEL=null; render(); };
-  var sf=el('secF'); if(sf) sf.onchange=function(){ SECF=sf.value; SEL=null; render(); };
-  var pick=function(k){ SEL=k; render(); var d=el('detail'); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:'smooth',block:'nearest'}); };
+  document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-sec'); if(SELSEC[n]) delete SELSEC[n]; else SELSEC[n]=1; SEL=null; saveScope(); render(); }; });
+  var cs=el('clrSec'); if(cs) cs.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); };
+  var cc=el('clrCust'); if(cc) cc.onclick=function(){ CUST=[]; SEL=null; saveScope(); render(); };
+  document.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ var t=this.getAttribute('data-del'); CUST=CUST.filter(function(x){return x!==t;}); if(SEL===t) SEL=null; saveScope(); render(); }; });
+  var ab=el('addC'), ci=el('cust'); if(ab&&ci){ var go=function(){ if(ci.value.trim()) addCustom(ci.value); }; ab.onclick=go; ci.onkeydown=function(e){ if(e.key==='Enter') go(); }; }
+  el('tailB').onclick=function(){ var cur=TAIL===null?L.length<=40:TAIL; TAIL=!cur; render(); };
+  var pick=function(k){ SEL=(SEL===k?null:k); render(); var d=el('detail'); if(SEL&&d&&d.scrollIntoView) d.scrollIntoView({behavior:'smooth',block:'nearest'}); };
   document.querySelectorAll('[data-k]').forEach(function(n){ n.onclick=function(){ pick(this.getAttribute('data-k')); }; });
 }
 function detail(r){
