@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>RRG 板塊輪動圖 v2.14.9</title>
+<title>RRG 板塊輪動圖 v2.16.0</title>
 <style>
 :root {--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--leading:#00d4a8;--weakening:#f7c948;--lagging:#ef476f;--improving:#4ea5ff;--accent:#ffd166;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
@@ -196,7 +196,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 <body>
 <header>
 <h1>RRG 板塊輪動圖</h1>
-<div class="sub">v2.14.9 · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）</div>
+<div class="sub">v2.16.0（新：軌跡線標日期） · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）· 軌跡線上每個點＝一根 K 棒（日線＝一個美股交易日，不含週末與假日），日期是美東那天</div>
 </header>
 <div id="js-check">⏳ 等待 JavaScript 初始化...</div>
 <div id="js-error"></div>
@@ -224,6 +224,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 </div>
 <div class="interval-toggle">
 <button class="itv-btn active" data-itv="1d">📅 日線 RRG（短期 2-3 週）</button>
+<button class="itv-btn" data-itv="1ds">⚡ 短線 RRG（約 1 個月，反映當天）</button>
 <button class="itv-btn" data-itv="1wk">📆 週線 RRG（長期 1-3 個月）</button>
 </div>
 <div id="overview-controls" class="controls">
@@ -300,7 +301,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 </div>
 </div>
 <div id="ranking-results" style="display:none;"></div>
-<footer>RRG v2.14.9 · Yahoo Finance API · 不構成投資建議</footer>
+<footer>RRG v2.16.0 · Yahoo Finance API · 不構成投資建議</footer>
 <script>
 window.onerror = function(msg, src, line, col, err) {
   var errDiv = document.getElementById('js-error');
@@ -345,16 +346,17 @@ window.onerror = function(msg, src, line, col, err) {
   var LR_WIN, MOM_SPAN, NORM_WIN, NORM_MIN, SM_WIN, WARMUP;
   var MOM_GAIN_MAX = 4;  // 動能軸增益上限（防止平滑序列除以趨近 0 的標準差而爆掉）
   var AXIS_CLAMP = 40;   // 兩軸最多離中心 40 點，圖才讀得動
-  var rrgInterval = localStorage.getItem('rrg_interval') || '1d';
+  var rrgInterval = localStorage.getItem('rrg_interval') || '1d'; if(rrgInterval!=='1d'&&rrgInterval!=='1wk'&&rrgInterval!=='1ds') rrgInterval='1d';
   function applyEngineParams(){
     if(rrgInterval==='1wk'){ SM_WIN=3;  LR_WIN=13; MOM_SPAN=4;  NORM_WIN=104; NORM_MIN=20; }
+    else if(rrgInterval==='1ds'){ SM_WIN=3; LR_WIN=21; MOM_SPAN=5; NORM_WIN=126; NORM_MIN=30; }   // v2.15.0 短線：資料還是日線，窗口縮短（一個月、3 日平滑、5 日動能）——數字是我訂的，未驗證
     else                   { SM_WIN=5; LR_WIN=63; MOM_SPAN=10; NORM_WIN=252; NORM_MIN=40; }
     WARMUP = SM_WIN + LR_WIN + NORM_MIN + MOM_SPAN;
   }
   applyEngineParams();
   function unitLabel(){ return rrgInterval === '1wk' ? '週' : '天'; }
-  function getCacheKeyOverview(){ return 'rrg_overview_v33_' + rrgInterval; }
-  function getCacheKeyDeep(){ return 'rrg_deepscan_v33_' + rrgInterval; }
+  function getCacheKeyOverview(){ return 'rrg_overview_v34_' + rrgInterval; }
+  function getCacheKeyDeep(){ return 'rrg_deepscan_v34_' + rrgInterval; }
   // v2.7.0：一季的長度要看 interval。舊版固定 63，在週線模式下等於 63 週 × 4 = 5 年，
   // 卻仍然標成「IBD 12 個月 RS」—— 數字對不上標籤。週線一季 = 13 根。
   function ibdQuarterLen(){ return rrgInterval==='1wk' ? 13 : 63; }
@@ -435,7 +437,7 @@ window.onerror = function(msg, src, line, col, err) {
     MERGE_BUILTIN.forEach(function(n){ if(!fromRadar.some(function(x){return x.name===n;})){ var b=BUILTIN_WATCHLIST.filter(function(x){return x.name===n;})[0]; if(b) fromRadar=fromRadar.concat([b]); } });
     return fromRadar;
   }
-  function buildYahooURL(ticker) { var range=rrgInterval==='1wk'?'5y':'2y'; return 'https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+'?range='+range+'&interval='+rrgInterval; }
+  function buildYahooURL(ticker) { var range=rrgInterval==='1wk'?'5y':'2y'; return 'https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+'?range='+range+'&interval='+(rrgInterval==='1ds'?'1d':rrgInterval); }
   // v2.7.1：舊版（含 v2.7.0）的 .catch 把「解析失敗」和「網路失敗」全部吞掉，
   //   最後一律報 all_proxies_failed —— 所以看到那個訊息完全無法判斷是誰壞了。
   //   現在把每個 proxy 的真正死因帶出來。失敗必須會說話。
@@ -1399,8 +1401,8 @@ window.onerror = function(msg, src, line, col, err) {
   function buildCheck(secArr, benchArr, dates) {
     function retN(arr,k){ var L=arr.length-1; return (L-k>=0&&arr[L-k]>0)?(arr[L]/arr[L-k]-1)*100:null; }
     var keepSM=SM_WIN; SM_WIN=1; var raw=calculateRRG(secArr, benchArr, null); SM_WIN=keepSM;
-    return { idx:{d5:retN(secArr,5),d10:retN(secArr,10),d20:retN(secArr,20),d60:retN(secArr,60)},
-             spy:{d5:retN(benchArr,5),d10:retN(benchArr,10),d20:retN(benchArr,20),d60:retN(benchArr,60)},
+    return { idx:{d1:retN(secArr,1),d5:retN(secArr,5),d10:retN(secArr,10),d20:retN(secArr,20),d60:retN(secArr,60)},
+             spy:{d1:retN(benchArr,1),d5:retN(benchArr,5),d10:retN(benchArr,10),d20:retN(benchArr,20),d60:retN(benchArr,60)},
              raw:(raw.ratios.length&&raw.moms.length)?{ratio:raw.ratios[raw.ratios.length-1],mom:raw.moms[raw.moms.length-1]}:null,
              entries:entryScan(secArr,benchArr,dates) };
   }
@@ -1444,8 +1446,8 @@ window.onerror = function(msg, src, line, col, err) {
           // v2.14.8 資料檢查：板塊／大盤近期實際漲跌，以及「不平滑」的 RS／動能（對照平滑有沒有造成落後）
           var keepSM=SM_WIN; SM_WIN=1; var rawRRG=calculateRRG(ix.closes, ix.bench, null); SM_WIN=keepSM;
           function retN(arr,k){ var L=arr.length-1; return (L-k>=0&&arr[L-k]>0)?(arr[L]/arr[L-k]-1)*100:null; }
-          var check={ idx:{d5:retN(ix.closes,5),d10:retN(ix.closes,10),d20:retN(ix.closes,20),d60:retN(ix.closes,60)},
-                      spy:{d5:retN(ix.bench,5),d10:retN(ix.bench,10),d20:retN(ix.bench,20),d60:retN(ix.bench,60)},
+          var check={ idx:{d1:retN(ix.closes,1),d5:retN(ix.closes,5),d10:retN(ix.closes,10),d20:retN(ix.closes,20),d60:retN(ix.closes,60)},
+                      spy:{d1:retN(ix.bench,1),d5:retN(ix.bench,5),d10:retN(ix.bench,10),d20:retN(ix.bench,20),d60:retN(ix.bench,60)},
                       raw:(rawRRG.ratios.length&&rawRRG.moms.length)?{ratio:rawRRG.ratios[rawRRG.ratios.length-1],mom:rawRRG.moms[rawRRG.moms.length-1]}:null,
                       entries:entryScan(ix.closes,ix.bench,ix.dates),
                       stocks:ix.stocks };
@@ -1720,7 +1722,7 @@ window.onerror = function(msg, src, line, col, err) {
     }
     html+='<div style="margin-top:12px;font-size:0.72rem;color:#6e7681">掃描時間 '
         + new Date(ts).toLocaleString('zh-TW')+' ｜ 引擎 v'+ENGINE_VER+' ｜ '
-        + (data.interval==='1wk'?'週線':'日線')+' ｜ 4 小時內重開會直接讀快取，要更新請按「強制重抓」</div>';
+        + (data.interval==='1wk'?'週線':(data.interval==='1ds'?'短線':'日線'))+' ｜ 4 小時內重開會直接讀快取，要更新請按「強制重抓」</div>';
     html+='</div>';
     var el=document.getElementById('ranking-results');
     el.innerHTML=html;
@@ -1985,7 +1987,11 @@ window.onerror = function(msg, src, line, col, err) {
             html+='<circle cx="'+points[pti].x.toFixed(1)+'" cy="'+points[pti].y.toFixed(1)+'" r="'+ptR+'" fill="'+s2.color+'" stroke="#0a0e1a" stroke-width="'+ptStrokeW+'" opacity="'+ptOp.toFixed(2)+'"/>';
           }
           html+='<circle cx="'+points[0].x.toFixed(1)+'" cy="'+points[0].y.toFixed(1)+'" r="6" fill="none" stroke="'+s2.color+'" stroke-width="2" opacity="0.7"/>';
-          html+='<text x="'+(points[0].x+10)+'" y="'+(points[0].y+4)+'" fill="'+s2.color+'" font-size="10" font-weight="700" opacity="0.85">'+trailDays+unitLabel()+'前</text>';
+          function mdd(k){ var tt=(s2.dates&&s2.dates[k]!=null)?s2.dates[k]:null; if(tt==null) return ''; var dd=new Date(tt*1000); return (dd.getUTCMonth()+1)+'/'+dd.getUTCDate(); }
+          html+='<text x="'+(points[0].x+10)+'" y="'+(points[0].y+4)+'" fill="'+s2.color+'" font-size="10" font-weight="700" opacity="0.85">'+trailDays+unitLabel()+'前 · '+mdd(trailStart)+'</text>';
+          var lastK=s2.ratios.length-1;
+          html+='<text x="'+(points[points.length-1].x+9)+'" y="'+(points[points.length-1].y-8)+'" fill="'+s2.color+'" font-size="10" font-weight="700" opacity="0.95">最新 '+mdd(lastK)+'</text>';
+          for(var md=1;md<points.length-1;md++){ if(((points.length-1)-md)%5===0){ var mt=mdd(trailStart+md); if(mt) html+='<text x="'+(points[md].x+6)+'" y="'+(points[md].y-6)+'" fill="'+s2.color+'" font-size="9" opacity="0.75">'+mt+'</text>'; } }
         }
       }
     }
@@ -2071,7 +2077,7 @@ window.onerror = function(msg, src, line, col, err) {
       return b.current.ratio-a.current.ratio;
     });
     var html='<div class="stock-chips">';
-    html+='<div class="stock-chips-title">📍 點選股票聚焦（共 '+valid.length+' 檔，按排名分數排序）</div>';
+    html+='<div class="stock-chips-title">📍 點選股票聚焦（共 '+valid.length+' 檔，按排名分數排序；名字旁的 % ＝今天實際漲跌，盤中為盤中數字）</div>';
     for(var k=0;k<valid.length;k++){
       var s=valid[k];
       var ticker=s.ticker||s.name;
@@ -2081,6 +2087,7 @@ window.onerror = function(msg, src, line, col, err) {
       var textColor=q.color;
       html+='<span class="stock-chip'+(isFocused?' focused':'')+'" data-ticker="'+ticker+'" style="background:'+bgColor+';color:'+textColor+';">';
       html+=ticker+'<span class="qmark">'+q.tag+'</span>';
+      if (s.check&&s.check.idx&&s.check.idx.d1!=null){ var d1v=s.check.idx.d1; html+='<span style="font-weight:500;font-size:0.72rem;margin-left:3px;opacity:.9">'+(d1v>=0?'+':'')+d1v.toFixed(1)+'%</span>'; }
       html+='</span>';
     }
     html+='</div>';
@@ -2176,21 +2183,21 @@ window.onerror = function(msg, src, line, col, err) {
     var q=getQuadrant(s.current.ratio, s.current.mom, s.buf);
     var rsPct=(s.current.ratio-100).toFixed(1);
     var momPct=(s.current.mom-100).toFixed(1);
-    var rsDesc='';
+    var rsDesc='', WLAB=(rrgInterval==='1ds'?'1 個月':'3 個月'), MLAB=(rrgInterval==='1ds'?'近 5 天':'近 10 天');
     // v2.7.0 改掉一個一直在誤導的說法：
     // 這個數字不是「比 SPY 強幾 %」，而是「相對大盤的走勢，比它自己近 3 個月的平均高/低幾 %」。
     // 「12 個月贏 SPY 多少」是下面那格 IBD RS 在回答的問題，兩者不是同一件事。
-    if (s.current.ratio>=110) rsDesc='比自己 3 個月均值高 '+rsPct+'%（正在拉開）';
-    else if (s.current.ratio>=100) rsDesc='比自己 3 個月均值高 '+rsPct+'%';
-    else if (s.current.ratio>=95) rsDesc='比自己 3 個月均值低 '+Math.abs(rsPct)+'%';
-    else rsDesc='比自己 3 個月均值低 '+Math.abs(rsPct)+'%（正在掉隊）';
+    if (s.current.ratio>=110) rsDesc='比自己 '+WLAB+'均值高 '+rsPct+'%（正在拉開）';
+    else if (s.current.ratio>=100) rsDesc='比自己 '+WLAB+'均值高 '+rsPct+'%';
+    else if (s.current.ratio>=95) rsDesc='比自己 '+WLAB+'均值低 '+Math.abs(rsPct)+'%';
+    else rsDesc='比自己 '+WLAB+'均值低 '+Math.abs(rsPct)+'%（正在掉隊）';
     var momDesc='';
     // v2.14.9：動能＝「近 10 天 RS 是上升還是下降」，不是「動能強不強」。
     // 以前寫「還在變強」，會跟下面「朝走弱（動能在衰退）」互相矛盾，現在兩邊都講同一件事：RS 的方向。
-    if (s.current.mom>=105) momDesc='近 10 天 RS 明顯上升 🔥';
-    else if (s.current.mom>=100) momDesc='近 10 天 RS 還在上升（速度可能已變慢）';
-    else if (s.current.mom>=95) momDesc='近 10 天 RS 小幅下降';
-    else momDesc='近 10 天 RS 明顯下降 ⚠';
+    if (s.current.mom>=105) momDesc=MLAB+' RS 明顯上升 🔥';
+    else if (s.current.mom>=100) momDesc=MLAB+' RS 還在上升（速度可能已變慢）';
+    else if (s.current.mom>=95) momDesc=MLAB+' RS 小幅下降';
+    else momDesc=MLAB+' RS 明顯下降 ⚠';
     var summary='',summaryColor='var(--dim)';
     var ratio=s.current.ratio,mom=s.current.mom;
     if (q.key==='leading'){
@@ -2209,6 +2216,14 @@ window.onerror = function(msg, src, line, col, err) {
     html+='<button onclick="window.__rrgClearFocus()" style="background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 10px;border-radius:6px;font-size:0.75rem;">✕ 取消聚焦</button>';
     html+='</div>';
     html+='<div style="margin-top:8px;padding:8px 10px;background:rgba(255,255,255,0.03);border-radius:8px;font-size:0.88rem;font-weight:600;color:'+summaryColor+';">'+summary+'</div>';
+    // v2.15.0：白話——象限是「相對 SPY 的位置」，不是「今天漲不漲」；把實際漲跌放在旁邊，避免把領先讀成在漲
+    if (s.check&&s.check.idx&&s.check.idx.d5!=null){
+      var ci=s.check.idx, cs=s.check.spy||{};
+      var f1=function(v){ return v==null?'—':((v>=0?'+':'')+v.toFixed(1)+'%'); };
+      var real=(ci.d5>=1?'實際在漲':(ci.d5<=-1?'實際在跌':'實際上沒怎麼動'));
+      var rel=(cs.d5!=null)?(ci.d5-cs.d5>=0?'比 SPY 強':'比 SPY 弱'):'';
+      html+='<div style="margin-top:6px;padding:7px 10px;background:rgba(78,165,255,0.08);border-radius:8px;font-size:0.8rem;line-height:1.6;">🗣 <b>白話：</b>最近 5 天'+real+'（今天 '+f1(ci.d1)+'、5 天 '+f1(ci.d5)+'；SPY 今天 '+f1(cs.d1)+'、5 天 '+f1(cs.d5)+'）'+(rel?'，'+rel:'')+'。象限只講「相對 SPY 的位置」，<b>領先不等於在漲、落後不等於在跌</b>；想看當天的動靜，請切到「⚡ 短線 RRG」。</div>';
+    }
     // v2.7.0：這一段以前自己用 threshold=0.5 算一套方向，跟 analyzeHolding／detectReversal
     // 各說各話。現在讀同一支 trendOf，窗口固定，不受 tail length 影響。
     var FT=trendOf(s);
@@ -2245,11 +2260,11 @@ window.onerror = function(msg, src, line, col, err) {
       function pc(v){ return v===null||v===undefined?'—':((v>=0?'+':'')+v.toFixed(1)+'%'); }
       function cc(v){ return v===null||v===undefined?'var(--dim)':(v>=0?'#00d4a8':'#ef476f'); }
       html+='<details open style="margin-top:10px;padding:10px;border:1px solid var(--accent);border-radius:8px;background:rgba(255,209,102,0.05);"><summary style="cursor:pointer;font-size:0.86rem;color:var(--accent);font-weight:700;">🔍 資料檢查：'+(isDeep?'這檔股票':'這個板塊')+'實際漲跌多少（可收合）</summary>';
-      html+='<div style="font-size:0.74rem;color:var(--dim);line-height:1.7;margin:8px 0">RRG 的 RS 是「相對大盤、而且跟自己過去 3 個月比」，所以<b>在跌也可能排領先（大盤跌更多，或它前 3 個月更弱）</b>，在漲也可能排落後（大盤漲更多，或它前 3 個月更強）。下面是實際漲跌，用來對照 TradingView。</div>';
-      html+='<table style="width:100%;font-size:0.78rem;border-collapse:collapse"><tr style="color:var(--dim)"><td></td><td>5 日</td><td>10 日</td><td>20 日</td><td>60 日</td></tr>';
+      html+='<div style="font-size:0.74rem;color:var(--dim);line-height:1.7;margin:8px 0">RRG 的 RS 是「相對大盤、而且跟自己過去 '+WLAB+'比」，所以<b>在跌也可能排領先（大盤跌更多，或它前 3 個月更弱）</b>，在漲也可能排落後（大盤漲更多，或它前 3 個月更強）。下面是實際漲跌，用來對照 TradingView。</div>';
+      html+='<table style="width:100%;font-size:0.78rem;border-collapse:collapse"><tr style="color:var(--dim)"><td></td><td>今天</td><td>5 日</td><td>10 日</td><td>20 日</td><td>60 日</td></tr>';
       [[isDeep?'這檔股票':'這個板塊（等權平均）',ck.idx],['大盤 '+(lastRenderData&&lastRenderData.benchmark||'SPY'),ck.spy]].forEach(function(r){
-        html+='<tr><td style="padding:3px 0">'+r[0]+'</td>'; ['d5','d10','d20','d60'].forEach(function(k){ html+='<td style="color:'+cc(r[1][k])+';font-family:monospace">'+pc(r[1][k])+'</td>'; }); html+='</tr>'; });
-      html+='<tr><td style="padding:3px 0">'+(isDeep?'這檔':'板塊')+' − 大盤</td>'; ['d5','d10','d20','d60'].forEach(function(k){ var df=(ck.idx[k]!==null&&ck.spy[k]!==null)?ck.idx[k]-ck.spy[k]:null; html+='<td style="color:'+cc(df)+';font-family:monospace;font-weight:700">'+pc(df)+'</td>'; }); html+='</tr></table>';
+        html+='<tr><td style="padding:3px 0">'+r[0]+'</td>'; ['d1','d5','d10','d20','d60'].forEach(function(k){ html+='<td style="color:'+cc(r[1][k])+';font-family:monospace">'+pc(r[1][k])+'</td>'; }); html+='</tr>'; });
+      html+='<tr><td style="padding:3px 0">'+(isDeep?'這檔':'板塊')+' − 大盤</td>'; ['d1','d5','d10','d20','d60'].forEach(function(k){ var df=(ck.idx[k]!==null&&ck.spy[k]!==null)?ck.idx[k]-ck.spy[k]:null; html+='<td style="color:'+cc(df)+';font-family:monospace;font-weight:700">'+pc(df)+'</td>'; }); html+='</tr></table>';
       if (ck.raw){ html+='<div style="font-size:0.76rem;line-height:1.7;margin-top:8px">目前 RS／動能：<b>'+s.current.ratio.toFixed(1)+' ／ '+s.current.mom.toFixed(1)+'</b>（有平滑）；不平滑算出來是 <b>'+ck.raw.ratio.toFixed(1)+' ／ '+ck.raw.mom.toFixed(1)+'</b>。兩者象限相同＝平滑沒有改變結論；不同＝平滑讓判斷慢了幾天。</div>'; }
       if (ck.entries&&ck.entries.length){
         var wk2=['日','一','二','三','四','五','六'], nmq={leading:'領先',improving:'改善中',weakening:'走弱',lagging:'落後'};
@@ -2353,7 +2368,7 @@ window.onerror = function(msg, src, line, col, err) {
       else { txt='⏱️ 在「'+nm(cur)+'」已超過 '+days+' '+u; }
       if (days<=3) txt+=' —— 剛換過來，還不穩，多看幾天';
       // v2.14.9 領先停留天數參考（來自 dwell.html，日線、約 18 個月、2255 次事件；只是統計參考，不是買賣訊號）
-      if (cur==='leading' && rrgInterval!=='1wk'){
+      if (cur==='leading' && rrgInterval==='1d'){
         txt+='<br><span style="color:var(--dim)">📊 統計參考：新進領先一般待約 10 個交易日（常見 4～15 天）；已待滿 8 天的通常還會再待約 5 天。'+(days>15?'你已經超過常見範圍，要特別看 K 線位置與停損。':(days>10?'你已經超過一般的中位數。':''))+'</span>';
       }
       html+='<div style="margin-top:12px;padding:8px;background:rgba(255,209,102,0.08);border-radius:6px;font-size:0.78rem;color:var(--accent);">'+txt+'</div>';
@@ -3256,7 +3271,7 @@ window.onerror = function(msg, src, line, col, err) {
   window.__rrgCompareLatest=compareLatestTwo;
 
   // === INIT ===
-  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.10.0 (數字有解讀)';
+  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.16.0 (數字有解讀)';
   document.getElementById('js-check').style.color='#00d4a8';
   var tabs=document.querySelectorAll('.mode-tab');
   for(var t=0;t<tabs.length;t++) tabs[t].addEventListener('click', function(){ switchMode(this.getAttribute('data-mode')); });
@@ -3271,7 +3286,7 @@ window.onerror = function(msg, src, line, col, err) {
       trailBtns[ti].textContent=n+' '+unit;
     }
     var statusEl=document.getElementById('status');
-    if (statusEl){ var label=rrgInterval==='1wk'?'週線':'日線'; statusEl.textContent='當前模式：'+label+' RRG。點擊「載入總覽」開始'; }
+    if (statusEl){ var label=rrgInterval==='1wk'?'週線':(rrgInterval==='1ds'?'短線（日線資料）':'日線'); statusEl.textContent='當前模式：'+label+' RRG。點擊「載入總覽」開始'; }
   }
   applyIntervalUI();
   var itvBtns=document.querySelectorAll('.itv-btn');
