@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈起點與風險 v0.4</title>
+<title>反彈起點與風險 v0.5</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -20,12 +20,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 .stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
 </style></head><body>
-<h1>⏱ 反彈起點與風險 v0.4（急跌到底那幾天：有沒有轉強？離反彈低點多遠、停損放哪？）</h1>
+<h1>⏱ 反彈起點與風險 v0.5（急跌到底那幾天：有沒有轉強？離反彈低點多遠、停損放哪？）</h1>
 <div class="sub dim">要回答的問題：像 MU 11/5、11/25 這種急跌碰到布林下軌之後的 3 天小反彈——① 在低點當下，有沒有訊號能提早知道可能要反彈？② 反彈跑了幾天、現價離反彈低點多遠？（歷史檢查證明「力氣用盡」旗標沒有辨別力，所以 v0.2 不再猜力氣，改看風險：停損放反彈低點下方的話要承擔多少 %。）做法：個股層，用 K 棒＋布林下軌找「起點訊號」，再用你名單約 2 年的資料檢查有沒有用。這是看現況，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量）。</div><div id="out"></div>
 <script>
-var VER='v0.4', WARMUP=60, DAYS_NEEDED=520;
+var VER='v0.5', WARMUP=60, DAYS_NEEDED=520;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -131,7 +131,7 @@ function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.get
 function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
 function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
 function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[],V=[],LL=[],HH=[],OO=[]; for(i=0;i<px.dates.length;i++){ var vv=m[dayKey(px.dates[i])]; if(vv===undefined) continue; A.push(px.closes[i]); LL.push(px.lows?px.lows[i]:px.closes[i]); OO.push(px.opens?px.opens[i]:px.closes[i]); HH.push(px.highs?px.highs[i]:px.closes[i]); B.push(vv); D.push(px.dates[i]); V.push(px.vols&&px.vols[i]!=null?px.vols[i]:null); } return {c:A,b:B,d:D,v:V,l:LL,h:HH,o:OO}; }
-var SELSEC={}, CUST=[], SEL=null, DATA=null, SAVED={}, BT=null, ASOF=null, VIEWC={};
+var SELSEC={}, CUST=[], SEL=null, DATA=null, SAVED={}, BT=null, ASOF=null, VIEWC={}, SORT='rel';
 try{ SAVED=JSON.parse(localStorage.getItem('rbtime_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||['MU']; }catch(e){ CUST=['MU']; }
 function saveScope(){ try{ localStorage.setItem('rbtime_scope_v1',JSON.stringify({sec:Object.keys(SELSEC),cust:CUST})); }catch(e){} }
 function hasSel(){ return Object.keys(SELSEC).length>0; }
@@ -166,7 +166,7 @@ function stateOf(p,medPeak){
   if(s<0){ o.st=o.touchNow?'probe':'none'; return o; }
   var lowS=l[s]; for(i=s+1;i<=t;i++) if(l[i]<lowS){ o.failed=i; break; }
   var li=s, lo=l[s]; for(i=Math.max(0,s-2);i<=t;i++) if(l[i]<=lo){ lo=l[i]; li=i; }
-  o.low=lo; o.li=li; o.day=t-li; o.gain=(c[t]/lo-1)*100; o.gainATR=I.atr[t]?(c[t]-lo)/I.atr[t]:null; o.risk=(1-lo/c[t])*100; o.type=I.sigA[s]?'A':'B'; o.near=I.sigA[s]&&I.sh[s]<0.5;
+  o.low=lo; o.li=li; o.day=t-li; o.gain=(c[t]/lo-1)*100; o.gainATR=I.atr[t]?(c[t]-lo)/I.atr[t]:null; o.risk=(1-lo/c[t])*100; o.rel=(p.b&&p.b[li]?((c[t]/lo-1)-(p.b[t]/p.b[li]-1))*100:null); o.type=I.sigA[s]?'A':'B'; o.near=I.sigA[s]&&I.sh[s]<0.5;
   o.st=o.failed!=null?'failed':(t-s<=1?'start':'run'); return o; }
 // ── 歷史檢查（你名單的全部個股 × 約 2 年）──
 function backtest(){
@@ -212,6 +212,12 @@ async function addCustom(txt){
   saveScope(); el('status').innerHTML='完成 · '+Object.keys(DATA.per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''); render(); }
 function universe(){ var out=[], seen={}; Object.keys(SELSEC).forEach(function(n){ (DATA.mem[n]||[]).forEach(function(t){ if(DATA.per[t]&&!seen[t]){ seen[t]=1; out.push({t:t,sec:n}); } }); }); CUST.forEach(function(t){ if(DATA.per[t]&&!seen[t]){ seen[t]=1; out.push({t:t,sec:DATA.tkSec[t]||'自選',cust:true}); } }); if(!hasSel()) Object.keys(DATA.per).forEach(function(t){ if(!seen[t]){ seen[t]=1; out.push({t:t,sec:DATA.tkSec[t]||'自選'}); } }); return out; }
 var ORD={start:0,run:1,probe:2,failed:3,none:4};
+function secCard(L){
+  var by={}; L.forEach(function(o){ if(o.st!=='start'&&o.st!=='run') return; var k=o.sec; (by[k]=by[k]||{n:0,rel:[],atr:[],risk:[],tot:0}); by[k].n++; if(o.rel!=null) by[k].rel.push(o.rel); if(o.gainATR!=null) by[k].atr.push(o.gainATR); by[k].risk.push(o.risk); });
+  L.forEach(function(o){ var k=o.sec; (by[k]=by[k]||{n:0,rel:[],atr:[],risk:[],tot:0}); by[k].tot++; });
+  var rows=Object.keys(by).filter(function(k){return by[k].n>=2;}).map(function(k){ var x=by[k]; return {k:k,n:x.n,tot:x.tot,rel:med(x.rel),atr:med(x.atr),risk:med(x.risk)}; }).sort(function(a,b){ return (b.rel==null?-1e9:b.rel)-(a.rel==null?-1e9:a.rel); });
+  if(rows.length<2) return '';
+  return '<div class="card"><div class="hd">板塊排行（只算有訊號的股票，至少 2 檔才列）</div><div style="overflow-x:auto"><table><tr class="th"><td>排名</td><td>板塊</td><td>有訊號／全部</td><td>強弱中位數<div class="dim" style="font-size:.6rem">（比大盤多漲）</div></td><td>自低點已漲<div class="dim" style="font-size:.6rem">（ATR 倍數中位數）</div></td><td>停損風險中位數</td></tr>'+rows.map(function(r,i){ return '<tr><td><b>'+(i+1)+'</b></td><td><b>'+r.k+'</b></td><td>'+r.n+' / '+r.tot+'</td><td><b>'+sg(r.rel)+'</b></td><td>'+(r.atr==null?'—':r.atr.toFixed(1)+' ATR')+'</td><td>'+(r.risk==null?'—':r.risk.toFixed(0)+'%')+'</td></tr>'; }).join('')+'</table></div><div class="sub dim">白話：排最前面的板塊，是「有訊號的股票」從各自低點以來比大盤多漲最多的板塊（中位數，不被單一檔拉走）。「有訊號／全部」越高，代表板塊裡越多股票同時轉強。這只是這幾天反彈的相對強弱，不代表會持續。</div></div>'; }
 function tmCard(L,B){
   var bd=DATA.bm.d, ds=[], i; for(i=Math.max(0,bd.length-12);i<bd.length;i++) ds.push(bd[i]); var last=ds[ds.length-1];
   var chips=ds.map(function(x){ var dt=new Date(x*1000), v=dt.getUTCFullYear()+'-'+('0'+(dt.getUTCMonth()+1)).slice(-2)+'-'+('0'+dt.getUTCDate()).slice(-2); return '<button class="chip'+(ASOF===v?' on':'')+'" data-asof="'+v+'">'+(dt.getUTCMonth()+1)+'/'+dt.getUTCDate()+'</button>'; }).join('');
@@ -233,12 +239,15 @@ function tmCard(L,B){
   return h; }
 function render(){
   if(!DATA) return; var B=backtest(), U=universe(), L=U.map(function(u){ var p=PX(u.t); if(!p) return null; var o=stateOf(p,B.medPeak); o.t0=u.t; o.sec=u.sec; o.cust=u.cust; o.p=p; return o; }).filter(function(o){return o;});
-  L.sort(function(a,b){ return (ORD[a.st]-ORD[b.st])||((a.day==null?99:a.day)-(b.day==null?99:b.day)); });
+  var act=function(o){ return (o.st==='start'||o.st==='run')?0:(o.st==='probe'?1:(o.st==='failed'?2:3)); };
+  var key=function(o){ if(SORT==='rel') return -(o.rel==null?-1e9:o.rel); if(SORT==='atr') return -(o.gainATR==null?-1e9:o.gainATR); if(SORT==='risk') return (o.risk==null?1e9:o.risk); return (o.day==null?1e9:o.day); };
+  L.sort(function(a,b){ return (act(a)-act(b))||(key(a)-key(b)); }); L.forEach(function(o,i){ o.rank=(o.st==='start'||o.st==='run')?(i+1):null; });
   var cnt={}; L.forEach(function(o){ cnt[o.st]=(cnt[o.st]||0)+1; }); var h=tmCard(L,B);
   h+='<div class="card"><div class="hd">要看哪些？（點板塊開關；沒選＝你的自選＋全部）</div><div class="chips">'+Object.keys(DATA.mem).map(function(n){return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'</button>';}).join('')+(hasSel()?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div><div class="ctl" style="margin-bottom:4px"><input id="cust" placeholder="自選個股，例如 MU SNDK LITE" autocapitalize="characters"><button id="addC">加入</button></div>'+(CUST.length?'<div class="chips">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'</div>':'')+'</div>';
   var s0=L.filter(function(o){return o.st==='start';}), s1=L.filter(function(o){return o.st==='run';});
   h+='<div class="card big"><div class="hd">① 一句話結論</div><div class="verdict">範圍內 '+L.length+' 檔：<b>🟢 剛出現起點訊號 '+(cnt.start||0)+'</b>、🔵 反彈進行中 '+(cnt.run||0)+'、⚫ 原訊號被推翻 '+(cnt.failed||0)+'、🟡 探底中 '+(cnt.probe||0)+'。'+(s0.length?'<br>剛出現起點訊號：'+s0.slice(0,10).map(function(o){return o.t0;}).join('、')+'。':'')+(s1.length?'<br>反彈進行中（離低點最近的）：'+s1.slice().sort(function(a,b){return a.risk-b.risk;}).slice(0,8).map(function(o){return o.t0+'（'+o.risk.toFixed(0)+'%）';}).join('、')+'。括號是「停損放低點下方的風險」。':'')+'<div class="sub dim" style="margin-top:6px">起點訊號＝這幾天碰到布林通道下軌，而且符合其中一種：①K 棒型：當天「下影線占 40% 以上、收在當天區間上 40%」（40～50% 算接近）；②確認型：當天收紅，而且收盤高於前一天的最高價（先止跌、再突破前一天高點）。這是我定義的，歷史上有沒有用看④（結果是：單靠 K 棒形狀沒有明顯加分，只當「值得盯」）。盤中跑，最後一根會是還沒收完的 K 棒。⚫ 的意思：之前的訊號後來被跌破推翻，不是股票在跌。</div></div></div>';
-  h+='<div class="card"><div class="hd">② 現況排行（點任何一檔看 K 棒圖）</div><div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>狀態</td><td>訊號日</td><td>低點後第幾天</td><td>低點日</td><td>自低點已漲</td><td>停損風險<div class="dim" style="font-size:.6rem">（現價到低點）</div></td><td>RSI(2)</td><td>離 10 日線</td><td>連漲</td></tr>'+L.slice(0,80).map(function(o){ var m=stText(o), d=o.p.d; return '<tr data-k="'+o.t0+'" class="'+(SEL===o.t0?'sel':'')+'"><td><b>'+o.t0+'</b>'+(o.cust?' ★':'')+'<div class="dim" style="font-size:.65rem">'+o.sec+'</div></td><td style="white-space:normal">'+m[0]+' '+m[1].split('（')[0].split('，')[0]+(o.type==='B'?'<div class="dim" style="font-size:.65rem">確認型（收紅、收盤高於前一天最高價）</div>':(o.near?'<div class="dim" style="font-size:.65rem">K 棒型，下影線略短（接近門檻）</div>':'<div class="dim" style="font-size:.65rem">K 棒型（下影線長）</div>'))+'</td><td>'+(o.s>=0?fmtDY(d[o.s]):'—')+'</td><td>'+(o.day==null?'—':'第 '+o.day+' 天')+'</td><td>'+(o.li!=null?fmtDY(d[o.li]):'—')+'</td><td>'+(o.gain==null?'—':sg(o.gain)+'<div class="dim" style="font-size:.65rem">'+(o.gainATR==null?'':o.gainATR.toFixed(1)+' ATR')+'</div>')+'</td><td>'+(o.risk==null?'—':'<b>'+o.risk.toFixed(1)+'%</b>')+'</td><td>'+(o.rsi2==null?'—':o.rsi2.toFixed(0))+'</td><td>'+(o.ext10==null?'—':(o.ext10>=0?'+':'')+o.ext10.toFixed(1)+' ATR')+'</td><td>'+o.streak+'</td></tr>'; }).join('')+'</table></div><div class="sub dim">白話：「停損風險」＝如果停損放在反彈低點下方，從現價算要承擔的跌幅（越小代表離低點越近、風險越小；越大代表已經漲離低點很遠，追進去停損很遠）。「ATR」＝這檔股票平均一天會動多少；「自最低點已漲 2 ATR」就是已經漲了它兩天的平均波動。RSI(2) 越高代表短線越過熱，Connors 的說法是 90 以上算過熱；離 10 日線 ATR 數越大代表漲離均線越遠（專業交易者常用 ATR 倍數看「延伸」，但他們用的門檻多是 50 日線 7 倍、這裡是短線反彈，所以改看 10 日線，門檻是我訂的）。</div></div>';
+  var sortChips=[['rel','強弱（比大盤多漲多少）'],['atr','自低點已漲（ATR 倍數）'],['risk','停損風險（小→大）'],['day','低點後天數（新→舊）']].map(function(x){ return '<button class="chip'+(SORT===x[0]?' on':'')+'" data-sort="'+x[0]+'">'+x[1]+'</button>'; }).join('');
+  h+=secCard(L)+'<div class="card"><div class="hd">② 現況排行（點任何一檔看 K 棒圖）'+(hasSel()?' · 板塊內排名':' · 全部排名')+'</div><div class="sub dim">排序依據（點選切換）：</div><div class="chips">'+sortChips+'</div><div style="overflow-x:auto"><table><tr class="th"><td>排名</td><td>股票</td><td>狀態</td><td>低點日</td><td>低點後第幾天</td><td>自低點已漲</td><td>強弱<div class="dim" style="font-size:.6rem">（比大盤多漲）</div></td><td>停損風險<div class="dim" style="font-size:.6rem">（現價到低點）</div></td><td>RSI(2)</td><td>離 10 日線</td><td>連漲</td></tr>'+L.slice(0,80).map(function(o){ var m=stText(o), d=o.p.d; return '<tr data-k="'+o.t0+'" class="'+(SEL===o.t0?'sel':'')+'"><td><b>'+(o.rank==null?'—':o.rank)+'</b></td><td><b>'+o.t0+'</b>'+(o.cust?' ★':'')+'<div class="dim" style="font-size:.65rem">'+o.sec+'</div></td><td style="white-space:normal">'+m[0]+' '+m[1].split('（')[0].split('，')[0]+(o.s>=0?'<div class="dim" style="font-size:.65rem">'+(o.type==='B'?'確認型':(o.near?'K 棒型（下影線略短）':'K 棒型'))+' · 訊號 '+fmtD(d[o.s])+'</div>':'')+'</td><td>'+(o.li!=null?fmtDY(d[o.li]):'—')+'</td><td>'+(o.day==null?'—':'第 '+o.day+' 天')+'</td><td>'+(o.gain==null?'—':sg(o.gain)+'<div class="dim" style="font-size:.65rem">'+(o.gainATR==null?'':o.gainATR.toFixed(1)+' ATR')+'</div>')+'</td><td>'+(o.rel==null?'—':'<b>'+sg(o.rel)+'</b>')+'</td><td>'+(o.risk==null?'—':'<b>'+o.risk.toFixed(1)+'%</b>')+'</td><td>'+(o.rsi2==null?'—':o.rsi2.toFixed(0))+'</td><td>'+(o.ext10==null?'—':(o.ext10>=0?'+':'')+o.ext10.toFixed(1)+' ATR')+'</td><td>'+o.streak+'</td></tr>'; }).join('')+'</table></div><div class="sub dim">白話：「強弱」＝從這檔自己的低點到現在，比大盤（SPY）從同一天到現在多漲了幾個百分點，正的代表比大盤強（反彈比較有力），負的代表比大盤弱。「排名」只排有訊號的（🟢🔵），依你選的排序依據；選了板塊就是板塊內排名。強弱高也可能代表已經漲很多，所以旁邊要一起看停損風險。「停損風險」＝如果停損放在反彈低點下方，從現價算要承擔的跌幅（越小代表離低點越近、風險越小；越大代表已經漲離低點很遠，追進去停損很遠）。「ATR」＝這檔股票平均一天會動多少；「自最低點已漲 2 ATR」就是已經漲了它兩天的平均波動。RSI(2) 越高代表短線越過熱，Connors 的說法是 90 以上算過熱；離 10 日線 ATR 數越大代表漲離均線越遠（專業交易者常用 ATR 倍數看「延伸」，但他們用的門檻多是 50 日線 7 倍、這裡是短線反彈，所以改看 10 日線，門檻是我訂的）。</div></div>';
   h+='<div id="detail"></div>'+btCard()+proCard();
   el('out').innerHTML=h; wire(); if(SEL&&PX(SEL)) detail(SEL); }
 function candles(p,t,n0){
@@ -267,6 +276,7 @@ function proCard(){
    +'<li><b>漲多了（延伸）：</b>很多交易者用「離均線幾個 ATR」判斷，常見是離 50 日線 7～10 個 ATR 就開始分批獲利（TradingView 社群指標的說法）。你這種 3 天短反彈不適用 50 日線，所以我改量離 10 日線、以及「自最低點漲了幾個 ATR 對照歷史一般反彈」。Connors 的 RSI(2) 短線均值回歸：RSI(2) 低於 10 買、站上 5 日線就出場，也說明這類反彈本來就很短。</li>'
    +'<li><b>限制：</b>只用你名單、約 2 年的日線；名單是現在的（倖存者偏差）；歷史上多半是多頭回檔，不是空頭急跌；沒有停損與部位；這是看現況，<b>不是買進訊號</b>，也不是投資建議。</li></ul></div>'; }
 function wire(){
+  document.querySelectorAll('[data-sort]').forEach(function(b){ b.onclick=function(){ SORT=this.getAttribute('data-sort'); render(); }; });
   document.querySelectorAll('[data-asof]').forEach(function(b){ b.onclick=function(){ ASOF=this.getAttribute('data-asof'); SEL=null; VIEWC={}; render(); }; });
   var tn=el('tmNow'); if(tn) tn.onclick=function(){ ASOF=null; SEL=null; render(); };
   var tg=el('tmGo'), td=el('tmDate'); if(tg&&td) tg.onclick=function(){ if(td.value){ ASOF=td.value; SEL=null; VIEWC={}; render(); } };
