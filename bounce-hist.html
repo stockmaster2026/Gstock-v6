@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈長歷史檢查 v0.1</title>
+<title>反彈長歷史檢查 v0.2</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -20,23 +20,26 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 .stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
 </style></head><body>
-<h1>📜 反彈長歷史檢查 v0.1（大盤層：FTD 到底準不準？反彈能撐多大多久？哪些「枯竭訊號」有用？）</h1>
+<h1>📜 反彈長歷史檢查 v0.2（大盤層：FTD 到底準不準？反彈能撐多大多久？哪些「枯竭訊號」有用？）</h1>
 <div class="sub dim">問題：我們手上只有約 2 年資料，裡面沒幾次空頭反彈，沒辦法判斷 O'Neil／IBD 的 Follow-Through Day 有沒有用。做法：抓 S&P 500、那斯達克<b>從有資料以來的全部日線</b>（約 70 年、50 年），找出每一次「修正中的反彈嘗試」，量 FTD 之後的結果，並測試哪些「枯竭訊號」真的有辨別力。這是歷史統計，不是買賣訊號；門檻是我訂的、沒驗證過。</div>
 <div class="ctl"><button id="go">開始（約 1 分鐘）</button></div>
 <div id="status">按「開始」會抓兩個指數的全部歷史。</div><div id="out"></div>
 <script>
-var VER='v0.1';
+var VER='v0.2';
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 function el(i){ return document.getElementById(i); }
 async function fetchMax(sym){
-  var url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?range=max&interval=1d', errs=[];
-  for(var p=0;p<PROXIES.length;p++){ try{
-    var r=await fetch(PROXIES[p]+encodeURIComponent(url)); if(!r.ok) throw new Error('HTTP_'+r.status); var j=await r.json();
+  var now=Math.floor(Date.now()/1000), enc=encodeURIComponent(sym), base='https://query1.finance.yahoo.com/v8/finance/chart/'+enc+'?interval=1d&',
+      vars=['period1=-631152000&period2='+now, 'range=max', 'period1=0&period2='+now, 'range=30y'], errs=[], best=null;
+  for(var vi=0;vi<vars.length;vi++){ for(var p=0;p<PROXIES.length;p++){ try{
+    var r=await fetch(PROXIES[p]+encodeURIComponent(base+vars[vi])); if(!r.ok) throw new Error('p'+p+'v'+vi+'_HTTP_'+r.status); var j=await r.json();
     var res=j.chart.result[0], ts=res.timestamp, q=res.indicators.quote[0], d=[],c=[],v=[];
     for(var i=0;i<ts.length;i++){ if(q.close[i]==null) continue; d.push(ts[i]*1000); c.push(q.close[i]); v.push(q.volume&&q.volume[i]>0?q.volume[i]:null); }
-    if(c.length<2000) throw new Error('too_short_'+c.length); return {sym:sym,d:d,c:c,v:v};
-  }catch(e){ errs.push(e.message); } }
-  throw new Error(sym+' 抓不到：'+errs.join(' / '));
+    if(c.length>=2000) return {sym:sym,d:d,c:c,v:v};
+    errs.push('p'+p+'v'+vi+'_只有'+c.length+'筆'); if(!best||c.length>best.c.length) best={sym:sym,d:d,c:c,v:v,warn:true};
+  }catch(e){ errs.push('p'+p+'v'+vi+'_'+e.message); } } }
+  if(best&&best.c.length>=500) return best;
+  throw new Error(sym+' 抓不到：'+errs.slice(0,8).join(' / '));
 }
 function ds(ms){ return new Date(ms).toISOString().slice(0,10); }
 function ma(c,k,w){ if(k<w-1) return null; var s=0,q; for(q=k-w+1;q<=k;q++) s+=c[q]; return s/w; }
@@ -51,8 +54,8 @@ function attempts(D,thr,useVol){
   for(i=252;i<n;i++){ if(dd[i]>-0.08) continue; var mn=1e18; for(j=i-19;j<i;j++) if(c[j]<mn) mn=c[j]; if(c[i]<=mn) cand.push(i); }
   var out=[];
   for(var ci=0;ci<cand.length;ci++){ var L=cand[ci], nextC=ci+1<cand.length?cand[ci+1]:n, und=n; for(j=L+1;j<n&&j<=L+250;j++) if(c[j]<c[L]){ und=j; break; } var end=Math.min(und,nextC);
-    if(end-L<5) continue; var a={L:L,end:end,alive:(end>=n),dd:dd[L]*100,ftd:-1,date:D.d[L]};
-    for(j=L+4;j<=Math.min(L+25,end-1);j++){ var g=c[j]/c[j-1]-1; if(g<thr) continue; if(useVol){ if(v[j]==null||v[j-1]==null||v[j]<=v[j-1]) continue; } a.ftd=j; a.ftdG=g*100; break; }
+    if(end-L<5) continue; var d1=-1; for(j=L+1;j<end;j++) if(c[j]>c[j-1]){ d1=j; break; } if(d1<0) continue; var a={L:L,d1:d1,end:end,alive:(end>=n),dd:dd[L]*100,ftd:-1,date:D.d[L]};
+    for(j=d1+3;j<=Math.min(d1+24,end-1);j++){ var g=c[j]/c[j-1]-1; if(g<thr) continue; if(useVol){ if(v[j]==null||v[j-1]==null||v[j]<=v[j-1]) continue; } a.ftd=j; a.ftdG=g*100; break; }
     if(a.ftd>=0){ var f=a.ftd; a.fwd={}; [5,10,20,40].forEach(function(k){ a.fwd[k]=(f+k<n)?(c[f+k]/c[f]-1)*100:null; });
       var pk=f,k2; for(k2=f;k2<=Math.min(f+60,n-1);k2++){ if(k2>=und&&und<n) break; if(c[k2]>c[pk]) pk=k2; } a.peak=pk; a.runLow=(c[pk]/c[L]-1)*100; a.runFtd=(c[pk]/c[f]-1)*100; a.days=pk-L;
       a.failed=false; for(k2=f+1;k2<=Math.min(f+40,n-1);k2++) if(c[k2]<c[L]){ a.failed=true; break; } a.canF=(f+40<n)||a.failed; }
@@ -80,14 +83,14 @@ function avg(a){ return a.length?a.reduce(function(s,x){return s+x;},0)/a.length
 function curState(D,thr){
   var r=attempts(D,thr,true), n=D.c.length, c=D.c, cur=null; r.A.forEach(function(a){ if(a.alive&&n-1-a.L<=90) cur=a; });
   var dd=r.dd[n-1]*100; var o={dd:dd,n:n,last:D.d[n-1],close:c[n-1]};
-  if(!cur){ o.none=true; return o; } o.a=cur; o.day=n-1-cur.L; o.f=featuresAt(D,cur,n-1); o.gainLow=(c[n-1]/c[cur.L]-1)*100; return o; }
+  if(!cur){ o.none=true; return o; } o.a=cur; o.day=n-cur.d1; o.f=featuresAt(D,cur,n-1); o.gainLow=(c[n-1]/c[cur.L]-1)*100; return o; }
 
 function analyzeIx(D){
   var R={D:D}, main=attempts(D,0.0125,true); R.main=main;
   R.base={}; [10,20,40].forEach(function(k){ var b=baseFwd(D,main.dd,k); R.base[k]={m:med(b),u:fr(b),n:b.length}; });
   R.sweep=[[0.01,true,'FTD 漲 ≥1.0%＋量比前一天大'],[0.0125,true,'FTD 漲 ≥1.25%＋量比前一天大（IBD 近年）'],[0.017,true,'FTD 漲 ≥1.7%＋量比前一天大（2000 年代中期 IBD）'],[0.02,true,'FTD 漲 ≥2.0%＋量比前一天大'],[0.0125,false,'只看漲 ≥1.25%（不看成交量）']].map(function(z){ var r=attempts(D,z[0],z[1]); return {name:z[2],s:summarize(r.A)}; });
   R.era=[['2000 年以前',function(a){return new Date(a.date).getUTCFullYear()<2000;}],['2000–2012',function(a){var y=new Date(a.date).getUTCFullYear();return y>=2000&&y<=2012;}],['2013 年以後',function(a){return new Date(a.date).getUTCFullYear()>=2013;}]].map(function(z){ return {name:z[0],s:summarize(main.A,z[1])}; });
-  R.day=[['第 4～7 天出現',function(a){return a.ftd-a.L<=7;}],['第 8 天之後才出現',function(a){return a.ftd-a.L>7;}]].map(function(z){ return {name:z[0],s:summarize(main.A,z[1])}; });
+  R.day=[['第 4～7 天出現',function(a){return a.ftd-a.d1+1<=7;}],['第 8 天之後才出現',function(a){return a.ftd-a.d1+1>7;}]].map(function(z){ return {name:z[0],s:summarize(main.A,z[1])}; });
   var F=main.A.filter(function(a){return a.ftd>=0&&a.canF;}); R.runN=F.length; R.runLow=F.map(function(a){return a.runLow;}); R.runDays=F.map(function(a){return a.days;});
   var allN=main.A.length, noF=main.A.filter(function(a){return a.ftd<0;}).length; R.nAll=allN; R.nNo=noF;
   R.ex=exhaust(D,main.A); R.cur=curState(D,0.0125); return R; }
@@ -100,7 +103,7 @@ function render(RS){
   keys.forEach(function(k){ var R=RS[k], s=R.cur, D=R.D; h+='<div class="stg" style="border-color:#ffd166"><div class="stgh">'+names[k]+'　<span class="dim" style="font-size:.75rem">資料到 '+ds(s.last)+'</span></div><div class="sub">離一年高點 <b>'+s.dd.toFixed(1)+'%</b>。';
     if(s.none) h+=(s.dd>-8?'還沒修正到 8%，這套「修正後反彈」的判讀暫不適用。':'目前沒有進行中的反彈嘗試：近 90 天內的低點已被跌破，或低點太久以前。');
     else { var a=s.a, on=FEATS.filter(function(F){return s.f[F[0]];}).map(function(F){return F[1];});
-      h+='這一次反彈嘗試的低點是 <b>'+ds(a.date)+'</b>，現在是第 <b>'+s.day+'</b> 天，自低點已漲 <b>'+s.gainLow.toFixed(1)+'%</b>。'+(a.ftd>=0?'<b style="color:#3ddc97">FTD 已出現：'+ds(D.d[a.ftd])+'（第 '+(a.ftd-a.L)+' 天，漲 '+a.ftdG.toFixed(2)+'%）</b>。':(s.day>=10?'<b style="color:#ff9f43">已過第 10 天還沒有 FTD</b>（IBD 說這代表反彈有問題）。':'還沒有 FTD（最早第 4 天，最強常在第 4～7 天）。'))
+      h+='這一次反彈嘗試的低點是 <b>'+ds(a.date)+'</b>，現在是第 <b>'+s.day+'</b> 天（第 1 天＝'+ds(D.d[a.d1])+'），自低點已漲 <b>'+s.gainLow.toFixed(1)+'%</b>。'+(a.ftd>=0?'<b style="color:#3ddc97">FTD 已出現：'+ds(D.d[a.ftd])+'（第 '+(a.ftd-a.d1+1)+' 天，漲 '+a.ftdG.toFixed(2)+'%）</b>。':(s.day>=10?'<b style="color:#ff9f43">已過第 10 天還沒有 FTD</b>（IBD 說這代表反彈有問題）。':'還沒有 FTD（最早第 4 天，最強常在第 4～7 天）。'))
        +'<br>枯竭訊號現在亮著的：'+(on.length?'<b>'+on.join('；')+'</b>':'目前一個都沒亮')+'。'+(s.f.updown==null?'（成交量資料不足，量的兩項沒法算）':''); }
     h+='</div></div>'; });
   h+='<div class="sub dim">白話：只回答「現在是反彈嘗試的第幾天、FTD 有沒有出現、枯竭訊號亮了哪些」。這些訊號歷史上到底有沒有用，看下面的③④。</div></div>';
@@ -114,13 +117,13 @@ function render(RS){
   keys.forEach(function(k){ var R=RS[k]; h+='<div class="card"><div class="hd">④ 哪些「枯竭訊號」歷史上有用？'+names[k]+'</div><div class="sub">方法：FTD 之後到失敗之前，每一天檢查某個訊號有沒有亮；比較「亮了」和「沒亮」的日子，接下來 10 天報酬，以及「高點已經出現」（之後 20 天沒有再比今天高 1% 以上）的比例。</div><div style="overflow-x:auto"><table><tr class="th"><td>訊號</td><td>亮的天數</td><td>亮了：之後 10 天中位</td><td>沒亮：之後 10 天中位</td><td>亮了：高點已出現</td><td>沒亮：高點已出現</td><td>判讀</td></tr>'
      +FEATS.map(function(F){ var e=R.ex[F[0]]; if(e.on.length<30||e.off.length<30) return '<tr><td>'+F[1]+'</td><td colspan="6" class="dim">資料不足（亮 '+e.on.length+' 天）</td></tr>'; var tOn=avg(e.onTop)*100, tOff=avg(e.offTop)*100, df=tOn-tOff, rd=med(e.on)-med(e.off), vd=df>=10?'<b style="color:#3ddc97">有辨別力</b>：亮了之後高點已出現的比例多 '+df.toFixed(0)+'pp':(df<=-5?'<b style="color:#ff6b6b">反過來</b>（亮了反而比較少見頂）':'看不出差別（差 '+df.toFixed(0)+'pp）'); return '<tr><td>'+F[1]+'</td><td>'+e.on.length+'</td><td>'+P(med(e.on))+'</td><td>'+P(med(e.off))+'</td><td>'+tOn.toFixed(0)+'%</td><td>'+tOff.toFixed(0)+'%</td><td style="white-space:normal">'+vd+'</td></tr>'; }).join('')+'</table></div><div class="sub dim">白話：「有辨別力」≥10pp 是我訂的未驗證；這些訊號是我從專業說法（均線、成交量、出貨日）挑的，不是某個冠軍的原版定義。一天一天算，前後兩天高度相關，所以天數遠多於獨立事件。</div></div>'; });
   var best=RS.G||RS[keys[0]], L=best.main.A.filter(function(a){return a.ftd>=0;}).slice(-30).reverse();
-  h+='<div class="card"><div class="hd">⑤ 最近 30 次出現 FTD 的反彈嘗試（'+names[keys[0]]+'）</div><div style="overflow-x:auto"><table><tr class="th"><td>低點日</td><td>低點時離高點</td><td>FTD</td><td>20 天後</td><td>60 天內最高自低點</td><td>40 天內失敗？</td></tr>'+L.map(function(a){ return '<tr><td>'+ds(a.date)+'</td><td>'+a.dd.toFixed(0)+'%</td><td>'+ds(best.D.d[a.ftd]).slice(2)+'（第 '+(a.ftd-a.L)+' 天，+'+a.ftdG.toFixed(1)+'%）</td><td>'+P(a.fwd[20])+'</td><td>'+P(a.runLow)+'（'+a.days+' 天）</td><td>'+(a.canF?(a.failed?'<span style="color:#ff6b6b">失敗</span>':'<span style="color:#3ddc97">沒失敗</span>'):'—')+'</td></tr>'; }).join('')+'</table></div></div>';
+  h+='<div class="card"><div class="hd">⑤ 最近 30 次出現 FTD 的反彈嘗試（'+names[keys[0]]+'）</div><div style="overflow-x:auto"><table><tr class="th"><td>低點日</td><td>低點時離高點</td><td>FTD</td><td>20 天後</td><td>60 天內最高自低點</td><td>40 天內失敗？</td></tr>'+L.map(function(a){ return '<tr><td>'+ds(a.date)+'</td><td>'+a.dd.toFixed(0)+'%</td><td>'+ds(best.D.d[a.ftd]).slice(2)+'（第 '+(a.ftd-a.d1+1)+' 天，+'+a.ftdG.toFixed(1)+'%）</td><td>'+P(a.fwd[20])+'</td><td>'+P(a.runLow)+'（'+a.days+' 天）</td><td>'+(a.canF?(a.failed?'<span style="color:#ff6b6b">失敗</span>':'<span style="color:#3ddc97">沒失敗</span>'):'—')+'</td></tr>'; }).join('')+'</table></div></div>';
   h+='<div class="card warn"><div class="hd">⑥ 限制（請先讀）</div><ul class="sub" style="padding-left:18px;margin:0"><li>只用「收盤價」近似；IBD 用盤中低點、定義也比我細。「修正 ≥8%、低點＝20 日新低收盤、失敗＝收盤跌破低點」都是我訂的。</li><li>只測指數；個股、板塊的版本之後再做。這裡沒有停損、出場，只是「FTD 當天買、抱 N 天」。</li><li>指數的成交量（^GSPC／^IXIC）在早年品質不一，有量條件的次數會比只看價格少。</li><li>重大空頭年代各只有少數幾次，同一次熊市內的多次嘗試彼此不獨立，所以數字只能看大方向。</li><li>這是歷史統計，不是預測，也不是買賣訊號。</li></ul></div>';
   return h; }
 async function run(){
   el('go').disabled=true; el('out').innerHTML=''; var RS={}, st=el('status');
-  try{ st.innerHTML='抓 S&P 500 全部歷史…'; var G=await fetchMax('^GSPC'); st.innerHTML='算 S&P 500…'; await new Promise(function(r){setTimeout(r,30);}); RS.G=analyzeIx(G); }catch(e){ st.innerHTML='❌ '+e.message; el('go').disabled=false; return; }
-  try{ st.innerHTML='抓那斯達克全部歷史…'; var X=await fetchMax('^IXIC'); st.innerHTML='算那斯達克…'; await new Promise(function(r){setTimeout(r,30);}); RS.X=analyzeIx(X); }catch(e){ st.innerHTML='⚠ 那斯達克抓不到（'+e.message+'），只看 S&P 500。'; }
+  try{ st.innerHTML='抓 S&P 500 全部歷史…'; var G=await fetchMax('^GSPC'); st.innerHTML='算 S&P 500…'; await new Promise(function(r){setTimeout(r,30);}); RS.G=analyzeIx(G); if(G.warn) st.innerHTML='⚠ S&P 500 只拿到 '+G.c.length+' 筆（約 '+Math.round(G.c.length/252)+' 年），資料比預期短，結果參考性較低。'; }catch(e){ st.innerHTML='❌ '+e.message; el('go').disabled=false; return; }
+  try{ st.innerHTML='抓那斯達克全部歷史…'; var X=await fetchMax('^IXIC'); st.innerHTML='算那斯達克…'; await new Promise(function(r){setTimeout(r,30);}); RS.X=analyzeIx(X); if(X.warn) st.innerHTML+=' ⚠ 那斯達克只拿到 '+X.c.length+' 筆。'; }catch(e){ st.innerHTML='⚠ 那斯達克抓不到（'+e.message+'），只看 S&P 500。'; }
   try{ el('out').innerHTML=render(RS); if(!/⚠/.test(st.innerHTML)) st.innerHTML='完成'; }catch(e){ st.innerHTML='❌ 顯示失敗：'+e.message; }
   el('go').disabled=false; }
 el('go').onclick=run;
