@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈起點與風險 v0.8</title>
+<title>反彈起點與風險 v0.9</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -20,13 +20,13 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 .stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
 </style></head><body>
-<h1>⏱ 反彈起點與風險 v0.8（急跌到底那幾天：有沒有轉強？離反彈低點多遠、停損放哪？）</h1>
+<h1>⏱ 反彈起點與風險 v0.9（急跌到底那幾天：有沒有轉強？離反彈低點多遠、停損放哪？）</h1>
 <div class="sub dim">要回答的問題：像 MU 11/5、11/25 這種急跌碰到布林下軌之後的 3 天小反彈——① 在低點當下，有沒有訊號能提早知道可能要反彈？② 反彈跑了幾天、現價離反彈低點多遠？（歷史檢查證明「力氣用盡」旗標沒有辨別力，所以 v0.2 不再猜力氣，改看風險：停損放反彈低點下方的話要承擔多少 %。）做法：個股層，用 K 棒＋布林下軌找「起點訊號」，再用你名單約 2 年的資料檢查有沒有用。這是看現況，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div class="card" id="qk"><div class="hd">🔎 個股快查（輸入一檔，馬上看它是不是在反彈、第幾天；不用等上面跑完）</div><div class="ctl"><input id="qkin" placeholder="例如 DDOG" autocapitalize="characters"><button id="qkgo">查詢</button></div><div id="qkout"></div></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量）。</div><div id="out"></div>
 <script>
-var VER='v0.8', WARMUP=60, DAYS_NEEDED=520;
+var VER='v0.9', WARMUP=60, DAYS_NEEDED=520;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -40,7 +40,7 @@ var STORAGE_KEY_RADAR='rrg_sectors_v2';
     {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
     {name:'生技與醫材',stocks:'LLY NVO ISRG TEM CRSP NTRA HIMS RXRX VKTX ALNY AMGN SYK MDT NTLA BEAM ARWR IONS VRTX GH ILMN MRNA ABBV'.split(' ')},
     {name:'金融',stocks:'JPM GS MS BLK KKR BX SCHW COIN HOOD V ARCC APO SYF ALLY AXP COF MA CME SPGI BAC'.split(' ')},
-    {name:'量子運算',stocks:'IONQ RGTI QBTS QUBT LAES ARQQ'.split(' ')},
+    {name:'量子運算',stocks:'IONQ RGTI QBTS QUBT LAES ARQQ INFQ'.split(' ')},
     // v2.11.0 新增：防禦型個股（科技走弱時，資金常跑去的「大家天天用、不太受景氣影響」的大公司）。個股，會進個股排名。
     //   日用品／零售：COST WMT PG KO PEP CL MDLZ PM MCD　醫療：JNJ ABT MRK　公用事業與必需服務：DUK SO NEE WM
     {name:'其他成長股',stocks:'UBER DASH ABNB DUOL CAVA SHOP MELI SE NFLX CRCL AFRM SOFI NU TOST APP RDDT TTD DOCU CELH DKNG'.split(' ')},
