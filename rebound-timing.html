@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反彈起點與力氣 v0.1</title>
+<style>
+:root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
+h1{font-size:1.3rem;margin:6px 0 4px}.sub{font-size:.8rem;line-height:1.7;margin-top:6px}.dim{color:var(--dim)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+button,select{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;font-family:inherit}
+button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+button#go{background:var(--accent);color:#1a1a1a;font-weight:700;border-color:var(--accent)}button:disabled{opacity:.4}
+#status{font-size:.8rem;color:var(--dim);margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.card.big{border-color:var(--accent)}.card.warn{border-color:#ff9f43}
+.hd{font-weight:700;font-size:.95rem;color:var(--accent);margin-bottom:8px}
+.verdict{font-size:1.1rem;line-height:1.7}.verdict b{color:var(--g)}
+svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
+.row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}.row.sel{background:#232a44;border-radius:8px}
+.row .nm{width:118px;flex-shrink:0;font-size:.85rem}.row .th{flex:1;height:16px;background:#0d1220;border-radius:8px;position:relative;overflow:hidden}.row .th i{display:block;height:16px;border-radius:8px}.row .th u{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffff66}
+.row .vl{width:190px;flex-shrink:0;font-size:.75rem;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
+.stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
+</style></head><body>
+<h1>⏱ 反彈起點與力氣 v0.1（急跌到底那幾天：有沒有轉強？反彈跑了幾天、力氣是不是用盡？）</h1>
+<div class="sub dim">要回答的問題：像 MU 11/5、11/25 這種急跌碰到布林下軌之後的 3 天小反彈——① 在低點當下，有沒有訊號能提早知道可能要反彈？② 反彈跑了幾天、漲了多少之後，力氣算不算用盡？做法：個股層，用 K 棒（下影線、收在區間位置、成交量）＋布林下軌找「起點訊號」，用 ATR 與 RSI(2) 看「漲多了」，再用你名單約 2 年的資料檢查這些訊號有沒有用。這是看現況，不是買賣訊號。</div>
+<div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
+<div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量）。</div><div id="out"></div>
+<script>
+var VER='v0.1', WARMUP=60, DAYS_NEEDED=520;
+var STORAGE_KEY_RADAR='rrg_sectors_v2';
+  var BUILTIN_WATCHLIST = [
+    {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
+    {name:'軟體 SaaS',stocks:'NOW CRM DDOG SNOW MDB TEAM HUBS WDAY ADBE INTU PLTR ORCL DT ESTC NTNX GTLB VEEV SNPS'.split(' ')},
+    {name:'AI 晶片',stocks:'NVDA AVGO AMD TSM ARM MPWR INTC QCOM SITM LSCC TSEM GFS ASX'.split(' ')},
+    {name:'半導體設備',stocks:'ASML AMAT LRCX KLAC AEHR TER ONTO KLIC CAMT ENTG MKSI FORM NVMI ACMR'.split(' ')},
+    {name:'光通訊',stocks:'COHR LITE AAOI AXTI GLW MRVL CIEN FN ANET POET ALAB CRDO MTSI VIAV CLS SMTC MXL APH'.split(' ')},
+    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P SMCI HPE DELL AMKR RMBS PENG SIMO'.split(' ')},
+    {name:'AI 電力散熱（發電端）',stocks:'OKLO CEG TLN SMR NNE VST NRG BWXT'.split(' ')},
+    {name:'AI 電力設備（含散熱）',stocks:'VRT BE GEV PWR ETN MOD NVT AAON POWL FIX STRL CW FLEX GNRC JCI'.split(' ')},
+    {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
+    {name:'生技與醫材',stocks:'LLY NVO ISRG TEM CRSP NTRA HIMS RXRX VKTX ALNY AMGN SYK MDT NTLA BEAM ARWR IONS VRTX GH ILMN MRNA ABBV'.split(' ')},
+    {name:'金融',stocks:'JPM GS MS BLK KKR BX SCHW COIN HOOD V ARCC APO SYF ALLY AXP COF MA CME SPGI BAC'.split(' ')},
+    {name:'量子運算',stocks:'IONQ RGTI QBTS QUBT LAES ARQQ'.split(' ')},
+    // v2.11.0 新增：防禦型個股（科技走弱時，資金常跑去的「大家天天用、不太受景氣影響」的大公司）。個股，會進個股排名。
+    //   日用品／零售：COST WMT PG KO PEP CL MDLZ PM MCD　醫療：JNJ ABT MRK　公用事業與必需服務：DUK SO NEE WM
+    {name:'其他成長股',stocks:'UBER DASH ABNB DUOL CAVA SHOP MELI SE NFLX CRCL AFRM SOFI NU TOST APP RDDT TTD DOCU CELH DKNG'.split(' ')},
+    {name:'防禦型個股',stocks:'COST WMT PG KO PEP CL MDLZ PM MCD JNJ ABT MRK DUK SO NEE WM'.split(' ')},
+    {name:'七巨頭',stocks:'AAPL MSFT GOOGL AMZN NVDA META TSLA'.split(' ')},
+    // v2.10.0 新增：傳統大類股 ETF（SPDR 11 大類）。只用來看「資金有沒有從成長股轉去防禦／傳統類股」，
+    //   etf:true ＝ 不進「個股排名」（排名是個股對個股，混進 ETF 會失真）。
+    {name:'傳統類股 ETF',etf:true,stocks:'XLP XLU XLV XLE XLI XLY XLF XLB XLRE XLC XLK'.split(' ')}
+  ];
+  function readRadarSectors() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY_RADAR);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map(function(s){ if (s.tickers) return {name:s.name,stocks:s.tickers,etf:!!s.etf}; return s; }).filter(function(s){ return s && s.name && s.stocks && s.stocks.length>0; });
+      }
+      return null;
+    } catch(e) { return null; }
+  }
+  // v2.11.0：已存過名單的人，新加的內建組（防禦型個股）也要出現 —— 沒有就補在最後面。
+  var MERGE_BUILTIN = ['防禦型個股','其他成長股'];
+  function getSectorList() {
+    var fromRadar=readRadarSectors(); if(!fromRadar) return BUILTIN_WATCHLIST;
+    // v2.13.0：舊名單裡還是「AI 電力與散熱」一組的，自動換成拆開後的兩組（發電端／設備端）。已存的名單不會被其他改動影響。
+    if(fromRadar.some(function(x){return x.name==='AI 電力與散熱';})){
+      var _g=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力散熱（發電端）';})[0];
+      var _e=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力設備（含散熱）';})[0];
+      var _out=[];
+      fromRadar.forEach(function(x){ if(x.name==='AI 電力與散熱'){ if(_g)_out.push(_g); if(_e)_out.push(_e); } else _out.push(x); });
+      fromRadar=_out;
+    }
+    MERGE_BUILTIN.forEach(function(n){ if(!fromRadar.some(function(x){return x.name===n;})){ var b=BUILTIN_WATCHLIST.filter(function(x){return x.name===n;})[0]; if(b) fromRadar=fromRadar.concat([b]); } });
+    return fromRadar;
+  }
+
+var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
+function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d'; }
+  function tryProxy(proxyIndex, ticker, errs) {
+    errs = errs || [];
+    if (proxyIndex>=PROXIES.length) {
+      return Promise.reject(new Error('all_proxies_failed ｜ ' + errs.join('  /  ')));
+    }
+    var yahooUrl=buildYahooURL(ticker);
+    var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
+    return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
+      .then(function(j){
+        if(!j.chart||!j.chart.result||j.chart.result.length===0) throw new Error('no_chart');
+        var result=j.chart.result[0];
+        if(!result.indicators||!result.indicators.quote||!result.indicators.quote[0].close) throw new Error('no_close');
+        var closes=result.indicators.quote[0].close;
+        // v2.7.1：timestamp 不再是硬性依賴。
+        //   v2.7.0 只要 result.timestamp 缺了，每一根都會被 continue 跳過 →
+        //   vc.length=0 → throw → 跳下一個 proxy → 三個都這樣 → 誤報成網路失敗。
+        //   缺日期就退回「按尾端 index 對齊」（＝ v2.6.6 的行為），只是少了日期校正。
+        var stamps=result.timestamp;
+        var noStamp=!stamps||!stamps.length;
+        // v2.8：一併收成交量。Medhat & Schmeling (RFS 2022, 1963-2018) 發現
+        //   一個月尺度的相對強度延續「只存在於高 turnover 的股票」
+        //   （高 turnover +1.37%/月 t=4.74；低 turnover 反轉 −1.41%/月 t=−7.13）。
+        //   量能不是裝飾，是決定訊號符號的條件變數。缺量不致命，只是那一項不計分。
+        var vols=(result.indicators.quote[0].volume)||[];
+        var vo=[], opensA=result.indicators.quote[0].open||[], vd=[], vc=[], vv=[], vl=[], vh=[], lowsA=result.indicators.quote[0].low||[], highsA=result.indicators.quote[0].high||[];
+        for(var i=0;i<closes.length;i++){
+          if(closes[i]===null||isNaN(closes[i])) continue;
+          if(!noStamp){
+            var t=stamps[i];
+            if(t===null||t===undefined) continue;
+            vd.push(t);
+          }
+          vc.push(closes[i]); vl.push((lowsA[i]===null||lowsA[i]===undefined||isNaN(lowsA[i]))?closes[i]:lowsA[i]); vh.push((highsA[i]===null||highsA[i]===undefined||isNaN(highsA[i]))?closes[i]:highsA[i]); vo.push((opensA[i]===null||opensA[i]===undefined||isNaN(opensA[i]))?closes[i]:opensA[i]);
+          var vol=vols[i];
+          vv.push((vol===null||vol===undefined||isNaN(vol))?null:vol);
+        }
+        if(vc.length<WARMUP+2) throw new Error('bars_'+vc.length+'_need_'+(WARMUP+2));
+        return { dates: noStamp ? null : vd.slice(-DAYS_NEEDED),
+                 closes: vc.slice(-DAYS_NEEDED),
+                 vols:   vv.slice(-DAYS_NEEDED), lows: vl.slice(-DAYS_NEEDED), highs: vh.slice(-DAYS_NEEDED), opens: vo.slice(-DAYS_NEEDED) };
+      }).catch(function(e){
+        errs.push('P'+(proxyIndex+1)+'='+((e&&e.message)||e));
+        return tryProxy(proxyIndex+1, ticker, errs);
+      });
+  }
+  function fetchPrice(ticker) { return tryProxy(0, ticker, []); }function el(id){return document.getElementById(id);}
+function dayKey(ts){return Math.floor(ts/86400);}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
+function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
+function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[],V=[],LL=[],HH=[],OO=[]; for(i=0;i<px.dates.length;i++){ var vv=m[dayKey(px.dates[i])]; if(vv===undefined) continue; A.push(px.closes[i]); LL.push(px.lows?px.lows[i]:px.closes[i]); OO.push(px.opens?px.opens[i]:px.closes[i]); HH.push(px.highs?px.highs[i]:px.closes[i]); B.push(vv); D.push(px.dates[i]); V.push(px.vols&&px.vols[i]!=null?px.vols[i]:null); } return {c:A,b:B,d:D,v:V,l:LL,h:HH,o:OO}; }
+var SELSEC={}, CUST=[], SEL=null, DATA=null, SAVED={}, BT=null;
+try{ SAVED=JSON.parse(localStorage.getItem('rbtime_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||['MU']; }catch(e){ CUST=['MU']; }
+function saveScope(){ try{ localStorage.setItem('rbtime_scope_v1',JSON.stringify({sec:Object.keys(SELSEC),cust:CUST})); }catch(e){} }
+function hasSel(){ return Object.keys(SELSEC).length>0; }
+function mean(a,i0,i1){ var s=0,n=0,i; for(i=i0;i<=i1;i++){ if(a[i]==null) continue; s+=a[i]; n++; } return n?s/n:null; }
+function med(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){return x-y;}), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function q10(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){return x-y;}); return s[Math.floor((s.length-1)*.1)]; }
+function fr(a){ return a.length?a.filter(function(x){return x>0;}).length/a.length:null; }
+function P(x,k){ return x==null?'—':(x>=0?'+':'')+x.toFixed(k==null?1:k)+'%'; }
+function avg(a){ return a.length?a.reduce(function(s,x){return s+x;},0)/a.length:null; }
+// ── 指標（每檔算一次）──
+function calc(p){
+  if(p.I) return p.I; var n=p.c.length, c=p.c,o=p.o,h=p.h,l=p.l,v=p.v, I={atr:[],m5:[],m10:[],m20:[],bbl:[],rsi2:[],vr:[],sh:[],clv:[],sig:[],touch:[],streak:[]}, i, tr=[];
+  for(i=0;i<n;i++){ tr.push(i?Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])):h[i]-l[i]); }
+  var ag=null, al=null;
+  for(i=0;i<n;i++){
+    I.atr.push(i>=14?mean(tr,i-13,i):null); I.m5.push(i>=4?mean(c,i-4,i):null); I.m10.push(i>=9?mean(c,i-9,i):null);
+    var m=i>=19?mean(c,i-19,i):null; I.m20.push(m); if(m!=null){ var s2=0,q; for(q=i-19;q<=i;q++) s2+=(c[q]-m)*(c[q]-m); I.bbl.push(m-2*Math.sqrt(s2/20)); } else I.bbl.push(null);
+    var va=(i>=20&&v[i]!=null)?mean(v,i-20,i-1):null; I.vr.push(va&&v[i]!=null?v[i]/va:null);
+    var rg=h[i]-l[i]; I.sh.push(rg>0?(Math.min(o[i],c[i])-l[i])/rg:0); I.clv.push(rg>0?(c[i]-l[i])/rg:0.5);
+    I.touch.push(I.bbl[i]!=null&&l[i]<=I.bbl[i]);
+    if(i>=1){ var g=Math.max(c[i]-c[i-1],0), ls=Math.max(c[i-1]-c[i],0); if(i===2){ ag=(Math.max(c[1]-c[0],0)+g)/2; al=(Math.max(c[0]-c[1],0)+ls)/2; } else if(i>2){ ag=(ag+g)/2; al=(al+ls)/2; } I.rsi2.push(i>=2?(al===0?100:100-100/(1+ag/al)):null); } else I.rsi2.push(null);
+    I.streak.push(i&&c[i]>c[i-1]?(I.streak[i-1]||0)+1:0);
+  }
+  for(i=0;i<n;i++){ var t3=I.touch[i]||(i>0&&I.touch[i-1])||(i>1&&I.touch[i-2]); I.sig.push(i>=25&&t3&&I.sh[i]>=0.5&&I.clv[i]>=0.6&&h[i]>l[i]); }
+  p.I=I; return I; }
+// 目前這一檔的狀態（用最後一根）
+function stateOf(p,medPeak){
+  var I=calc(p), n=p.c.length, t=n-1, c=p.c, l=p.l, s=-1, i; for(i=t;i>=Math.max(25,t-15);i--) if(I.sig[i]){ s=i; break; }
+  var o={t:t,s:s,rsi2:I.rsi2[t],ext10:I.atr[t]?(c[t]-I.m10[t])/I.atr[t]:null,ext20:I.atr[t]?(c[t]-I.m20[t])/I.atr[t]:null,streak:I.streak[t],touchNow:I.touch[t]||I.touch[t-1]||I.touch[t-2]};
+  if(s<0){ o.st=o.touchNow?'probe':'none'; return o; }
+  var lowS=l[s]; for(i=s+1;i<=t;i++) if(l[i]<lowS){ o.failed=i; break; }
+  var lo=lowS; for(i=Math.max(0,s-2);i<=t;i++) if(l[i]<lo) lo=l[i]; o.low=lo; o.day=t-s; o.gain=(c[t]/lo-1)*100; o.gainATR=I.atr[t]?(c[t]-lo)/I.atr[t]:null;
+  var fl=[]; if(o.rsi2!=null&&o.rsi2>=90) fl.push('RSI(2)≥90（短線過熱）'); if(o.streak>=3) fl.push('連漲 '+o.streak+' 天'); if(medPeak!=null&&o.gainATR!=null&&o.gainATR>=medPeak) fl.push('已漲到歷史一般反彈的終點（'+o.gainATR.toFixed(1)+' ATR）'); if(o.ext10!=null&&o.ext10>=3) fl.push('離 10 日線 '+o.ext10.toFixed(1)+' ATR'); o.flags=fl;
+  o.st=o.failed!=null?'failed':(o.day<=1?'start':(fl.length>=2?'tired':'run')); return o; }
+// ── 歷史檢查（你名單的全部個股 × 約 2 年）──
+function backtest(){
+  if(BT) return BT; var G={t:[],tl:[],ts:[],tv:[],tg:[]}, E=[], X={rsi:{on:[],off:[],onT:[],offT:[]},stk:{on:[],off:[],onT:[],offT:[]},gain:{on:[],off:[],onT:[],offT:[]},ext:{on:[],off:[],onT:[],offT:[]}}, peaks=[];
+  var keys=Object.keys(DATA.per);
+  keys.forEach(function(t){ var p=DATA.per[t], I=calc(p), n=p.c.length, c=p.c, l=p.l, i;
+    for(i=25;i+5<n;i++){ var ev=[(c[i+1]/c[i]-1)*100,(c[i+3]/c[i]-1)*100,(c[i+5]/c[i]-1)*100];
+      if(I.touch[i]){ G.t.push(ev); if(I.sh[i]>=0.5) G.tl.push(ev); if(I.sig[i]){ G.ts.push(ev); if(I.vr[i]!=null&&I.vr[i]>=1.5) G.tv.push(ev); if(c[i]>p.o[i]) G.tg.push(ev); } } }
+    var last=-9; for(i=25;i+10<n;i++){ if(!I.sig[i]) continue; if(i-last>=5){ var pk=c[i],pj=i,j; for(j=i+1;j<=i+10;j++){ if(l[j]<l[i]) break; if(c[j]>pk){ pk=c[j]; pj=j; } } E.push({g:(pk/c[i]-1)*100,d:pj-i,a:I.atr[i]?(pk-l[i])/I.atr[i]:null}); if(I.atr[i]) peaks.push((pk-l[i])/I.atr[i]); } last=i; } });
+  var mp=med(peaks); BT={G:G,E:E,medPeak:mp,nEv:E.length};
+  keys.forEach(function(t){ var p=DATA.per[t], I=calc(p), n=p.c.length, c=p.c, l=p.l, i;
+    for(i=30;i+5<n;i++){ var s=-1,j; for(j=i;j>=Math.max(25,i-8);j--) if(I.sig[j]){ s=j; break; } if(s<0) continue; var fail=false; for(j=s+1;j<=i;j++) if(l[j]<l[s]){ fail=true; break; } if(fail||i===s) continue;
+      var lo=l[s]; for(j=Math.max(0,s-2);j<=i;j++) if(l[j]<lo) lo=l[j]; var gA=I.atr[i]?(c[i]-lo)/I.atr[i]:null, r2=(c[i+2]/c[i]-1)*100, mx=0; for(j=i+1;j<=i+5;j++) if(c[j]>mx) mx=c[j]; var top=mx<=c[i]*1.01?1:0;
+      var F={rsi:I.rsi2[i]!=null&&I.rsi2[i]>=90,stk:I.streak[i]>=3,gain:gA!=null&&mp!=null&&gA>=mp,ext:I.atr[i]&&(c[i]-I.m10[i])/I.atr[i]>=3};
+      Object.keys(F).forEach(function(k){ (F[k]?X[k].on:X[k].off).push(r2); (F[k]?X[k].onT:X[k].offT).push(top); }); } });
+  BT.X=X; return BT; }
+function grow(name,A){ var a1=A.map(function(e){return e[0];}), a3=A.map(function(e){return e[1];}), a5=A.map(function(e){return e[2];}); return '<tr><td>'+name+'</td><td>'+A.length+'</td><td>'+P(med(a1))+'</td><td>'+P(med(a3))+'</td><td>'+P(med(a5))+'</td><td>'+(fr(a3)==null?'—':Math.round(fr(a3)*100)+'%')+'</td><td>'+P(q10(a3))+'</td></tr>'; }
+function btCard(){
+  var B=backtest(), G=B.G, E=B.E, h='<div class="card big"><div class="hd">④ 歷史檢查：這些訊號在你的名單上（約 2 年）有沒有用？</div>';
+  var m3=function(A){ return med(A.map(function(e){return e[1];})); };
+  var read=(G.ts.length<30)?'起點訊號出現的次數太少（'+G.ts.length+' 次），看不出什麼。':'<b>自動判讀：</b>只看「觸下軌」的日子，之後 3 天中位數 <b>'+P(m3(G.t))+'</b>；加上「長下影＋收在上半」（我定義的起點訊號，'+G.ts.length+' 次）是 <b>'+P(m3(G.ts))+'</b>，'+(m3(G.ts)-m3(G.t)>=1?'<b>確實比單純觸下軌好</b>':(m3(G.ts)-m3(G.t)<=-1?'<b>反而更差</b>':'<b>差不多，K 棒形狀沒有明顯加分</b>'))+'。';
+  if(E.length>=15){ var ds=E.map(function(e){return e.d;}), gs=E.map(function(e){return e.g;}); read+='<br>起點訊號之後，10 天內最高點中位數 <b>'+P(med(gs))+'</b>（從訊號日收盤算）、中位數 <b>'+med(ds)+' 天</b>後到頂（'+E.length+' 次，同一檔 5 天內只算一次，跌破訊號日最低價就停止計算）。換算成波動：從最低點算約 <b>'+B.medPeak.toFixed(1)+' 個 ATR</b>（ATR＝這檔股票平均一天的波動幅度）。'; }
+  h+='<div class="sub">'+read+'</div><div style="overflow-x:auto"><table><tr class="th"><td>組別（每一天）</td><td>次數</td><td>1 天後中位</td><td>3 天後中位</td><td>5 天後中位</td><td>3 天後上漲比例</td><td>3 天後最差 1 成</td></tr>'+grow('盤中觸及布林下軌（全部）',G.t)+grow('　＋下影線 ≥ 當天幅度一半',G.tl)+grow('　＋收在當天區間上 40%（起點訊號）',G.ts)+grow('　　＋成交量 ≥ 20 日均量 1.5 倍',G.tv)+grow('　　＋收紅（收盤>開盤）',G.tg)+'</table></div>';
+  var nm={rsi:'RSI(2) ≥ 90',stk:'連漲 ≥ 3 天',gain:'已漲到歷史一般反彈的終點（'+(B.medPeak==null?'—':B.medPeak.toFixed(1))+' ATR）',ext:'離 10 日線 ≥ 3 ATR'}, X=B.X;
+  h+='<div class="sub" style="margin-top:10px"><b>「力氣用盡」旗標有沒有用？</b>（起點訊號之後 8 天內、還沒跌破訊號日最低價的每一天；比較旗標亮了／沒亮，接下來 2 天的報酬，以及「接下來 5 天都沒再比今天高 1% 以上」＝高點已出現的比例）</div><div style="overflow-x:auto"><table><tr class="th"><td>旗標</td><td>亮的天數</td><td>亮了：之後 2 天中位</td><td>沒亮：之後 2 天中位</td><td>亮了：高點已出現</td><td>沒亮：高點已出現</td><td>判讀</td></tr>';
+  Object.keys(nm).forEach(function(k){ var x=X[k]; if(x.on.length<20||x.off.length<20){ h+='<tr><td>'+nm[k]+'</td><td colspan="6" class="dim">資料不足（亮 '+x.on.length+' 天）</td></tr>'; return; } var a=avg(x.onT)*100, b=avg(x.offT)*100, d=a-b; h+='<tr><td style="white-space:normal">'+nm[k]+'</td><td>'+x.on.length+'</td><td>'+P(med(x.on))+'</td><td>'+P(med(x.off))+'</td><td>'+a.toFixed(0)+'%</td><td>'+b.toFixed(0)+'%</td><td style="white-space:normal">'+(d>=10?'<b style="color:#3ddc97">有辨別力</b>（亮了之後高點已出現的比例多 '+d.toFixed(0)+'pp）':(d<=-5?'<b style="color:#ff6b6b">反過來</b>':'看不出差別（差 '+d.toFixed(0)+'pp）'))+'</td></tr>'; });
+  h+='</table></div><div class="sub dim">白話：這些是用你名單的歷史資料量出來的，不是我猜的，但只有約 2 年、大部分在多頭，空頭裡的急跌反彈樣本不多；同一天很多股票一起觸下軌，所以次數比獨立事件多。「有辨別力」≥10pp、「1.5 倍量」、「0.5 下影」、「上 40%」這些門檻都是我訂的、沒驗證過。</div></div>';
+  return h; }
+function stText(o){ var m={start:['🟢','起點訊號剛出現（訊號日或隔天）'],run:['🔵','反彈進行中'],tired:['🟠','已漲多了／力氣可能用盡'],failed:['⚫','訊號失效（已跌破訊號日最低價）'],probe:['🟡','探底中：碰到下軌，但還沒出現轉強 K 棒'],none:['⚪','沒有起點訊號']}; return m[o.st]; }
+async function run(){
+  el('go').disabled=true; el('out').innerHTML=''; var secs=sectorsOf(), tkSec={}, uniq=[], mem={};
+  secs.forEach(function(s){ mem[s.name]=[]; s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(!t) return; mem[s.name].push(t); if(!tkSec[t]){ tkSec[t]=s.name; uniq.push(t); } }); });
+  CUST.forEach(function(t){ if(uniq.indexOf(t)<0) uniq.push(t); });
+  el('status').innerHTML='抓 SPY…'; var spy; try{ spy=await fetchPrice('SPY'); }catch(e){ el('status').innerHTML='❌ 抓不到 SPY：'+e.message; el('go').disabled=false; return; }
+  var per={}, failed=[], done=0, next=0, t0=Date.now();
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:spy.dates,closes:spy.closes}); if(al.c.length<60) throw new Error('short'); per[t]=al; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); el('status').innerHTML='抓價格 '+done+'/'+uniq.length+'（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'; await sleep(150); } }
+  await Promise.all([worker(),worker(),worker()]);
+  DATA={per:per,tkSec:tkSec,mem:mem,failed:failed,bm:{d:spy.dates,c:spy.closes}}; BT=null;
+  el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):''); render(); el('go').disabled=false; }
+async function addCustom(txt){
+  var list=String(txt||'').toUpperCase().split(/[^A-Z0-9.\-]+/).filter(function(x){return x;}), bad=[], i;
+  for(i=0;i<list.length;i++){ var t=list[i]; if(CUST.indexOf(t)>=0) continue; if(!DATA.per[t]){ el('status').innerHTML='抓自選 '+t+'…'; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:DATA.bm.d,closes:DATA.bm.c}); if(al.c.length<60) throw new Error('short'); DATA.per[t]=al; BT=null; }catch(e){ bad.push(t); continue; } } CUST.push(t); }
+  saveScope(); el('status').innerHTML='完成 · '+Object.keys(DATA.per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''); render(); }
+function universe(){ var out=[], seen={}; Object.keys(SELSEC).forEach(function(n){ (DATA.mem[n]||[]).forEach(function(t){ if(DATA.per[t]&&!seen[t]){ seen[t]=1; out.push({t:t,sec:n}); } }); }); CUST.forEach(function(t){ if(DATA.per[t]&&!seen[t]){ seen[t]=1; out.push({t:t,sec:DATA.tkSec[t]||'自選',cust:true}); } }); if(!hasSel()) Object.keys(DATA.per).forEach(function(t){ out.push({t:t,sec:DATA.tkSec[t]||'自選'}); }); return out; }
+var ORD={start:0,tired:1,run:2,probe:3,failed:4,none:5};
+function render(){
+  if(!DATA) return; var B=backtest(), U=universe(), L=U.map(function(u){ var p=DATA.per[u.t], o=stateOf(p,B.medPeak); o.t0=u.t; o.sec=u.sec; o.cust=u.cust; o.p=p; return o; });
+  L.sort(function(a,b){ return (ORD[a.st]-ORD[b.st])||((a.day==null?99:a.day)-(b.day==null?99:b.day)); });
+  var cnt={}; L.forEach(function(o){ cnt[o.st]=(cnt[o.st]||0)+1; }); var h='';
+  h+='<div class="card"><div class="hd">要看哪些？（點板塊開關；沒選＝你的自選＋全部）</div><div class="chips">'+Object.keys(DATA.mem).map(function(n){return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'</button>';}).join('')+(hasSel()?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div><div class="ctl" style="margin-bottom:4px"><input id="cust" placeholder="自選個股，例如 MU SNDK LITE" autocapitalize="characters"><button id="addC">加入</button></div>'+(CUST.length?'<div class="chips">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'</div>':'')+'</div>';
+  var s0=L.filter(function(o){return o.st==='start';}), s1=L.filter(function(o){return o.st==='tired';});
+  h+='<div class="card big"><div class="hd">① 一句話結論</div><div class="verdict">範圍內 '+L.length+' 檔：<b>🟢 剛出現起點訊號 '+(cnt.start||0)+'</b>、🔵 反彈進行中 '+(cnt.run||0)+'、<span style="color:#ff9f43"><b>🟠 已漲多了 '+(cnt.tired||0)+'</b></span>、🟡 探底中 '+(cnt.probe||0)+'。'+(s0.length?'<br>剛出現起點訊號：'+s0.slice(0,10).map(function(o){return o.t0;}).join('、')+'。':'')+(s1.length?'<br>力氣可能用盡：'+s1.slice(0,10).map(function(o){return o.t0;}).join('、')+'。':'')+'<div class="sub dim" style="margin-top:6px">起點訊號＝這幾天碰到布林通道下軌，而且當天出現「下影線很長、收在當天區間上半」的 K 棒。這是我定義的，歷史上有沒有用看④。盤中跑，最後一根會是還沒收完的 K 棒。</div></div></div>';
+  h+='<div class="card"><div class="hd">② 現況排行（點任何一檔看 K 棒圖）</div><div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>狀態</td><td>訊號日</td><td>訊號後第幾天</td><td>自最低點已漲</td><td>RSI(2)</td><td>離 10 日線</td><td>連漲</td><td>用盡旗標</td></tr>'+L.slice(0,80).map(function(o){ var m=stText(o), d=o.p.d; return '<tr data-k="'+o.t0+'" class="'+(SEL===o.t0?'sel':'')+'"><td><b>'+o.t0+'</b>'+(o.cust?' ★':'')+'<div class="dim" style="font-size:.65rem">'+o.sec+'</div></td><td style="white-space:normal">'+m[0]+' '+m[1].split('（')[0]+'</td><td>'+(o.s>=0?fmtD(d[o.s]):'—')+'</td><td>'+(o.day==null?'—':'第 '+o.day+' 天')+'</td><td>'+(o.gain==null?'—':sg(o.gain)+'<div class="dim" style="font-size:.65rem">'+(o.gainATR==null?'':o.gainATR.toFixed(1)+' ATR')+'</div>')+'</td><td>'+(o.rsi2==null?'—':o.rsi2.toFixed(0))+'</td><td>'+(o.ext10==null?'—':(o.ext10>=0?'+':'')+o.ext10.toFixed(1)+' ATR')+'</td><td>'+o.streak+'</td><td style="white-space:normal">'+(o.flags&&o.flags.length?o.flags.join('；'):'—')+'</td></tr>'; }).join('')+'</table></div><div class="sub dim">白話：「ATR」＝這檔股票平均一天會動多少；「自最低點已漲 2 ATR」就是已經漲了它兩天的平均波動。RSI(2) 越高代表短線越過熱，Connors 的說法是 90 以上算過熱；離 10 日線 ATR 數越大代表漲離均線越遠（專業交易者常用 ATR 倍數看「延伸」，但他們用的門檻多是 50 日線 7 倍、這裡是短線反彈，所以改看 10 日線，門檻是我訂的）。</div></div>';
+  h+='<div id="detail"></div>'+btCard()+proCard();
+  el('out').innerHTML=h; wire(); if(SEL&&DATA.per[SEL]) detail(SEL); }
+function candles(p,t,n0){
+  var I=calc(p), n=p.c.length, k0=Math.max(25,n-n0), W=1000,H=420,ml=50,mr=20,mt=16,mb=34, pw=W-ml-mr, ph=H-mt-mb, mn=1e18,mx=-1e18,k;
+  for(k=k0;k<n;k++){ if(p.l[k]<mn) mn=p.l[k]; if(p.h[k]>mx) mx=p.h[k]; if(I.bbl[k]!=null&&I.bbl[k]<mn) mn=I.bbl[k]; } var pd=(mx-mn)*.05; mn-=pd; mx+=pd;
+  var bw=pw/(n-k0); function X(i){ return ml+(i-k0+.5)*bw; } function Y(v){ return mt+(1-(v-mn)/(mx-mn))*ph; }
+  var s='<svg viewBox="0 0 '+W+' '+H+'"><rect x="'+ml+'" y="'+mt+'" width="'+pw+'" height="'+ph+'" fill="#0d1220" rx="6"/>';
+  [['m10','#6ec6ff'],['m20','#ffd166'],['bbl','#b388ff']].forEach(function(z){ var d='',st=false; for(k=k0;k<n;k++){ var v=I[z[0]][k]; if(v==null) continue; d+=(st?' L':'M')+X(k)+' '+Y(v); st=true; } s+='<path d="'+d+'" fill="none" stroke="'+z[1]+'" stroke-width="1.4" '+(z[0]==='bbl'?'stroke-dasharray="5 4"':'')+' opacity=".9"/>'; });
+  for(k=k0;k<n;k++){ var up=p.c[k]>=p.o[k], col=up?'#3ddc97':'#ff6b6b', x=X(k), bt=Y(Math.max(p.o[k],p.c[k])), bb=Y(Math.min(p.o[k],p.c[k])); s+='<line x1="'+x+'" x2="'+x+'" y1="'+Y(p.h[k])+'" y2="'+Y(p.l[k])+'" stroke="'+col+'" stroke-width="1.4"/><rect x="'+(x-bw*.32)+'" y="'+bt+'" width="'+(bw*.64)+'" height="'+Math.max(1.5,bb-bt)+'" fill="'+col+'"/>'; if(I.sig[k]) s+='<text x="'+x+'" y="'+(Y(p.l[k])+16)+'" text-anchor="middle" fill="#6ec6ff" font-size="15" font-weight="700">▲</text>'; }
+  [k0,Math.round(k0+(n-k0)*.25),Math.round(k0+(n-k0)*.5),Math.round(k0+(n-k0)*.75),n-1].forEach(function(i){ s+='<text x="'+X(i)+'" y="'+(H-12)+'" text-anchor="middle" fill="#8d96b5" font-size="12">'+fmtD(p.d[i])+'</text>'; });
+  [mn+pd,(mn+mx)/2,mx-pd].forEach(function(v){ s+='<text x="'+(ml-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" fill="#8d96b5" font-size="11">'+v.toFixed(v>100?0:1)+'</text>'; });
+  return s+'</svg>'; }
+function detail(t){
+  var p=DATA.per[t], I=calc(p), n=p.c.length, B=backtest(), o=stateOf(p,B.medPeak), m=stText(o), d=p.d, k;
+  var sigs=[]; for(k=25;k<n;k++) if(I.sig[k]){ var last=sigs.length?sigs[sigs.length-1]:null; if(last&&k-last.k<=3){ continue; } var pk=p.c[k],pj=k,j; for(j=k+1;j<Math.min(n,k+11);j++){ if(p.l[j]<p.l[k]) break; if(p.c[j]>pk){ pk=p.c[j]; pj=j; } } sigs.push({k:k,g:(pk/p.c[k]-1)*100,dd:pj-k,live:k+10>=n}); }
+  var sl=sigs.slice(-8).reverse();
+  var tb='<div style="overflow-x:auto"><table><tr class="th"><td>日期</td><td>開</td><td>高</td><td>低</td><td>收</td><td>漲跌</td><td>下影線占幅度</td><td>收在區間位置</td><td>量／20日均</td><td>RSI(2)</td><td>離下軌</td><td>離10日線</td><td>訊號</td></tr>';
+  for(k=n-1;k>=Math.max(1,n-12);k--){ var gg=(p.c[k]/p.c[k-1]-1)*100; tb+='<tr><td>'+fmtD(d[k])+(k===n-1?'（最新）':'')+'</td><td>'+p.o[k].toFixed(2)+'</td><td>'+p.h[k].toFixed(2)+'</td><td>'+p.l[k].toFixed(2)+'</td><td>'+p.c[k].toFixed(2)+'</td><td style="color:'+(gg>=0?'#3ddc97':'#ff6b6b')+'">'+(gg>=0?'+':'')+gg.toFixed(1)+'%</td><td>'+Math.round(I.sh[k]*100)+'%</td><td>'+Math.round(I.clv[k]*100)+'%</td><td>'+(I.vr[k]==null?'—':I.vr[k].toFixed(1)+'×')+'</td><td>'+(I.rsi2[k]==null?'—':I.rsi2[k].toFixed(0))+'</td><td>'+(I.bbl[k]==null?'—':((p.l[k]/I.bbl[k]-1)*100).toFixed(1)+'%')+'</td><td>'+(I.atr[k]&&I.m10[k]?((p.c[k]-I.m10[k])/I.atr[k]).toFixed(1)+' ATR':'—')+'</td><td>'+(I.sig[k]?'<b style="color:#6ec6ff">▲ 起點</b>':(I.touch[k]?'<span class="dim">碰下軌</span>':''))+'</td></tr>'; } tb+='</table></div>';
+  var read=o.s>=0?('最近一次起點訊號：<b>'+fmtD(d[o.s])+'</b>（那天最低 '+p.l[o.s].toFixed(2)+'，收 '+p.c[o.s].toFixed(2)+'）；現在是訊號後第 <b>'+o.day+'</b> 天，自最低點 '+o.low.toFixed(2)+' 已漲 <b>'+sg(o.gain)+'</b>'+(o.gainATR!=null?'（約 '+o.gainATR.toFixed(1)+' 個 ATR；歷史一般反彈的終點約 '+(B.medPeak==null?'—':B.medPeak.toFixed(1))+' ATR）':'')+'。'+(o.failed!=null?'<br><b style="color:#ff9f43">已在 '+fmtD(d[o.failed])+' 盤中跌破訊號日最低價，這次訊號失效。</b>':'')+(o.flags&&o.flags.length?'<br><b style="color:#ff9f43">力氣旗標亮著：'+o.flags.join('；')+'。</b>':'<br>力氣旗標目前沒亮。')):'最近 15 個交易日沒有起點訊號。';
+  el('detail').innerHTML='<div class="card big"><div class="hd">③ '+t+' · '+m[0]+' '+m[1]+'</div>'+candles(p,t,45)+'<div class="legend"><span style="color:#3ddc97">■ 上漲 K</span><span style="color:#ff6b6b">■ 下跌 K</span><span style="color:#6ec6ff">━ 10 日線</span><span style="color:#ffd166">━ 20 日線</span><span style="color:#b388ff">┅ 布林下軌（20 日，2 倍標準差）</span><span style="color:#6ec6ff">▲ 起點訊號</span></div><div class="sub"><b>白話：</b>'+read+'</div>'
+   +(sl.length?'<div class="sub"><b>這檔最近幾次起點訊號之後怎麼走（跟你說的 11 月初、11/25 這種對照）：</b></div><div style="overflow-x:auto"><table><tr class="th"><td>訊號日</td><td>之後 10 天內最高點（從訊號日收盤算）</td><td>幾天後到頂</td></tr>'+sl.map(function(x){ return '<tr><td>'+fmtD(d[x.k])+'</td><td>'+sg(x.g)+(x.live?' <span class="dim">（還在進行中）</span>':'')+'</td><td>'+x.dd+' 天</td></tr>'; }).join('')+'</table></div>':'')+'<div class="sub"><b>最近 12 天逐日：</b>（收盤價與最低價可以直接對你的 K 線軟體）</div>'+tb+'</div>'; }
+function proCard(){
+  return '<div class="card warn"><div class="hd">⑤ 專業的說法 vs 這個工具（我查到的、以及我自己定的）</div><ul class="sub" style="padding-left:18px;margin:0">'
+   +'<li><b>單根 K 棒的可靠度有限：</b>Bulkowski 統計 hammer（長下影、小實體）當作止跌反轉大約 60% 的時候有效，整體表現排名不高，沒有確認時只比擲硬幣好一點（二手整理）。專業說法是要搭配前面有下跌、成交量放大、隔天不破低點。所以這個工具把「起點訊號」只當「值得盯」，並用 ④ 檢查在你的名單上有沒有用。</li>'
+   +'<li><b>賣壓衰竭（capitulation）：</b>常見描述是成交量放大到 50 日均量 2 倍以上、長下影、收在區間高處，加上價格跌出布林下軌（二手整理，沒有統一門檻）。我用 20 日均量 1.5 倍、下影線占幅度 ≥50%、收在區間上 40%，都是我訂的。</li>'
+   +'<li><b>漲多了（延伸）：</b>很多交易者用「離均線幾個 ATR」判斷，常見是離 50 日線 7～10 個 ATR 就開始分批獲利（TradingView 社群指標的說法）。你這種 3 天短反彈不適用 50 日線，所以我改量離 10 日線、以及「自最低點漲了幾個 ATR 對照歷史一般反彈」。Connors 的 RSI(2) 短線均值回歸：RSI(2) 低於 10 買、站上 5 日線就出場，也說明這類反彈本來就很短。</li>'
+   +'<li><b>限制：</b>只用你名單、約 2 年的日線；名單是現在的（倖存者偏差）；歷史上多半是多頭回檔，不是空頭急跌；沒有停損與部位；這是看現況，<b>不是買進訊號</b>，也不是投資建議。</li></ul></div>'; }
+function wire(){
+  document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-sec'); if(SELSEC[n]) delete SELSEC[n]; else SELSEC[n]=1; SEL=null; saveScope(); render(); }; });
+  var cs=el('clrSec'); if(cs) cs.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); };
+  document.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ var t=this.getAttribute('data-del'); CUST=CUST.filter(function(x){return x!==t;}); if(SEL===t) SEL=null; saveScope(); render(); }; });
+  var ab=el('addC'), ci=el('cust'); if(ab&&ci){ var go=function(){ if(ci.value.trim()) addCustom(ci.value); }; ab.onclick=go; ci.onkeydown=function(e){ if(e.key==='Enter') go(); }; }
+  document.querySelectorAll('[data-k]').forEach(function(n){ n.onclick=function(){ SEL=this.getAttribute('data-k'); render(); var d=el('detail'); if(d&&d.scrollIntoView) d.scrollIntoView({behavior:'smooth',block:'nearest'}); }; }); }
+el('go').onclick=run;
+
+</script></body></html>
