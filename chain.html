@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>資金脈絡 v0.1</title>
+<title>資金脈絡 v0.2</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,13 +19,18 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 .stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
+.sc{background:var(--card);border:1px solid var(--line);border-left:6px solid;border-radius:12px;padding:12px;margin:10px 0}.sch{display:flex;gap:12px;align-items:center}
+.gh{font-weight:700;font-size:.8rem;color:var(--accent);margin:12px 0 4px}.ci{margin:6px 0}.cn{font-size:.88rem}.bar{height:7px;background:#0d1220;border-radius:4px;overflow:hidden;margin:3px 0}.bar i{display:block;height:7px;border-radius:4px}.cv{font-size:.8rem}
+.tls{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.tl{min-width:92px;flex:1;background:#0d1220;border-radius:8px;padding:6px 8px;font-size:.8rem}
+ul.nx{margin:4px 0;padding-left:18px;font-size:.82rem;line-height:1.8}ul.nx a{color:var(--b)}
 </style></head><body>
-<h1>🧭 資金脈絡 v0.1（我們的工具早就有證據：哪些板塊的證據已經累積幾天、現在是早還是晚、提前準備什麼）</h1>
-<div class="sub dim">要回答的問題：像資安、量子這種突然噴出的板塊，噴出「之前」其實已經有哪些證據、累積了幾天？現在才看到的話，是早、是中、還是已經晚了？而且要事先想好「如果要買，觸發價和停損放哪」，這樣下次不會看著它飛走。本頁全部用價量算（不需要你輸入），所有門檻是我訂的、沒驗證，下面③會用你名單過去約 2 年的資料檢查「證據多的板塊，之後真的比較好嗎」。</div>
+<h1>🧭 資金脈絡 v0.2（每個板塊：發生了什麼事、7 項條件達標幾項、現在該不該動、去哪裡核對）</h1>
+<div class="sub dim">每次按「開始」會重抓價量、重算每個板塊「每一天」的證據，所以不用每天自己輸入。你可以用「◀ 前一天」回到過去任何一天，看當時頁面會怎麼說（例如回到 11/27 看量子）。所有門檻是我訂的、沒驗證。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div id="out"></div>
+
 <script>
-var VER='v0.1', WARMUP=60, DAYS_NEEDED=520;
+var VER='v0.2', WARMUP=60, DAYS_NEEDED=520;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -150,11 +155,11 @@ function prep(p,master){
   var mp={}; for(i=0;i<n;i++) mp[dk(p.d[i])]=i; p.m2i=master.map(function(ts){ var q=mp[dk(ts)]; return q===undefined?-1:q; });
 }
 function secEv(mem,mi){
-  var rs=[],up=0,lr=0,bb=0,n=0, spyc=DATA.spy;
-  mem.forEach(function(t){ var p=DATA.per[t]; if(!p) return; var i=p.m2i[mi]; if(i<55||p.r5[i]==null) return; n++; rs.push(p.r5[i]); if(p.r5[i]>0) up++; if(p.lr[i]) lr++; if(p.bb5[i]) bb++; });
+  var rs=[],up=0,lr=0,bb=0,n=0,bbn=[],spyc=DATA.spy;
+  mem.forEach(function(t){ var p=DATA.per[t]; if(!p) return; var i=p.m2i[mi]; if(i<55||p.r5[i]==null) return; n++; rs.push(p.r5[i]); if(p.r5[i]>0) up++; if(p.lr[i]) lr++; if(p.bb5[i]){ bb++; bbn.push(t); } });
   if(n<3||mi<5) return null;
   var spy5=(spyc[mi]/spyc[mi-5]-1)*100, mr=med(rs), f=[mr-spy5>=2, up/n>=0.6, bb>=2&&bb/n>=0.15, lr/n>=0.6];
-  return {n:n,f:f,cnt:f.filter(Boolean).length,rel:mr-spy5,up:up/n,bb:bb,lr:lr/n};
+  return {n:n,f:f,cnt:f.filter(Boolean).length,rel:mr-spy5,up:up/n,upn:up,bb:bb,bbn:bbn,lr:lr/n,lrn:lr};
 }
 function fwd(mem,mi,h){
   var r=[]; mem.forEach(function(t){ var p=DATA.per[t]; if(!p) return; var a=p.m2i[mi], b=p.m2i[mi+h]; if(a<0||b<0) return; r.push((p.c[b]/p.c[a]-1)*100); });
@@ -171,7 +176,7 @@ async function run(){
   el('status').innerHTML='算每天的證據…'; await sleep(30); analyze();
   el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):''); render(); el('go').disabled=false; }
 function analyze(){
-  var N=DATA.master.length, last=N-1; DATA.last=last; DATA.EV={}; DATA.X5={}; DATA.X10={};
+  var N=DATA.master.length, last=N-1; DATA.last=last; DATA.asof=last; DATA.EV={}; DATA.X5={}; DATA.X10={};
   DATA.secs.forEach(function(s){ var ev=[],x5=[],x10=[],mi; for(mi=0;mi<N;mi++){ ev.push(mi>=60?secEv(s.mem,mi):null); x5.push(null); x10.push(null); }
     for(mi=60;mi<N;mi++){ if(ev[mi]&&mi+5<N) x5[mi]=fwd(s.mem,mi,5); if(ev[mi]&&mi+10<N) x10[mi]=fwd(s.mem,mi,10); }
     DATA.EV[s.name]=ev; DATA.X5[s.name]=x5; DATA.X10[s.name]=x10; });
@@ -179,9 +184,9 @@ function analyze(){
 function dstr(mi){ var d=new Date(DATA.master[mi]*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
 function streakOf(ev,last,th){ var k=last; while(k>=60&&ev[k]&&ev[k].cnt>=th) k--; var len=last-k; return {len:len,start:len?k+1:null}; }
 function posLabel(rel){ return rel<5?['還早','#3ddc97']:(rel<15?['進行中','#ffd166']:['已大漲，追的話停損會很遠','#ff6b6b']); }
-function plan(s){
-  var out=[], last=DATA.last, arr=[];
-  s.mem.forEach(function(t){ var p=DATA.per[t], i=p.m2i[last]; if(i<20||p.r5[i]==null) return; arr.push({t:t,p:p,i:i,r5:p.r5[i]}); });
+function plan(s,mi){
+  var out=[], arr=[];
+  s.mem.forEach(function(t){ var p=DATA.per[t], i=p.m2i[mi]; if(i<20||p.r5[i]==null) return; arr.push({t:t,p:p,i:i,r5:p.r5[i]}); });
   arr.sort(function(a,b){ return b.r5-a.r5; });
   arr.slice(0,3).forEach(function(o){ var p=o.p,i=o.i,j,hi=-1e18,lo=1e18; for(j=i-9;j<=i;j++){ if(p.h[j]>hi) hi=p.h[j]; if(p.l[j]<lo) lo=p.l[j]; }
     var c=p.c[i], risk=(hi-lo)/hi*100, toTrig=(hi/c-1)*100, bd=[]; for(j=Math.max(0,i-14);j<=i;j++) if(p.bb[j]) bd.push(dstr(DATA.master.indexOf(p.d[j])));
@@ -198,29 +203,67 @@ function valid(){
 }
 function vrow(name,a){ var x5=a.map(function(r){return r.x5;}), x10=a.map(function(r){return r.x10;}); var w5=a.length?a.filter(function(r){return r.x5>0;}).length/a.length*100:null, big=a.length?a.filter(function(r){return r.x10>=5;}).length/a.length*100:null;
   return '<tr><td><b>'+name+'</b></td><td>'+a.length+'</td><td>'+P(med(x5))+'</td><td>'+(w5==null?'—':w5.toFixed(0)+'%')+'</td><td>'+P(med(x10))+'</td><td>'+(big==null?'—':big.toFixed(0)+'%')+'</td></tr>'; }
+function clamp(x){ return x<0?0:(x>1?1:x); }
+function ring(k,tot,col){ var C=2*Math.PI*26, d=C*k/tot; return '<svg viewBox="0 0 64 64" style="width:64px;height:64px;flex-shrink:0"><circle cx="32" cy="32" r="26" fill="none" stroke="#2a3150" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="'+col+'" stroke-width="7" stroke-dasharray="'+d.toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 32 32)" stroke-linecap="round"/><text x="32" y="37" text-anchor="middle" font-size="16" font-weight="700" fill="'+col+'">'+k+'/'+tot+'</text></svg>'; }
+function checks(r,pl,mi){
+  var e=r.e, st=r.st3, risks=pl.map(function(o){return o.risk;}), mr=risks.length?med(risks):null, it=[];
+  it.push({g:'證據',n:'領先大盤',val:'板塊近 5 日中位漲幅比 SPY '+(e.rel>=0?'多 ':'少 ')+Math.abs(e.rel).toFixed(1)+' 個百分點',th:'門檻：多 ≥2 個百分點',pr:clamp(e.rel/2),ok:e.f[0]});
+  it.push({g:'證據',n:'擴散',val:e.n+' 檔裡有 '+e.upn+' 檔近 5 日在漲（'+(e.up*100).toFixed(0)+'%）',th:'門檻：≥60% 在漲',pr:clamp(e.up/0.6),ok:e.f[1]});
+  it.push({g:'證據',n:'大單買',val:e.bb+' 檔出現大單買（'+(e.bb/e.n*100).toFixed(0)+'%）'+(e.bbn.length?'：'+e.bbn.slice(0,8).join('、')+(e.bbn.length>8?'…':''):''),th:'門檻：≥2 檔且 ≥15%',pr:Math.min(clamp(e.bb/2),clamp(e.bb/e.n/0.15)),ok:e.f[2]});
+  it.push({g:'證據',n:'低點墊高',val:e.n+' 檔裡有 '+e.lrn+' 檔低點墊高（'+(e.lr*100).toFixed(0)+'%）',th:'門檻：≥60%',pr:clamp(e.lr/0.6),ok:e.f[3]});
+  it.push({g:'時機',n:'證據持續',val:'連續 '+st.len+' 天證據 ≥3 項'+(r.st2.len?'（≥2 項已連續 '+r.st2.len+' 天，'+dstr(r.st2.start)+' 起）':''),th:'門檻：連續 ≥3 天',pr:clamp(st.len/3),ok:st.len>=3});
+  it.push({g:'時機',n:'位置沒太晚',val:'近 5 日已比大盤多漲 '+e.rel.toFixed(1)+' 個百分點',th:'門檻：<15（<5 最理想）',pr:e.rel<=0?1:clamp((15-e.rel)/15),ok:e.rel<15});
+  it.push({g:'時機',n:'停損可接受',val:mr==null?'—':'領頭 3 檔「觸發價到停損」中位 '+mr.toFixed(1)+'%',th:'門檻：≤15%（≤8% 理想）',pr:mr==null?0:clamp(15/mr),ok:mr!=null&&mr<=15});
+  return {it:it,mr:mr};
+}
+function verdictOf(r,ck){
+  var e=r.e, ev=ck.it.slice(0,4).filter(function(x){return x.ok;}).length, ti=ck.it[4].ok, pos=ck.it[5].ok, sl=ck.it[6].ok;
+  if(e.cnt>=3&&!pos) return {k:'late',t:'🔴 已大漲，別追',d:'證據是成形了，但近 5 日已經多漲太多，現在買停損會很遠。等回檔整理、再出現「低點墊高」才重新看。',c:'#ff6b6b'};
+  if(e.cnt>=3&&ti&&pos&&e.rel<5) return {k:'go',t:'🟢 可以開始行動',d:'證據成形、持續、位置還早。做法：不在中間追，設「觸發價」（突破近 10 日高）的提醒，突破才買，停損放近 10 日低。'+(sl?'':'但停損距離偏遠，部位要縮小。'),c:'#3ddc97'};
+  if(e.cnt>=3&&pos&&!ti&&e.rel<5) return {k:'prep',t:'🟡 剛成形，再確認 1～2 天',d:'證據 ≥3 項才剛出現，還沒連續 3 天。先預想觸發價和停損，確認不是一天的雜訊再行動。',c:'#ffd166'};
+  if(e.cnt>=3&&pos) return {k:'mid',t:'🟡 進行中，新倉要小',d:'證據成形，但已經漲了一段。已有部位可續抱；新倉等回檔到觸發價附近、或縮小部位。',c:'#ffd166'};
+  if(e.cnt>=2) return {k:'prep',t:'🟡 準備中，盯著',d:'證據還不夠多（'+e.cnt+'/4）。先預想好觸發價和停損，等證據補到 3 項。',c:'#ffd166'};
+  return {k:'none',t:'⚪ 沒有動作',d:'證據不足。',c:'#8d96b5'};
+}
+function nextSteps(r,pl,v){
+  var e=r.e,leaders=pl.map(function(o){return o.t;}).slice(0,2).join('、'), s=[];
+  s.push('<a href="rrg.html">rrg.html</a>：看「'+r.s.name+'」是不是在 Improving 往 Leading 走（如果還在 Lagging，證據可能只是短彈）');
+  if(e.bbn.length) s.push('個股深度分析（你每天看的大單警報）：核對 '+e.bbn.slice(0,4).join('、')+' 是不是連續好幾天大單買，不是只有一天');
+  if(leaders) s.push('<a href="dna.html">dna.html</a>：看領頭股 '+leaders+' 的日線是不是 Stage 2、離 pivot 多遠、K 棒量價有沒有達標');
+  s.push('<a href="timemachine.html">timemachine.html</a>：看這個板塊的週期位置（剛轉強還是已經走很久）');
+  if(v.k==='go'||v.k==='mid') s.push('到各檔 K 線設價格提醒：「觸發價」突破才進場');
+  return s;
+}
 function render(){
-  var rows=DATA.secs.map(function(s){ var ev=DATA.EV[s.name], e=ev[DATA.last]; if(!e) return null; var st2=streakOf(ev,DATA.last,2), st3=streakOf(ev,DATA.last,3); return {s:s,e:e,ev:ev,st2:st2,st3:st3}; }).filter(function(x){return x;});
-  rows.sort(function(a,b){ return (b.e.cnt-a.e.cnt)||(b.st2.len-a.st2.len)||(b.e.rel-a.e.rel); });
-  var hot=rows.filter(function(r){return r.e.cnt>=3;}), early=rows.filter(function(r){ return r.e.cnt===2&&r.st2.len<=5; });
-  var h='<div class="card big"><div class="hd">⓪ 一句話：現在哪些板塊證據最多</div><div class="verdict">'+
-   (hot.length?'證據 ≥3 項（已成形）：'+hot.map(function(r){ var pl=posLabel(r.e.rel); return '<b>'+r.s.name+'</b>（'+r.e.cnt+'/4，已連續 '+r.st2.len+' 天有證據，近 5 日比大盤多漲 '+P(r.e.rel,0)+'→<span style="color:'+pl[1]+'">'+pl[0]+'</span>）'; }).join('、')+'。':'現在沒有板塊證據 ≥3 項。')+
-   (early.length?'<br>證據剛出現（2 項、最近 5 天內才開始）：'+early.map(function(r){ return '<b>'+r.s.name+'</b>（從 '+dstr(r.st2.start)+' 起）'; }).join('、')+'。<span class="dim">這種是「還早」的，才是預先準備的對象。</span>':'')+'</div>'+
-   '<div class="sub dim">讀法：每個板塊每天最多 4 項證據（領先大盤／擴散／大單買／低點墊高）。證據 1～2 項＝剛開始；3～4 項＝已成形，但要同時看「近 5 日已經多漲多少」，漲太多就是晚了。這是回放你名單的價量，不是預測。</div></div>';
-  h+='<div class="card"><div class="hd">① 每個板塊的證據：今天幾項、累積幾天（右邊方塊＝最近 30 個交易日，每天一格，顏色越亮證據越多）</div><div class="legend"><span><i style="background:'+COL[0]+'"></i>0 項</span><span><i style="background:'+COL[1]+'"></i>1 項</span><span><i style="background:'+COL[2]+'"></i>2 項</span><span><i style="background:'+COL[3]+'"></i>3 項</span><span><i style="background:'+COL[4]+'"></i>4 項</span></div><div style="overflow-x:auto"><table><tr class="th"><td>板塊</td><td>今天證據</td><td>哪幾項有</td><td>連續幾天 ≥2 項<div class="dim" style="font-size:.6rem">（起始日）</div></td><td>近 5 日比大盤多漲</td><td>位置</td><td>最近 30 天</td></tr>'+
-   rows.map(function(r){ var pl=posLabel(r.e.rel), sq=''; for(var k=DATA.last-29;k<=DATA.last;k++){ var e=r.ev[k]; sq+='<span title="'+dstr(k)+'" style="display:inline-block;width:9px;height:16px;margin-right:1px;border-radius:2px;background:'+COL[e?e.cnt:0]+'"></span>'; }
-     return '<tr><td><b>'+r.s.name+'</b><div class="dim" style="font-size:.65rem">'+r.e.n+' 檔</div></td><td><b style="color:'+COL[r.e.cnt]+'">'+r.e.cnt+' / 4</b></td><td style="white-space:normal;font-size:.72rem">'+FL.map(function(n,i){ return r.e.f[i]?'<span style="color:#3ddc97">✓'+n+'</span>':'<span class="dim">✗'+n+'</span>'; }).join(' ')+'</td><td>'+(r.st2.len?r.st2.len+' 天<div class="dim" style="font-size:.65rem">'+dstr(r.st2.start)+' 起</div>':'—')+'</td><td>'+P(r.e.rel)+'</td><td style="color:'+pl[1]+';white-space:normal;font-size:.72rem">'+pl[0]+'</td><td>'+sq+'</td></tr>'; }).join('')+'</table></div>'+
-   '<div class="sub dim">四項證據的定義：'+FL.map(function(n,i){ return '<br>• <b>'+n+'</b>：'+FLX[i]; }).join('')+'</div></div>';
-  h+='<div class="card"><div class="hd">② 預先準備：證據 ≥2 項的板塊，領頭的 3 檔，如果要買，觸發價和停損放哪</div><div class="sub dim">做法（O\'Neil／Qullamaggie 式）：觸發價＝近 10 天最高價（突破才買，不在中間追）；停損＝近 10 天最低價。「風險」＝觸發價到停損的距離。就我所知，專業做法大多把單筆停損控制在 7～8% 左右；我這裡 ≤8% 標「合理」、8～15% 標「偏遠」、>15% 標「太遠」（門檻我訂、沒驗證）。「離觸發價」＝現價還要漲多少才碰到觸發價；0% 附近代表已經在高點上了。</div>';
-  var any=false; rows.filter(function(r){return r.e.cnt>=2;}).forEach(function(r){ var pl=plan(r.s); if(!pl.length) return; any=true;
-    h+='<div class="stg" style="border-color:'+COL[r.e.cnt]+'"><div class="stgh">'+r.s.name+' <span class="dim" style="font-size:.8rem">（證據 '+r.e.cnt+'/4）</span></div><div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>現價</td><td>近 5 日</td><td>觸發價（近10日高）</td><td>離觸發價</td><td>停損（近10日低）</td><td>風險</td><td>近 15 天大單買日期</td></tr>'+
-     pl.map(function(o){ return '<tr><td><b>'+o.t+'</b></td><td>'+o.c.toFixed(2)+'</td><td>'+P(o.r5)+'</td><td>'+o.hi.toFixed(2)+'</td><td>'+P(o.toTrig)+'</td><td>'+o.lo.toFixed(2)+'</td><td><b style="color:'+o.v[1]+'">'+o.risk.toFixed(1)+'%（'+o.v[0]+'）</b></td><td style="white-space:normal">'+(o.bd.length?o.bd.join('、'):'—')+'</td></tr>'; }).join('')+'</table></div></div>'; });
-  if(!any) h+='<div class="sub">現在沒有板塊證據 ≥2 項。</div>';
-  h+='</div>';
+  var mi=DATA.asof==null?DATA.last:DATA.asof, N=DATA.master.length, isLast=mi===DATA.last;
+  var rows=DATA.secs.map(function(s){ var ev=DATA.EV[s.name], e=ev[mi]; if(!e) return null; var r={s:s,e:e,ev:ev,st2:streakOf(ev,mi,2),st3:streakOf(ev,mi,3)}; r.pl=plan(s,mi); r.ck=checks(r,r.pl,mi); r.v=verdictOf(r,r.ck); r.k=r.ck.it.filter(function(x){return x.ok;}).length; return r; }).filter(function(x){return x;});
+  var ord={go:0,mid:1,prep:2,late:3,none:4}; rows.sort(function(a,b){ return (ord[a.v.k]-ord[b.v.k])||(b.k-a.k)||(a.e.rel-b.e.rel); });
+  var h='<div class="ctl" id="nav"><button data-d="-1">◀ 前一天</button><b style="font-size:1.05rem">'+(isLast?'今天':'回到')+' '+dstr(mi)+'</b><button data-d="1"'+(isLast?' disabled':'')+'>後一天 ▶</button><button data-d="last"'+(isLast?' disabled':'')+'>回到今天</button></div>';
+  if(!isLast) h+='<div class="sub" style="color:var(--y)">⏪ 你正在看 '+dstr(mi)+' 當天的狀態（只用當天以前的資料重算，不含之後）。可以用來檢查：當時這個頁面會怎麼說？</div>';
+  var grp=[['go','🟢 可以開始行動'],['mid','🟡 進行中（新倉要小）'],['prep','🟡 準備中（證據還沒到 3 項）'],['late','🔴 已大漲（別追）']];
+  h+='<div class="card big"><div class="hd">⓪ '+dstr(mi)+' 一句話</div><div class="verdict">'+grp.map(function(g){ var l=rows.filter(function(r){return r.v.k===g[0];}); return l.length?'<div style="margin:4px 0"><span style="color:'+l[0].v.c+'">'+g[1]+'：</span>'+l.map(function(r){ return '<b>'+r.s.name+'</b>（'+r.k+'/7）'; }).join('、')+'</div>':''; }).join('')+(rows.some(function(r){return r.v.k==='go'||r.v.k==='mid'||r.v.k==='prep';})?'':'<div>現在沒有板塊可以行動或準備。</div>')+'</div><div class="sub dim">每個板塊看 7 項條件（4 項證據＋3 項時機）。圓環＝已達標幾項。下面每張卡片都列出「實際量到多少 vs 門檻、已達門檻幾 %」，你可以自己核對。全部由我訂、沒驗證。</div></div>';
+  h+='<div class="legend"><span><i style="background:#3ddc97"></i>達標</span><span><i style="background:#ffd166"></i>快到了（≥50%）</span><span><i style="background:#4a5578"></i>還差很多</span></div>';
+  rows.forEach(function(r){
+    var e=r.e, v=r.v, full=e.cnt>=2, col=v.c;
+    h+='<div class="sc" style="border-left-color:'+col+'"><div class="sch">'+ring(r.k,7,col)+'<div style="flex:1;min-width:0"><div style="font-size:1.1rem;font-weight:700">'+r.s.name+' <span class="dim" style="font-size:.72rem;font-weight:400">'+e.n+' 檔</span></div><div style="color:'+col+';font-weight:700;font-size:1rem">'+v.t+'</div><div class="sub" style="margin-top:2px">'+v.d+'</div></div></div>';
+    if(full){
+      h+='<div class="ck">'+r.ck.it.map(function(x,i){ var c=x.ok?'#3ddc97':(x.pr>=0.5?'#ffd166':'#4a5578'); return (i===0?'<div class="gh">一、證據（今天這個板塊發生了什麼）</div>':(i===4?'<div class="gh">二、時機（現在進場合不合適）</div>':''))+'<div class="ci"><div class="cn"><b style="color:'+c+'">'+(x.ok?'✓':'✗')+' '+x.n+'</b><span class="dim"> · 已達門檻 '+Math.round(x.pr*100)+'%</span></div><div class="bar"><i style="width:'+Math.round(x.pr*100)+'%;background:'+c+'"></i></div><div class="cv">'+x.val+'<span class="dim">　（'+x.th+'）</span></div></div>'; }).join('')+'</div>';
+      var tl='', k0=Math.max(60,mi-6), k; for(k=k0;k<=mi;k++){ var cur=r.ev[k], prv=k>0?r.ev[k-1]:null; if(!cur) continue; var ch=[]; FL.forEach(function(nm,i){ if(cur.f[i]&&!(prv&&prv.f[i])) ch.push('+'+nm); if(!cur.f[i]&&prv&&prv.f[i]) ch.push('−'+nm); }); tl+='<div class="tl"><b>'+dstr(k)+'</b> <span style="color:'+COL[cur.cnt]+'">'+cur.cnt+'項</span><div class="dim" style="font-size:.66rem;white-space:normal">'+(ch.length?ch.join(' '):'沒變')+'</div></div>'; }
+      h+='<div class="gh">三、最近 7 個交易日的累積（每天有幾項、比前一天多了什麼）</div><div class="tls">'+tl+'</div>';
+      h+='<div class="gh">四、現在去哪裡 double check</div><ul class="nx">'+nextSteps(r,r.pl,v).map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>';
+      if(r.pl.length) h+='<div class="gh">五、領頭 3 檔：觸發價和停損（近 10 日高／低）</div><div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>現價</td><td>近 5 日</td><td>觸發價</td><td>離觸發價</td><td>停損</td><td>風險</td><td>近 15 天大單買日期</td></tr>'+r.pl.map(function(o){ return '<tr><td><b>'+o.t+'</b></td><td>'+o.c.toFixed(2)+'</td><td>'+P(o.r5)+'</td><td>'+o.hi.toFixed(2)+'</td><td>'+P(o.toTrig)+'</td><td>'+o.lo.toFixed(2)+'</td><td><b style="color:'+o.v[1]+'">'+o.risk.toFixed(1)+'%（'+o.v[0]+'）</b></td><td style="white-space:normal">'+(o.bd.length?o.bd.join('、'):'—')+'</td></tr>'; }).join('')+'</table></div>';
+    } else {
+      h+='<div class="sub dim">證據只有 '+e.cnt+'/4：'+FL.map(function(n,i){ return (e.f[i]?'✓':'✗')+n; }).join(' ')+'（領先大盤 '+e.rel.toFixed(1)+' 個百分點、'+(e.up*100).toFixed(0)+'% 在漲、'+(e.lr*100).toFixed(0)+'% 低點墊高、'+e.bb+' 檔大單買）</div>';
+    }
+    h+='</div>'; });
+  h+='<div class="card"><div class="hd">② 四項證據怎麼定義（全部我訂、沒驗證）</div><div class="sub dim">'+FL.map(function(n,i){ return '• <b>'+n+'</b>：'+FLX[i]; }).join('<br>')+'<br>• <b>證據持續</b>：證據 ≥3 項連續幾天。<br>• <b>位置沒太晚</b>：近 5 日比大盤多漲 <15 個百分點（>15＝已大漲）。<br>• <b>停損可接受</b>：領頭 3 檔的「近 10 日高到近 10 日低」距離中位數 ≤15%（專業做法多把單筆停損控制在 7～8% 左右，就我所知）。</div></div>';
   var V=valid(), hiA=[].concat(V.g[3],V.g[4]), loA=[].concat(V.g[0],V.g[1]), d10=med(hiA.map(function(r){return r.x10;}))-med(loA.map(function(r){return r.x10;})), vd;
   if(hiA.length<30) vd='樣本太少（證據≥3 的天數只有 '+hiA.length+'），不能下結論。'; else vd=(d10>=1.5?'證據 ≥3 項之後 10 天，比證據 0～1 項的多贏 '+d10.toFixed(1)+' 個百分點：<b>有一點優勢</b>。':(d10<=-1.5?'證據 ≥3 項之後 10 天，反而比證據 0～1 項的少 '+(-d10).toFixed(1)+' 個百分點：<b>沒有優勢（甚至偏晚）</b>。':'證據 ≥3 項跟 0～1 項之後 10 天只差 '+d10.toFixed(1)+' 個百分點：<b>看不出差別</b>。'));
   h+='<div class="card warn"><div class="hd">③ 歷史驗證：證據多的板塊，之後真的比較好嗎？（用你名單過去約 2 年逐日回放）</div><div class="sub"><b>白話結論：</b>'+vd+'</div><div style="overflow-x:auto"><table><tr class="th"><td>當天證據</td><td>天數（板塊×日）</td><td>之後 5 天比 SPY 多贏（中位）</td><td>5 天贏 SPY 的比例</td><td>之後 10 天比 SPY 多贏（中位）</td><td>10 天內多贏 ≥5 個百分點的比例</td></tr>'+
    vrow('0 項',V.g[0])+vrow('1 項',V.g[1])+vrow('2 項',V.g[2])+vrow('3 項',V.g[3])+vrow('4 項',V.g[4])+vrow('「剛成形」（第一次到 3 項，前 5 天都沒有）',V.ev1)+vrow('全部',V.all)+'</table></div><div class="sub dim">注意：同一個板塊連續幾天會重複算、各板塊又常一起漲跌，所以「天數」遠多於真正獨立的事件，數字看起來比實際更穩。這是對照用，不是買賣訊號。</div></div>';
-  h+='<div class="card"><div class="hd">④ 限制</div><div class="sub dim">• 「大單」是價量推論（成交量放大＋收紅＋收高），不是真的看到有人下大單。<br>• 4 項證據與所有門檻（2 個百分點、60%、15%、8%／15%）都是我訂的，沒驗證；③是用你名單自己的歷史檢查，包含「現在還活著的股票」的倖存者偏差，可能偏樂觀。<br>• 突然的消息（今天資安、量子那種單日暴衝）事前沒有證據也會發生，這個頁面不能預測消息，只能讓你在「證據已經累積」的板塊上，事先想好觸發價和停損。<br>• 財報、新聞、話題目前不在這個頁面（要手動記），之後版本再加。</div></div>';
-  el('out').innerHTML=h; }
+  h+='<div class="card"><div class="hd">④ 限制</div><div class="sub dim">• 「大單」是價量推論（成交量放大＋收紅＋收高），不是真的看到有人下大單。<br>• 4 項證據、7 項條件與所有門檻（2 個百分點、60%、15%、3 天、15%）都是我訂的，沒驗證；③是用你名單自己的歷史檢查，含「現在還活著的股票」的倖存者偏差，可能偏樂觀。<br>• 突然的消息（單日暴衝）事前沒有證據也會發生，這頁不能預測消息，只能讓你在證據已累積的板塊上事先想好觸發價和停損。<br>• 財報、新聞、話題目前不在這頁（要手動記），之後版本再加。<br>• 「回到某一天」是用當天以前的價量重算，名單用的是現在的名單，所以仍有倖存者偏差。</div></div>';
+  el('out').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'),function(b){ b.addEventListener('click',function(){ var d=b.getAttribute('data-d'), cur=DATA.asof==null?DATA.last:DATA.asof; if(d==='last') DATA.asof=DATA.last; else { var n2=cur+parseInt(d,10); if(n2>DATA.last) n2=DATA.last; if(n2<61) n2=61; DATA.asof=n2; } render(); window.scrollTo(0,0); }); }); }
 el('go').addEventListener('click',run);
+
 </script></body></html>
