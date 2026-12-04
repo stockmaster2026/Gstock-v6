@@ -1,0 +1,226 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>資金脈絡 v0.1</title>
+<style>
+:root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
+h1{font-size:1.3rem;margin:6px 0 4px}.sub{font-size:.8rem;line-height:1.7;margin-top:6px}.dim{color:var(--dim)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+button,select{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;font-family:inherit}
+button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+button#go{background:var(--accent);color:#1a1a1a;font-weight:700;border-color:var(--accent)}button:disabled{opacity:.4}
+#status{font-size:.8rem;color:var(--dim);margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.card.big{border-color:var(--accent)}.card.warn{border-color:#ff9f43}
+.hd{font-weight:700;font-size:.95rem;color:var(--accent);margin-bottom:8px}
+.verdict{font-size:1.1rem;line-height:1.7}.verdict b{color:var(--g)}
+svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
+.row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}.row.sel{background:#232a44;border-radius:8px}
+.row .nm{width:118px;flex-shrink:0;font-size:.85rem}.row .th{flex:1;height:16px;background:#0d1220;border-radius:8px;position:relative;overflow:hidden}.row .th i{display:block;height:16px;border-radius:8px}.row .th u{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffff66}
+.row .vl{width:190px;flex-shrink:0;font-size:.75rem;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
+.stg{border:1px solid;border-left-width:5px;border-radius:10px;padding:10px;margin:10px 0}.stgh{font-weight:700;font-size:1rem}table{border-collapse:collapse;width:100%;font-size:.82rem}td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}tr.th td{color:var(--dim);font-size:.75rem}tr[data-k]{cursor:pointer}tr.sel{background:#232a44}
+</style></head><body>
+<h1>🧭 資金脈絡 v0.1（我們的工具早就有證據：哪些板塊的證據已經累積幾天、現在是早還是晚、提前準備什麼）</h1>
+<div class="sub dim">要回答的問題：像資安、量子這種突然噴出的板塊，噴出「之前」其實已經有哪些證據、累積了幾天？現在才看到的話，是早、是中、還是已經晚了？而且要事先想好「如果要買，觸發價和停損放哪」，這樣下次不會看著它飛走。本頁全部用價量算（不需要你輸入），所有門檻是我訂的、沒驗證，下面③會用你名單過去約 2 年的資料檢查「證據多的板塊，之後真的比較好嗎」。</div>
+<div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
+<div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div id="out"></div>
+<script>
+var VER='v0.1', WARMUP=60, DAYS_NEEDED=520;
+var STORAGE_KEY_RADAR='rrg_sectors_v2';
+  var BUILTIN_WATCHLIST = [
+    {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
+    {name:'軟體 SaaS',stocks:'NOW CRM DDOG SNOW MDB TEAM HUBS WDAY ADBE INTU PLTR ORCL DT ESTC NTNX GTLB VEEV SNPS'.split(' ')},
+    {name:'AI 晶片',stocks:'NVDA AVGO AMD TSM ARM MPWR INTC QCOM SITM LSCC TSEM GFS ASX'.split(' ')},
+    {name:'半導體設備',stocks:'ASML AMAT LRCX KLAC AEHR TER ONTO KLIC CAMT ENTG MKSI FORM NVMI ACMR'.split(' ')},
+    {name:'光通訊',stocks:'COHR LITE AAOI AXTI GLW MRVL CIEN FN ANET POET ALAB CRDO MTSI VIAV CLS SMTC MXL APH'.split(' ')},
+    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P SMCI HPE DELL AMKR RMBS PENG SIMO'.split(' ')},
+    {name:'AI 電力散熱（發電端）',stocks:'OKLO CEG TLN SMR NNE VST NRG BWXT'.split(' ')},
+    {name:'AI 電力設備（含散熱）',stocks:'VRT BE GEV PWR ETN MOD NVT AAON POWL FIX STRL CW FLEX GNRC JCI'.split(' ')},
+    {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
+    {name:'生技與醫材',stocks:'LLY NVO ISRG TEM CRSP NTRA HIMS RXRX VKTX ALNY AMGN SYK MDT NTLA BEAM ARWR IONS VRTX GH ILMN MRNA ABBV'.split(' ')},
+    {name:'金融',stocks:'JPM GS MS BLK KKR BX SCHW COIN HOOD V ARCC APO SYF ALLY AXP COF MA CME SPGI BAC'.split(' ')},
+    {name:'量子運算',stocks:'IONQ RGTI QBTS QUBT LAES ARQQ INFQ'.split(' ')},
+    // v2.11.0 新增：防禦型個股（科技走弱時，資金常跑去的「大家天天用、不太受景氣影響」的大公司）。個股，會進個股排名。
+    //   日用品／零售：COST WMT PG KO PEP CL MDLZ PM MCD　醫療：JNJ ABT MRK　公用事業與必需服務：DUK SO NEE WM
+    {name:'其他成長股',stocks:'UBER DASH ABNB DUOL CAVA SHOP MELI SE NFLX CRCL AFRM SOFI NU TOST APP RDDT TTD DOCU CELH DKNG'.split(' ')},
+    {name:'防禦型個股',stocks:'COST WMT PG KO PEP CL MDLZ PM MCD JNJ ABT MRK DUK SO NEE WM'.split(' ')},
+    {name:'七巨頭',stocks:'AAPL MSFT GOOGL AMZN NVDA META TSLA'.split(' ')},
+    // v2.10.0 新增：傳統大類股 ETF（SPDR 11 大類）。只用來看「資金有沒有從成長股轉去防禦／傳統類股」，
+    //   etf:true ＝ 不進「個股排名」（排名是個股對個股，混進 ETF 會失真）。
+    {name:'傳統類股 ETF',etf:true,stocks:'XLP XLU XLV XLE XLI XLY XLF XLB XLRE XLC XLK'.split(' ')}
+  ];
+  function readRadarSectors() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY_RADAR);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map(function(s){ if (s.tickers) return {name:s.name,stocks:s.tickers,etf:!!s.etf}; return s; }).filter(function(s){ return s && s.name && s.stocks && s.stocks.length>0; });
+      }
+      return null;
+    } catch(e) { return null; }
+  }
+  // v2.11.0：已存過名單的人，新加的內建組（防禦型個股）也要出現 —— 沒有就補在最後面。
+  var MERGE_BUILTIN = ['防禦型個股','其他成長股'];
+  function getSectorList() {
+    var fromRadar=readRadarSectors(); if(!fromRadar) return BUILTIN_WATCHLIST;
+    // v2.13.0：舊名單裡還是「AI 電力與散熱」一組的，自動換成拆開後的兩組（發電端／設備端）。已存的名單不會被其他改動影響。
+    if(fromRadar.some(function(x){return x.name==='AI 電力與散熱';})){
+      var _g=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力散熱（發電端）';})[0];
+      var _e=BUILTIN_WATCHLIST.filter(function(x){return x.name==='AI 電力設備（含散熱）';})[0];
+      var _out=[];
+      fromRadar.forEach(function(x){ if(x.name==='AI 電力與散熱'){ if(_g)_out.push(_g); if(_e)_out.push(_e); } else _out.push(x); });
+      fromRadar=_out;
+    }
+    MERGE_BUILTIN.forEach(function(n){ if(!fromRadar.some(function(x){return x.name===n;})){ var b=BUILTIN_WATCHLIST.filter(function(x){return x.name===n;})[0]; if(b) fromRadar=fromRadar.concat([b]); } });
+    return fromRadar;
+  }
+
+var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
+function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d'; }
+  function tryProxy(proxyIndex, ticker, errs) {
+    errs = errs || [];
+    if (proxyIndex>=PROXIES.length) {
+      return Promise.reject(new Error('all_proxies_failed ｜ ' + errs.join('  /  ')));
+    }
+    var yahooUrl=buildYahooURL(ticker);
+    var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
+    return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
+      .then(function(j){
+        if(!j.chart||!j.chart.result||j.chart.result.length===0) throw new Error('no_chart');
+        var result=j.chart.result[0];
+        if(!result.indicators||!result.indicators.quote||!result.indicators.quote[0].close) throw new Error('no_close');
+        var closes=result.indicators.quote[0].close;
+        // v2.7.1：timestamp 不再是硬性依賴。
+        //   v2.7.0 只要 result.timestamp 缺了，每一根都會被 continue 跳過 →
+        //   vc.length=0 → throw → 跳下一個 proxy → 三個都這樣 → 誤報成網路失敗。
+        //   缺日期就退回「按尾端 index 對齊」（＝ v2.6.6 的行為），只是少了日期校正。
+        var stamps=result.timestamp;
+        var noStamp=!stamps||!stamps.length;
+        // v2.8：一併收成交量。Medhat & Schmeling (RFS 2022, 1963-2018) 發現
+        //   一個月尺度的相對強度延續「只存在於高 turnover 的股票」
+        //   （高 turnover +1.37%/月 t=4.74；低 turnover 反轉 −1.41%/月 t=−7.13）。
+        //   量能不是裝飾，是決定訊號符號的條件變數。缺量不致命，只是那一項不計分。
+        var vols=(result.indicators.quote[0].volume)||[];
+        var vo=[], opensA=result.indicators.quote[0].open||[], vd=[], vc=[], vv=[], vl=[], vh=[], lowsA=result.indicators.quote[0].low||[], highsA=result.indicators.quote[0].high||[];
+        for(var i=0;i<closes.length;i++){
+          if(closes[i]===null||isNaN(closes[i])) continue;
+          if(!noStamp){
+            var t=stamps[i];
+            if(t===null||t===undefined) continue;
+            vd.push(t);
+          }
+          vc.push(closes[i]); vl.push((lowsA[i]===null||lowsA[i]===undefined||isNaN(lowsA[i]))?closes[i]:lowsA[i]); vh.push((highsA[i]===null||highsA[i]===undefined||isNaN(highsA[i]))?closes[i]:highsA[i]); vo.push((opensA[i]===null||opensA[i]===undefined||isNaN(opensA[i]))?closes[i]:opensA[i]);
+          var vol=vols[i];
+          vv.push((vol===null||vol===undefined||isNaN(vol))?null:vol);
+        }
+        if(vc.length<WARMUP+2) throw new Error('bars_'+vc.length+'_need_'+(WARMUP+2));
+        return { dates: noStamp ? null : vd.slice(-DAYS_NEEDED),
+                 closes: vc.slice(-DAYS_NEEDED),
+                 vols:   vv.slice(-DAYS_NEEDED), lows: vl.slice(-DAYS_NEEDED), highs: vh.slice(-DAYS_NEEDED), opens: vo.slice(-DAYS_NEEDED) };
+      }).catch(function(e){
+        errs.push('P'+(proxyIndex+1)+'='+((e&&e.message)||e));
+        return tryProxy(proxyIndex+1, ticker, errs);
+      });
+  }
+  function fetchPrice(ticker) { return tryProxy(0, ticker, []); }function el(id){return document.getElementById(id);}
+function dayKey(ts){return Math.floor(ts/86400);}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function fmtDY(ts){ var d=new Date(ts*1000); return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
+function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
+function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[],V=[],LL=[],HH=[],OO=[]; for(i=0;i<px.dates.length;i++){ var vv=m[dayKey(px.dates[i])]; if(vv===undefined) continue; A.push(px.closes[i]); LL.push(px.lows?px.lows[i]:px.closes[i]); OO.push(px.opens?px.opens[i]:px.closes[i]); HH.push(px.highs?px.highs[i]:px.closes[i]); B.push(vv); D.push(px.dates[i]); V.push(px.vols&&px.vols[i]!=null?px.vols[i]:null); } return {c:A,b:B,d:D,v:V,l:LL,h:HH,o:OO}; }
+var DATA=null;
+var FL=['領先大盤','擴散','大單買','低點墊高'];
+var FLX=['板塊近 5 日中位漲幅比 SPY 多 ≥2 個百分點','≥60% 成分股近 5 日在漲','近 5 日內至少 2 檔、且 ≥15% 成分股出現「大單買」（量≥50日均量1.5倍＋收紅＋收在當天區間上40%，跟個股深度分析同一規則）','≥60% 成分股近 5 日最低點比前 5 日更高'];
+var COL=['#2a3150','#4a5578','#ffd166','#ff9f43','#3ddc97'];
+function med(a){ if(!a.length) return null; var s=a.slice().sort(function(x,y){return x-y;}), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function P(x,k){ return x==null?'—':(x>=0?'+':'')+x.toFixed(k==null?1:k)+'%'; }
+function dk(ts){ return Math.floor(ts/86400); }
+function prep(p,master){
+  var n=p.c.length,i,j,c=p.c,o=p.o,h=p.h,l=p.l,v=p.v; p.r5=[];p.bb=[];p.lr=[];p.bb5=[];
+  for(i=0;i<n;i++){
+    p.r5.push(i>=5?(c[i]/c[i-5]-1)*100:null);
+    var bb=false; if(i>=51&&v[i]!=null){ var s=0,k=0; for(j=i-50;j<i;j++){ if(v[j]!=null){ s+=v[j]; k++; } } if(k>=40&&s>0){ var vr=v[i]/(s/k), rg=h[i]-l[i], cp=rg>0?(c[i]-l[i])/rg:0.5; bb=vr>=1.5&&c[i]>o[i]&&cp>=0.6; } }
+    p.bb.push(bb);
+    var lr=false; if(i>=10){ var a=1e18,b2=1e18; for(j=i-4;j<=i;j++) if(l[j]<a) a=l[j]; for(j=i-9;j<=i-5;j++) if(l[j]<b2) b2=l[j]; lr=a>b2; } p.lr.push(lr);
+  }
+  for(i=0;i<n;i++){ var f=false; for(j=Math.max(0,i-4);j<=i;j++) if(p.bb[j]){ f=true; break; } p.bb5.push(f); }
+  var mp={}; for(i=0;i<n;i++) mp[dk(p.d[i])]=i; p.m2i=master.map(function(ts){ var q=mp[dk(ts)]; return q===undefined?-1:q; });
+}
+function secEv(mem,mi){
+  var rs=[],up=0,lr=0,bb=0,n=0, spyc=DATA.spy;
+  mem.forEach(function(t){ var p=DATA.per[t]; if(!p) return; var i=p.m2i[mi]; if(i<55||p.r5[i]==null) return; n++; rs.push(p.r5[i]); if(p.r5[i]>0) up++; if(p.lr[i]) lr++; if(p.bb5[i]) bb++; });
+  if(n<3||mi<5) return null;
+  var spy5=(spyc[mi]/spyc[mi-5]-1)*100, mr=med(rs), f=[mr-spy5>=2, up/n>=0.6, bb>=2&&bb/n>=0.15, lr/n>=0.6];
+  return {n:n,f:f,cnt:f.filter(Boolean).length,rel:mr-spy5,up:up/n,bb:bb,lr:lr/n};
+}
+function fwd(mem,mi,h){
+  var r=[]; mem.forEach(function(t){ var p=DATA.per[t]; if(!p) return; var a=p.m2i[mi], b=p.m2i[mi+h]; if(a<0||b<0) return; r.push((p.c[b]/p.c[a]-1)*100); });
+  if(r.length<3) return null; var m=med(r), s=(DATA.spy[mi+h]/DATA.spy[mi]-1)*100; return m-s;
+}
+async function run(){
+  el('go').disabled=true; el('out').innerHTML=''; var secs=sectorsOf(), uniq=[], seen={};
+  secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(t&&!seen[t]){ seen[t]=1; uniq.push(t); } }); });
+  el('status').innerHTML='抓 SPY…'; var spy; try{ spy=await fetchPrice('SPY'); }catch(e){ el('status').innerHTML='❌ 抓不到 SPY：'+e.message; el('go').disabled=false; return; }
+  var per={}, failed=[], done=0, next=0, t0=Date.now();
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:spy.dates,closes:spy.closes}); if(al.c.length<80) throw new Error('short'); prep(al,spy.dates); per[t]=al; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); el('status').innerHTML='抓價格 '+done+'/'+uniq.length+'（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'; await sleep(150); } }
+  await Promise.all([worker(),worker(),worker()]);
+  DATA={per:per,failed:failed,master:spy.dates,spy:spy.closes,secs:secs.map(function(s){ return {name:s.name,mem:s.stocks.map(function(x){return String(x).toUpperCase();}).filter(function(t){return per[t];})}; })};
+  el('status').innerHTML='算每天的證據…'; await sleep(30); analyze();
+  el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):''); render(); el('go').disabled=false; }
+function analyze(){
+  var N=DATA.master.length, last=N-1; DATA.last=last; DATA.EV={}; DATA.X5={}; DATA.X10={};
+  DATA.secs.forEach(function(s){ var ev=[],x5=[],x10=[],mi; for(mi=0;mi<N;mi++){ ev.push(mi>=60?secEv(s.mem,mi):null); x5.push(null); x10.push(null); }
+    for(mi=60;mi<N;mi++){ if(ev[mi]&&mi+5<N) x5[mi]=fwd(s.mem,mi,5); if(ev[mi]&&mi+10<N) x10[mi]=fwd(s.mem,mi,10); }
+    DATA.EV[s.name]=ev; DATA.X5[s.name]=x5; DATA.X10[s.name]=x10; });
+}
+function dstr(mi){ var d=new Date(DATA.master[mi]*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+function streakOf(ev,last,th){ var k=last; while(k>=60&&ev[k]&&ev[k].cnt>=th) k--; var len=last-k; return {len:len,start:len?k+1:null}; }
+function posLabel(rel){ return rel<5?['還早','#3ddc97']:(rel<15?['進行中','#ffd166']:['已大漲，追的話停損會很遠','#ff6b6b']); }
+function plan(s){
+  var out=[], last=DATA.last, arr=[];
+  s.mem.forEach(function(t){ var p=DATA.per[t], i=p.m2i[last]; if(i<20||p.r5[i]==null) return; arr.push({t:t,p:p,i:i,r5:p.r5[i]}); });
+  arr.sort(function(a,b){ return b.r5-a.r5; });
+  arr.slice(0,3).forEach(function(o){ var p=o.p,i=o.i,j,hi=-1e18,lo=1e18; for(j=i-9;j<=i;j++){ if(p.h[j]>hi) hi=p.h[j]; if(p.l[j]<lo) lo=p.l[j]; }
+    var c=p.c[i], risk=(hi-lo)/hi*100, toTrig=(hi/c-1)*100, bd=[]; for(j=Math.max(0,i-14);j<=i;j++) if(p.bb[j]) bd.push(dstr(DATA.master.indexOf(p.d[j])));
+    var v=risk<=8?['合理','#3ddc97']:(risk<=15?['偏遠','#ffd166']:['太遠','#ff6b6b']);
+    out.push({t:o.t,c:c,hi:hi,lo:lo,risk:risk,toTrig:toTrig,bd:bd,v:v,r5:o.r5}); });
+  return out;
+}
+function valid(){
+  var g=[[],[],[],[],[]], ev1=[], all=[], k;
+  DATA.secs.forEach(function(s){ var ev=DATA.EV[s.name], x5=DATA.X5[s.name], x10=DATA.X10[s.name], mi;
+    for(mi=60;mi<ev.length;mi++){ if(!ev[mi]||x10[mi]==null||x5[mi]==null) continue; var rec={x5:x5[mi],x10:x10[mi]}; g[ev[mi].cnt].push(rec); all.push(rec);
+      if(ev[mi].cnt>=3){ var okp=true; for(k=mi-5;k<mi;k++){ if(k>=60&&ev[k]&&ev[k].cnt>=3){ okp=false; break; } } if(okp) ev1.push(rec); } } });
+  return {g:g,ev1:ev1,all:all};
+}
+function vrow(name,a){ var x5=a.map(function(r){return r.x5;}), x10=a.map(function(r){return r.x10;}); var w5=a.length?a.filter(function(r){return r.x5>0;}).length/a.length*100:null, big=a.length?a.filter(function(r){return r.x10>=5;}).length/a.length*100:null;
+  return '<tr><td><b>'+name+'</b></td><td>'+a.length+'</td><td>'+P(med(x5))+'</td><td>'+(w5==null?'—':w5.toFixed(0)+'%')+'</td><td>'+P(med(x10))+'</td><td>'+(big==null?'—':big.toFixed(0)+'%')+'</td></tr>'; }
+function render(){
+  var rows=DATA.secs.map(function(s){ var ev=DATA.EV[s.name], e=ev[DATA.last]; if(!e) return null; var st2=streakOf(ev,DATA.last,2), st3=streakOf(ev,DATA.last,3); return {s:s,e:e,ev:ev,st2:st2,st3:st3}; }).filter(function(x){return x;});
+  rows.sort(function(a,b){ return (b.e.cnt-a.e.cnt)||(b.st2.len-a.st2.len)||(b.e.rel-a.e.rel); });
+  var hot=rows.filter(function(r){return r.e.cnt>=3;}), early=rows.filter(function(r){ return r.e.cnt===2&&r.st2.len<=5; });
+  var h='<div class="card big"><div class="hd">⓪ 一句話：現在哪些板塊證據最多</div><div class="verdict">'+
+   (hot.length?'證據 ≥3 項（已成形）：'+hot.map(function(r){ var pl=posLabel(r.e.rel); return '<b>'+r.s.name+'</b>（'+r.e.cnt+'/4，已連續 '+r.st2.len+' 天有證據，近 5 日比大盤多漲 '+P(r.e.rel,0)+'→<span style="color:'+pl[1]+'">'+pl[0]+'</span>）'; }).join('、')+'。':'現在沒有板塊證據 ≥3 項。')+
+   (early.length?'<br>證據剛出現（2 項、最近 5 天內才開始）：'+early.map(function(r){ return '<b>'+r.s.name+'</b>（從 '+dstr(r.st2.start)+' 起）'; }).join('、')+'。<span class="dim">這種是「還早」的，才是預先準備的對象。</span>':'')+'</div>'+
+   '<div class="sub dim">讀法：每個板塊每天最多 4 項證據（領先大盤／擴散／大單買／低點墊高）。證據 1～2 項＝剛開始；3～4 項＝已成形，但要同時看「近 5 日已經多漲多少」，漲太多就是晚了。這是回放你名單的價量，不是預測。</div></div>';
+  h+='<div class="card"><div class="hd">① 每個板塊的證據：今天幾項、累積幾天（右邊方塊＝最近 30 個交易日，每天一格，顏色越亮證據越多）</div><div class="legend"><span><i style="background:'+COL[0]+'"></i>0 項</span><span><i style="background:'+COL[1]+'"></i>1 項</span><span><i style="background:'+COL[2]+'"></i>2 項</span><span><i style="background:'+COL[3]+'"></i>3 項</span><span><i style="background:'+COL[4]+'"></i>4 項</span></div><div style="overflow-x:auto"><table><tr class="th"><td>板塊</td><td>今天證據</td><td>哪幾項有</td><td>連續幾天 ≥2 項<div class="dim" style="font-size:.6rem">（起始日）</div></td><td>近 5 日比大盤多漲</td><td>位置</td><td>最近 30 天</td></tr>'+
+   rows.map(function(r){ var pl=posLabel(r.e.rel), sq=''; for(var k=DATA.last-29;k<=DATA.last;k++){ var e=r.ev[k]; sq+='<span title="'+dstr(k)+'" style="display:inline-block;width:9px;height:16px;margin-right:1px;border-radius:2px;background:'+COL[e?e.cnt:0]+'"></span>'; }
+     return '<tr><td><b>'+r.s.name+'</b><div class="dim" style="font-size:.65rem">'+r.e.n+' 檔</div></td><td><b style="color:'+COL[r.e.cnt]+'">'+r.e.cnt+' / 4</b></td><td style="white-space:normal;font-size:.72rem">'+FL.map(function(n,i){ return r.e.f[i]?'<span style="color:#3ddc97">✓'+n+'</span>':'<span class="dim">✗'+n+'</span>'; }).join(' ')+'</td><td>'+(r.st2.len?r.st2.len+' 天<div class="dim" style="font-size:.65rem">'+dstr(r.st2.start)+' 起</div>':'—')+'</td><td>'+P(r.e.rel)+'</td><td style="color:'+pl[1]+';white-space:normal;font-size:.72rem">'+pl[0]+'</td><td>'+sq+'</td></tr>'; }).join('')+'</table></div>'+
+   '<div class="sub dim">四項證據的定義：'+FL.map(function(n,i){ return '<br>• <b>'+n+'</b>：'+FLX[i]; }).join('')+'</div></div>';
+  h+='<div class="card"><div class="hd">② 預先準備：證據 ≥2 項的板塊，領頭的 3 檔，如果要買，觸發價和停損放哪</div><div class="sub dim">做法（O\'Neil／Qullamaggie 式）：觸發價＝近 10 天最高價（突破才買，不在中間追）；停損＝近 10 天最低價。「風險」＝觸發價到停損的距離。就我所知，專業做法大多把單筆停損控制在 7～8% 左右；我這裡 ≤8% 標「合理」、8～15% 標「偏遠」、>15% 標「太遠」（門檻我訂、沒驗證）。「離觸發價」＝現價還要漲多少才碰到觸發價；0% 附近代表已經在高點上了。</div>';
+  var any=false; rows.filter(function(r){return r.e.cnt>=2;}).forEach(function(r){ var pl=plan(r.s); if(!pl.length) return; any=true;
+    h+='<div class="stg" style="border-color:'+COL[r.e.cnt]+'"><div class="stgh">'+r.s.name+' <span class="dim" style="font-size:.8rem">（證據 '+r.e.cnt+'/4）</span></div><div style="overflow-x:auto"><table><tr class="th"><td>股票</td><td>現價</td><td>近 5 日</td><td>觸發價（近10日高）</td><td>離觸發價</td><td>停損（近10日低）</td><td>風險</td><td>近 15 天大單買日期</td></tr>'+
+     pl.map(function(o){ return '<tr><td><b>'+o.t+'</b></td><td>'+o.c.toFixed(2)+'</td><td>'+P(o.r5)+'</td><td>'+o.hi.toFixed(2)+'</td><td>'+P(o.toTrig)+'</td><td>'+o.lo.toFixed(2)+'</td><td><b style="color:'+o.v[1]+'">'+o.risk.toFixed(1)+'%（'+o.v[0]+'）</b></td><td style="white-space:normal">'+(o.bd.length?o.bd.join('、'):'—')+'</td></tr>'; }).join('')+'</table></div></div>'; });
+  if(!any) h+='<div class="sub">現在沒有板塊證據 ≥2 項。</div>';
+  h+='</div>';
+  var V=valid(), hiA=[].concat(V.g[3],V.g[4]), loA=[].concat(V.g[0],V.g[1]), d10=med(hiA.map(function(r){return r.x10;}))-med(loA.map(function(r){return r.x10;})), vd;
+  if(hiA.length<30) vd='樣本太少（證據≥3 的天數只有 '+hiA.length+'），不能下結論。'; else vd=(d10>=1.5?'證據 ≥3 項之後 10 天，比證據 0～1 項的多贏 '+d10.toFixed(1)+' 個百分點：<b>有一點優勢</b>。':(d10<=-1.5?'證據 ≥3 項之後 10 天，反而比證據 0～1 項的少 '+(-d10).toFixed(1)+' 個百分點：<b>沒有優勢（甚至偏晚）</b>。':'證據 ≥3 項跟 0～1 項之後 10 天只差 '+d10.toFixed(1)+' 個百分點：<b>看不出差別</b>。'));
+  h+='<div class="card warn"><div class="hd">③ 歷史驗證：證據多的板塊，之後真的比較好嗎？（用你名單過去約 2 年逐日回放）</div><div class="sub"><b>白話結論：</b>'+vd+'</div><div style="overflow-x:auto"><table><tr class="th"><td>當天證據</td><td>天數（板塊×日）</td><td>之後 5 天比 SPY 多贏（中位）</td><td>5 天贏 SPY 的比例</td><td>之後 10 天比 SPY 多贏（中位）</td><td>10 天內多贏 ≥5 個百分點的比例</td></tr>'+
+   vrow('0 項',V.g[0])+vrow('1 項',V.g[1])+vrow('2 項',V.g[2])+vrow('3 項',V.g[3])+vrow('4 項',V.g[4])+vrow('「剛成形」（第一次到 3 項，前 5 天都沒有）',V.ev1)+vrow('全部',V.all)+'</table></div><div class="sub dim">注意：同一個板塊連續幾天會重複算、各板塊又常一起漲跌，所以「天數」遠多於真正獨立的事件，數字看起來比實際更穩。這是對照用，不是買賣訊號。</div></div>';
+  h+='<div class="card"><div class="hd">④ 限制</div><div class="sub dim">• 「大單」是價量推論（成交量放大＋收紅＋收高），不是真的看到有人下大單。<br>• 4 項證據與所有門檻（2 個百分點、60%、15%、8%／15%）都是我訂的，沒驗證；③是用你名單自己的歷史檢查，包含「現在還活著的股票」的倖存者偏差，可能偏樂觀。<br>• 突然的消息（今天資安、量子那種單日暴衝）事前沒有證據也會發生，這個頁面不能預測消息，只能讓你在「證據已經累積」的板塊上，事先想好觸發價和停損。<br>• 財報、新聞、話題目前不在這個頁面（要手動記），之後版本再加。</div></div>';
+  el('out').innerHTML=h; }
+el('go').addEventListener('click',run);
+</script></body></html>
