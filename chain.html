@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>資金脈絡 v0.19</title>
+<title>資金脈絡 v0.20</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -45,14 +45,14 @@ ul.nx{margin:4px 0;padding-left:18px;font-size:.82rem;line-height:1.8}ul.nx a{co
 .ovd{font-size:.68rem;margin-top:3px;line-height:1.4;color:#c9d2ef}.ovnew{background:#ffd166;color:#111;border-radius:6px;padding:0 5px;font-size:.62rem;font-weight:800;margin-left:4px}
 </style></head><body>
 <button id="backbtn">↩ 回剛才的位置</button><div id="vcov"></div>
-<h1>🧭 資金脈絡 v0.19（今天哪個板塊該買：一眼看）</h1>
+<h1>🧭 資金脈絡 v0.20（今天哪個板塊該買：一眼看）</h1>
 <div class="sub dim">每次按「開始」會重抓價量、重算每個板塊「每一天」的證據，所以不用每天自己輸入。你可以用日期欄位直接跳到過去任何一天，看當時頁面會怎麼說（例如回到 11/27 看量子）。所有門檻是我訂的、沒驗證。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div class="card" id="lkcard"><div class="hd">🔍 單檔查詢（輸入股票代號：今天的位置＋它過去每次買點的結果）</div><div class="ctl" style="margin:4px 0"><input type="text" id="lkin" placeholder="例如 CRWD" autocapitalize="characters"><button id="lkgo">查詢</button></div><div class="sub dim">要先按上面的「開始」抓完資料才能查。不在你名單裡的股票也可以查（會另外抓一檔）。</div><div id="lkout"></div></div>
 <div id="out"></div>
 
 <script>
-var VER='v0.19', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
+var VER='v0.20', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -205,6 +205,18 @@ function analyze(){
     DATA.EV[s.name]=ev; DATA.X5[s.name]=x5; DATA.X10[s.name]=x10; });
   DATA.reveal=false; DATA.lk=null; DATA.rule=21; try{ buildStudy(); }catch(e){ DATA.studyErr=String(e); } try{ buildGap(); }catch(e){ DATA.gapErr=String(e); } try{ buildWaves(); }catch(e){ DATA.waveErr=String(e); }
 }
+function scrubTxt(si,i){
+  var s=DATA.secs[si], W0=waterOf(s), ix=W0.ix, wd=['日','一','二','三','四','五','六'][new Date(DATA.master[i]*1000).getUTCDay()], t='<b style="color:#ffd166">'+dstr(i)+'（週'+wd+'）</b>';
+  if(i>=1) t+='　股價 當天 '+P((ix[i]/ix[i-1]-1)*100,1);
+  if(i>=10) t+='，近 10 天 '+P((ix[i]/ix[i-10]-1)*100,0);
+  var pc=W0.pct[i]; t+='<br>資金水位 '+(pc==null?'—':pc.toFixed(0)+' 分位（'+(pc>=60?'偏高':(pc>=40?'普通':'偏低'))+'）');
+  if(i>=10) t+='，橘線近 10 天 '+(W0.ad[i]-W0.ad[i-10]>0?'↑ 上升':'↓ 下降');
+  var st=DATA.ST[s.name]&&DATA.ST[s.name][i]; t+='<br>系統燈號：'+(st&&st.k==='go'?'🟢 買':(st&&st.k==='trial'?'🟡 試':(st&&st.k==='late'?'🔴 別追':'沒有買／試／別追')));
+  if(W0.rs[i]) t+='　🔵 這天有藍點';
+  return t;
+}
+(function(){ function upd(e){ var sv=e.target&&e.target.closest?e.target.closest('svg.scx'):null; if(!sv) return; var a=+sv.dataset.a, mi=+sv.dataset.mi, pl=+sv.dataset.pl, pr=+sv.dataset.pr, W=+sv.dataset.w, r=sv.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*W, i=Math.round(a+(x-pl)/(W-pl-pr)*(mi-a)); i=Math.max(a,Math.min(mi,i)); var X=pl+(i-a)/(mi-a||1)*(W-pl-pr), ln=sv.querySelector('.scl'); if(ln){ ln.setAttribute('x1',X); ln.setAttribute('x2',X); ln.setAttribute('visibility','visible'); } var box=sv.nextElementSibling; while(box&&!(box.classList&&box.classList.contains('scr'))) box=box.nextElementSibling; if(box) box.innerHTML=scrubTxt(+sv.dataset.si,i); }
+  document.addEventListener('pointerdown',upd); document.addEventListener('pointermove',function(e){ if(e.pointerType==='mouse'&&e.buttons===0) return; upd(e); }); })();
 function freshHtml(){
   try{ var pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})), d=new Date(pt.getFullYear(),pt.getMonth(),pt.getDate()), wd=d.getDay();
     if(!(wd>=1&&wd<=5&&pt.getHours()>=14)) d.setDate(d.getDate()-1); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()-1);
@@ -553,31 +565,31 @@ function legsHtml(s,mi){
   var W0=waterOf(s), ix=W0.ix, L=zlegs(ix,61,mi,0.10).slice(-5); if(!L.length) return '';
   var a=L[0].a, W=640, H=150, pl=8, pr=8, pt=44, pb=34, mn=1e18, mx=-1e18, i; for(i=a;i<=mi;i++){ if(ix[i]<mn) mn=ix[i]; if(ix[i]>mx) mx=ix[i]; }
   var X=function(k){ return pl+(k-a)/(mi-a||1)*(W-pl-pr); }, Y=function(v){ return pt+(1-(v-mn)/(mx-mn||1))*(H-pt-pb); };
-  var g='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#0d1220;border-radius:8px">', lastTop=[-999,-999], lastBot=[-999,-999];
+  var g='<svg class="scx" data-si="'+DATA.secs.indexOf(s)+'" data-a="'+a+'" data-mi="'+mi+'" data-pl="'+pl+'" data-pr="'+pr+'" data-w="'+W+'" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#0d1220;border-radius:8px;touch-action:pan-y">', lastTop=[-999,-999], lastBot=[-999,-999];
   L.forEach(function(l){ var up=l.r>=0, col=up?'#3ddc97':'#ff9f43', x1=X(l.a), x2=X(l.b), w=Math.max(x2-x1,2), cx=Math.max(34,Math.min((x1+x2)/2,W-34)), r0=0;
     while(r0<2&&cx-lastTop[r0]<78) r0++; if(r0>1) r0=1; lastTop[r0]=cx; var r1=0; while(r1<2&&cx-lastBot[r1]<86) r1++; if(r1>1) r1=1; lastBot[r1]=cx;
     g+='<rect x="'+x1.toFixed(1)+'" y="'+pt+'" width="'+w.toFixed(1)+'" height="'+(H-pt-pb)+'" fill="'+col+'" opacity=".16"/>';
     g+='<text x="'+cx.toFixed(1)+'" y="'+(14+r0*15)+'" font-size="11" font-weight="700" fill="'+col+'" text-anchor="middle">'+(up?'📈':'💤')+' '+P(l.r,0)+'</text>';
     g+='<text x="'+cx.toFixed(1)+'" y="'+(H-20+r1*12)+'" font-size="9" fill="#8d96b5" text-anchor="middle">'+dstr(l.a)+'→'+(l.last?'今':dstr(l.b))+'</text>'; });
   var pts=[]; for(i=a;i<=mi;i++) pts.push(X(i).toFixed(1)+','+Y(ix[i]).toFixed(1));
-  g+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#6ec6ff" stroke-width="1.8"/><circle cx="'+X(mi).toFixed(1)+'" cy="'+Y(ix[mi]).toFixed(1)+'" r="4" fill="#ffd166"/><text x="'+Math.min(X(mi)-8,W-8).toFixed(1)+'" y="'+Math.max(Y(ix[mi])-9,pt+10).toFixed(1)+'" font-size="10" font-weight="700" fill="#ffd166" text-anchor="end" stroke="#0d1220" stroke-width="3" paint-order="stroke">● 現在 '+dstr(mi)+'</text></svg>';
-  return '<div class="gh">🧵 脈絡列（一段一段看這個板塊走到哪）</div>'+g+'<div class="sub dim">綠底＝一波上漲、橘底＝回檔或整理（漲或跌超過 10% 才算一段）；黃點＝現在。最右邊那段就是「現在在哪一段」。</div>';
+  g+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#6ec6ff" stroke-width="1.8"/><circle cx="'+X(mi).toFixed(1)+'" cy="'+Y(ix[mi]).toFixed(1)+'" r="4" fill="#ffd166"/><text x="'+Math.min(X(mi)-8,W-8).toFixed(1)+'" y="'+Math.max(Y(ix[mi])-9,pt+10).toFixed(1)+'" font-size="10" font-weight="700" fill="#ffd166" text-anchor="end" stroke="#0d1220" stroke-width="3" paint-order="stroke">● 現在 '+dstr(mi)+'</text><line class="scl" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" stroke="#ffd166" stroke-width="1" visibility="hidden"/></svg>'+'<div class="scr" style="min-height:3.4em;background:#10152a;border-radius:8px;padding:6px 8px;font-size:.82rem;margin-top:4px;line-height:1.6"><span class="dim">👆 手指按住上面的圖，左右滑動，就會顯示那一天的日期和數字。</span></div>';
+  return '<div class="gh">🧵 脈絡列（一段一段看這個板塊走到哪）</div>'+g+'<div class="sub dim">綠底＝一波上漲、橘底＝回檔或整理（漲或跌超過 10% 才算一段）；黃點＝現在。每一段上面的 ％＝這一段<b>股價</b>漲或跌了多少（不是資金）。最右邊那段就是「現在在哪一段」。</div>';
 }
 function wtChart(s,mi,sc){
   var W0=waterOf(s), ix=W0.ix, a=Math.max(W0.a,mi-150), i, mnI=1e18,mxI=-1e18,mnA=1e18,mxA=-1e18;
   for(i=a;i<=mi;i++){ if(ix[i]<mnI) mnI=ix[i]; if(ix[i]>mxI) mxI=ix[i]; if(W0.ad[i]<mnA) mnA=W0.ad[i]; if(W0.ad[i]>mxA) mxA=W0.ad[i]; }
   var W=640,H=210,pl=10,pr=46,pt=28,pb=40, X=function(k){ return pl+(k-a)/(mi-a||1)*(W-pl-pr); }, YI=function(v){ return pt+(1-(v-mnI)/(mxI-mnI||1))*(H-pt-pb); }, YA=function(v){ return pt+(1-(v-mnA)/(mxA-mnA||1))*(H-pt-pb); };
   var p1=[],p2=[]; for(i=a;i<=mi;i++){ p1.push(X(i).toFixed(1)+','+YI(ix[i]).toFixed(1)); p2.push(X(i).toFixed(1)+','+YA(W0.ad[i]).toFixed(1)); }
-  var g='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#0d1220;border-radius:8px"><polyline points="'+p1.join(' ')+'" fill="none" stroke="#6ec6ff" stroke-width="1.6"/><polyline points="'+p2.join(' ')+'" fill="none" stroke="#ff9f43" stroke-width="1.6"/>';
+  var g='<svg class="scx" data-si="'+DATA.secs.indexOf(s)+'" data-a="'+a+'" data-mi="'+mi+'" data-pl="'+pl+'" data-pr="'+pr+'" data-w="'+W+'" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#0d1220;border-radius:8px;touch-action:pan-y"><polyline points="'+p1.join(' ')+'" fill="none" stroke="#6ec6ff" stroke-width="1.6"/><polyline points="'+p2.join(' ')+'" fill="none" stroke="#ff9f43" stroke-width="1.6"/>';
   var rsD=[], st=DATA.ST[s.name], bw=(W-pl-pr)/(mi-a||1)+0.6;
   for(i=a;i<=mi;i++){ var x=st[i]; if(x&&(x.k==='trial'||x.k==='go'||x.k==='late')) g+='<rect x="'+(X(i)-bw/2).toFixed(1)+'" y="'+(H-pb+8)+'" width="'+bw.toFixed(1)+'" height="7" fill="'+(x.k==='go'?'#3ddc97':(x.k==='trial'?'#ffd166':'#ff6b6b'))+'"/>'; if(W0.rs[i]){ g+='<circle cx="'+X(i).toFixed(1)+'" cy="'+YI(ix[i]).toFixed(1)+'" r="3" fill="#2f9bff" stroke="#fff" stroke-width="1"/>'; if(!W0.rs[i-1]){ rsD.push(i); g+='<text x="'+Math.max(18,Math.min(X(i),W-pr-14)).toFixed(1)+'" y="'+Math.max(pt+8,YI(ix[i])-8).toFixed(1)+'" font-size="9" font-weight="700" fill="#9ed0ff" text-anchor="middle" stroke="#0d1220" stroke-width="3" paint-order="stroke">'+dstr(i)+'</text>'; } } }
   for(i=a;i<=mi;i+=30) g+='<text x="'+X(i).toFixed(1)+'" y="'+(H-6)+'" font-size="9" fill="#8d96b5" text-anchor="middle">'+dstr(i)+'</text>';
   var yb=YI(ix[mi]), yo=YA(W0.ad[mi]), ylo=pt+10, yhi=H-pb-4; if(Math.abs(yb-yo)<13){ if(yb<=yo){ yb-=7; yo+=7; } else { yb+=7; yo-=7; } } yb=Math.max(ylo,Math.min(yhi,yb)); yo=Math.max(ylo,Math.min(yhi,yo)); if(Math.abs(yb-yo)<13){ if(yb<=yo) yo=yb+13; else yb=yo+13; }
   g+='<text x="'+(W-pr+4)+'" y="'+(yb+3).toFixed(1)+'" font-size="11" font-weight="700" fill="#6ec6ff">股價</text><text x="'+(W-pr+4)+'" y="'+(yo+3).toFixed(1)+'" font-size="11" font-weight="700" fill="#ff9f43">資金</text>';
-  g+='<text x="14" y="12" font-size="10" fill="#6ec6ff">━ 藍線＝股價</text><text x="100" y="12" font-size="10" fill="#ff9f43">━ 橘線＝資金水位</text><text x="205" y="12" font-size="10" fill="#2f9bff">● 藍點＝資金／強度先動、價格還沒動</text>';
+  g+='<text x="14" y="12" font-size="10" fill="#6ec6ff">━ 藍線＝股價</text><text x="100" y="12" font-size="10" fill="#ff9f43">━ 橘線＝資金水位</text><text x="205" y="12" font-size="10" fill="#2f9bff">● 藍點＝比大盤強、價格還沒漲回前高</text>';
   var ch10=(ix[mi]/ix[mi-10]-1)*100, dAd=W0.ad[mi]-W0.ad[mi-10], pcn=W0.pct[mi], rsN2=0, q2; for(q2=mi-19;q2<=mi;q2++) if(W0.rs[q2]) rsN2++;
   var now=(sc==='cool')?'<b style="color:#ff9f43">現在：急漲後整個板塊放量下跌</b>（近 10 天股價 '+P(ch10,0)+'，但最近 2 天出現集中賣壓；資金水位 '+(pcn==null?'—':pcn.toFixed(0))+'）。以上方「系統判斷的情境」為準，不要當成正常上漲。':(dAd>0&&pcn!=null&&pcn>=60&&ch10<3)?'<b style="color:#3ddc97">現在：資金先動、股價還沒動</b>（近 10 天橘線上升、水位 '+pcn.toFixed(0)+'，但股價只 '+P(ch10,0)+'）。這是「可能有人先布局」的樣子，但還沒驗證，也可能只是小資金。':(dAd<0&&ch10>5?'<b style="color:#ff9f43">現在：股價漲、資金卻在退</b>（近 10 天股價 '+P(ch10,0)+'、橘線下降）。常見於一次性消息衝高、後勁不足，要小心。':(dAd>0&&ch10>=3?'<b>現在：股價和資金一起上</b>，是正常的上漲。':(dAd<=0&&ch10<=0?'<b>現在：股價和資金都沒在上升</b>。':'<b>現在：兩者沒有明顯分歧。</b>')));
-  return g+'</svg><div class="why" style="margin-top:6px;border-left:4px solid #2f9bff">'+now+(rsN2?'　🔵 近 20 天有 '+rsN2+' 天出現藍點：板塊相對大盤變強、價格還沒創高。':'')+(rsD.length?'<br>🔵 這 150 天藍點首次出現的日期：<b>'+rsD.slice(-8).map(dstr).join('、')+'</b>（藍點是收盤後才算得出來，盤中不會出現；圖上每個藍點旁標的是每一串的第一天）':'<br><span class="dim">🔵 這 150 天都沒有出現藍點。</span>')+'<br><span class="dim" style="font-size:.78rem">怎麼回頭對照：用上方「◀ 前一天」回到橘線先動或藍點出現的那天，再按「👁 揭曉之後」，看後來價格有沒有補上。價格可能補漲，也可能不補；這個訊號我還沒驗證。</span></div><div class="sub" style="margin:4px 0">下方色條，每一格＝當天系統燈號：<span style="color:#ff6b6b">■ 紅＝別追</span>　<span style="color:#ffd166">■ 黃＝試</span>　<span style="color:#3ddc97">■ 綠＝買</span>　（沒有色條的日子＝沒有這三種燈號）</div><div class="sub dim">藍線＝板塊平均股價；橘線＝資金水位（每天「收在高點附近且放量」的淨買量累計，A/D 線概念）；下方色條＝系統當天的燈號（🟡試／🟢買／🔴別追）；🔵 藍點＝板塊相對 SPY 先創 60 日新高、但價格還沒創高（O\'Neil 藍點概念：RS 線領先股價）。</div>';
+  return g+'<line class="scl" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" stroke="#ffd166" stroke-width="1" visibility="hidden"/></svg>'+'<div class="scr" style="min-height:3.4em;background:#10152a;border-radius:8px;padding:6px 8px;font-size:.82rem;margin-top:4px;line-height:1.6"><span class="dim">👆 手指按住上面的圖，左右滑動，就會顯示那一天的日期和數字。</span></div>'+'<div class="why" style="margin-top:6px;border-left:4px solid #2f9bff">'+now+(rsN2?'　🔵 近 20 天有 '+rsN2+' 天出現藍點：板塊相對大盤變強、價格還沒創高。':'')+(rsD.length?rsD.slice(-5).map(function(q){ var hi=0,k; for(k=Math.max(0,q-59);k<=q;k++) if(ix[k]>hi) hi=ix[k]; var s10=q>=10?(ix[q]/ix[q-10]-1)*100:null, p10=q>=10&&DATA.spy[q-10]?(DATA.spy[q]/DATA.spy[q-10]-1)*100:null; return '<br>🔵 <b>'+dstr(q)+'</b>：'+(s10!=null&&p10!=null?'近 10 天板塊 '+P(s10,0)+'、大盤 SPY '+P(p10,0)+'（'+(s10-p10>=0?'多贏 ':'少 ')+Math.abs(s10-p10).toFixed(0)+' 個百分點）；':'')+'價格離近 60 天高點還差 '+((1-ix[q]/hi)*100).toFixed(0)+'%。'; }).join('')+'<br><span class="dim" style="font-size:.78rem">🔵 這是每一串藍點的第一天（最近 5 串）。藍點收盤後才算得出來，盤中不會出現；它代表「比大盤強、位置還低」，不代表資金先進場（那要看橘線），也不是買點，我還沒驗證。</span>':'<br><span class="dim">🔵 這 150 天都沒有出現藍點。</span>')+'<br><span class="dim" style="font-size:.78rem">怎麼回頭對照：用上方「◀ 前一天」回到橘線先動或藍點出現的那天，再按「👁 揭曉之後」，看後來價格有沒有補上。價格可能補漲，也可能不補；這個訊號我還沒驗證。</span></div><div class="sub" style="margin:4px 0">下方色條，每一格＝當天系統燈號：<span style="color:#ff6b6b">■ 紅＝別追</span>　<span style="color:#ffd166">■ 黃＝試</span>　<span style="color:#3ddc97">■ 綠＝買</span>　（沒有色條的日子＝沒有這三種燈號）</div><div class="sub dim">藍線＝板塊平均股價；橘線＝資金水位（每天「收在高點附近且放量」的淨買量累計，A/D 線概念）；下方色條＝系統當天的燈號（🟡試／🟢買／🔴別追）；🔵 藍點＝這天板塊跟大盤 SPY 比的強度創近 60 天新高，但板塊自己的價格還沒漲回前面的高點（O\'Neil 的 RS 藍點概念）。</div>';
 }
 function leadStats(s,mi){
   var W0=waterOf(s), L=(DATA.WV[s.name]||[]).filter(function(w){return w.mi<=mi;}), o={n:0,h5:0,h10:0,h0:0,base:null}, q, nb=0, tb=0;
