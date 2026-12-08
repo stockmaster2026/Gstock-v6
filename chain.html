@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>資金脈絡 v0.18</title>
+<title>資金脈絡 v0.19</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -45,14 +45,14 @@ ul.nx{margin:4px 0;padding-left:18px;font-size:.82rem;line-height:1.8}ul.nx a{co
 .ovd{font-size:.68rem;margin-top:3px;line-height:1.4;color:#c9d2ef}.ovnew{background:#ffd166;color:#111;border-radius:6px;padding:0 5px;font-size:.62rem;font-weight:800;margin-left:4px}
 </style></head><body>
 <button id="backbtn">↩ 回剛才的位置</button><div id="vcov"></div>
-<h1>🧭 資金脈絡 v0.18（今天哪個板塊該買：一眼看）</h1>
+<h1>🧭 資金脈絡 v0.19（今天哪個板塊該買：一眼看）</h1>
 <div class="sub dim">每次按「開始」會重抓價量、重算每個板塊「每一天」的證據，所以不用每天自己輸入。你可以用日期欄位直接跳到過去任何一天，看當時頁面會怎麼說（例如回到 11/27 看量子）。所有門檻是我訂的、沒驗證。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div class="card" id="lkcard"><div class="hd">🔍 單檔查詢（輸入股票代號：今天的位置＋它過去每次買點的結果）</div><div class="ctl" style="margin:4px 0"><input type="text" id="lkin" placeholder="例如 CRWD" autocapitalize="characters"><button id="lkgo">查詢</button></div><div class="sub dim">要先按上面的「開始」抓完資料才能查。不在你名單裡的股票也可以查（會另外抓一檔）。</div><div id="lkout"></div></div>
 <div id="out"></div>
 
 <script>
-var VER='v0.18', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
+var VER='v0.19', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -104,7 +104,7 @@ var STORAGE_KEY_RADAR='rrg_sectors_v2';
   }
 
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
-function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d'; }
+function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d&_t='+Date.now(); }
   function tryProxy(proxyIndex, ticker, errs) {
     errs = errs || [];
     if (proxyIndex>=PROXIES.length) {
@@ -112,7 +112,7 @@ function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/c
     }
     var yahooUrl=buildYahooURL(ticker);
     var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
-    return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
+    return fetch(proxiedUrl,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
       .then(function(j){
         if(!j.chart||!j.chart.result||j.chart.result.length===0) throw new Error('no_chart');
         var result=j.chart.result[0];
@@ -197,7 +197,7 @@ async function run(){
   await Promise.all([worker(),worker(),worker()]);
   DATA={per:per,failed:failed,master:spy.dates,spy:spy.closes,secs:secs.map(function(s){ return {name:s.name,all:s.stocks.map(function(x){return String(x).toUpperCase();}),mem:s.stocks.map(function(x){return String(x).toUpperCase();}).filter(function(t){return per[t];})}; })};
   el('status').innerHTML='算每天的證據…'; await sleep(30); analyze();
-  el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):''); render(); el('go').disabled=false; }
+  el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'')+freshHtml(); render(); el('go').disabled=false; }
 function analyze(){
   var N=DATA.master.length, last=N-1; DATA.last=last; DATA.asof=last; DATA.EV={}; DATA.X5={}; DATA.X10={};
   DATA.secs.forEach(function(s){ var ev=[],x5=[],x10=[],mi; for(mi=0;mi<N;mi++){ ev.push(mi>=60?secEv(s.mem,mi):null); x5.push(null); x10.push(null); }
@@ -205,6 +205,13 @@ function analyze(){
     DATA.EV[s.name]=ev; DATA.X5[s.name]=x5; DATA.X10[s.name]=x10; });
   DATA.reveal=false; DATA.lk=null; DATA.rule=21; try{ buildStudy(); }catch(e){ DATA.studyErr=String(e); } try{ buildGap(); }catch(e){ DATA.gapErr=String(e); } try{ buildWaves(); }catch(e){ DATA.waveErr=String(e); }
 }
+function freshHtml(){
+  try{ var pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})), d=new Date(pt.getFullYear(),pt.getMonth(),pt.getDate()), wd=d.getDay();
+    if(!(wd>=1&&wd<=5&&pt.getHours()>=14)) d.setDate(d.getDate()-1); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()-1);
+    var exp=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2), got=iso(DATA.master.length-1), ed=(d.getMonth()+1)+'/'+d.getDate();
+    if(got>=exp) return '<br><b style="color:#3ddc97">✅ 資料最新到 '+dstr(DATA.master.length-1)+'（最近一個已收盤的交易日）</b>';
+    return '<br><b style="color:#ff6b6b">⚠ 資料只到 '+dstr(DATA.master.length-1)+'，但依美西時間最近一個已收盤的交易日應該是 '+ed+'。</b> 如果 '+ed+' 不是假日，代表代理抓到舊資料：稍後再按一次「開始」，或到 TradingView 看 SPY 確認。在那之前，頁面的結論只代表 '+dstr(DATA.master.length-1)+' 收盤。';
+  }catch(e){ return ''; } }
 function dstr(mi){ var d=new Date(DATA.master[mi]*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
 function streakOf(ev,last,th){ var k=last; while(k>=60&&ev[k]&&ev[k].cnt>=th) k--; var len=last-k; return {len:len,start:len?k+1:null}; }
 function posLabel(rel){ return rel<5?['還早','#3ddc97']:(rel<15?['進行中','#ffd166']:['已大漲，追的話停損會很遠','#ff6b6b']); }
