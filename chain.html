@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>資金脈絡 v0.28</title>
+<title>資金脈絡 v0.30</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -45,14 +45,14 @@ ul.nx{margin:4px 0;padding-left:18px;font-size:.82rem;line-height:1.8}ul.nx a{co
 .ovd{font-size:.68rem;margin-top:3px;line-height:1.4;color:#c9d2ef}.ovnew{background:#ffd166;color:#111;border-radius:6px;padding:0 5px;font-size:.62rem;font-weight:800;margin-left:4px}
 </style></head><body>
 <button id="backbtn">↩ 回剛才的位置</button><div id="vcov"></div>
-<h1>🧭 資金脈絡 v0.28（今天哪個板塊該買：一眼看）</h1>
+<h1>🧭 資金脈絡 v0.30（今天哪個板塊該買：一眼看）</h1>
 <div class="sub dim">每次按「開始」會重抓價量、重算每個板塊「每一天」的證據，所以不用每天自己輸入。你可以用日期欄位直接跳到過去任何一天，看當時頁面會怎麼說（例如回到 11/27 看量子）。所有門檻是我訂的、沒驗證。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div class="card" id="lkcard"><div class="hd">🔍 單檔查詢（輸入股票代號：今天的位置＋它過去每次買點的結果）</div><div class="ctl" style="margin:4px 0"><input type="text" id="lkin" placeholder="例如 CRWD" autocapitalize="characters"><button id="lkgo">查詢</button></div><div class="sub dim">要先按上面的「開始」抓完資料才能查。不在你名單裡的股票也可以查（會另外抓一檔）。</div><div id="lkout"></div></div>
 <div id="out"></div>
 
 <script>
-var VER='v0.28', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
+var VER='v0.30', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -630,7 +630,7 @@ function leadStats(s,mi){
   L.forEach(function(w){ var p0=W0.pct[w.mi], p5=W0.pct[w.mi-5], p10=W0.pct[w.mi-10]; if(p0==null||p5==null||p10==null) return; o.n++; if(p0>=60) o.h0++; if(p5>=60) o.h5++; if(p10>=60) o.h10++; });
   for(q=W0.a+50;q<=mi;q++){ if(W0.pct[q]!=null){ tb++; if(W0.pct[q]>=60) nb++; } } o.base=tb?nb/tb*100:null; return o;
 }
-var WST={hot:{c:'#3ddc97',e:'🔥',n:'密切關注',s:'關'},watch:{c:'#ffd166',e:'👀',n:'開始留意',s:'留'},warn:{c:'#ff9f43',e:'⚠️',n:'高檔轉弱',s:'弱'},dry:{c:'#8d96b5',e:'💤',n:'沒有新資金進來',s:''},mid:{c:'#8d96b5',e:'😐',n:'普通',s:''}};
+var WST={hot:{c:'#3ddc97',e:'🔥',n:'密切關注',s:'密'},watch:{c:'#ffd166',e:'👀',n:'開始留意',s:'啟'},warn:{c:'#ff9f43',e:'⚠️',n:'高檔轉弱',s:'弱'},dry:{c:'#8d96b5',e:'💤',n:'沒有新資金進來',s:''},mid:{c:'#8d96b5',e:'😐',n:'普通',s:''}};
 function wRaw(W0,i){ var p=W0.pct[i], q=W0.pct[i-10]; if(p==null||q==null) return null; var d=p-q;
   if(p>=60) return d<-10?'warn':'hot'; if(p>=30&&d>=15) return 'watch'; if(p<25&&d<=5) return 'dry'; return 'mid'; }
 function wSeq(W0,mi,from){ var seq={}, i, prev='mid', r0=null, r1=null, r; for(i=from;i<=mi;i++){ r=wRaw(W0,i); if(r!=null&&r===r1&&r===r0) prev=r; seq[i]=prev; r0=r1; r1=r; } return seq; }
@@ -648,7 +648,9 @@ function pctSpark(W0,mi,stl){ var a=Math.max(W0.a+50,mi-60), W=600,H=124, i, pts
   var seq=wSeq(W0,mi,a), mk=[], ps='mid', pl=false, k2; for(i=a;i<=mi;i++){ k2=seq[i]; if(k2!==ps){ if(k2==='hot'||k2==='watch'||k2==='warn') mk.push({i:i,t:WST[k2].s,c:WST[k2].c,r:1}); ps=k2; }
     var sa=stl&&stl[i], lk=sa&&(sa.k==='go'||sa.k==='trial')?sa.k:null; if(lk&&lk!==pl) mk.push({i:i,t:lk==='go'?'買':'試',c:lk==='go'?'#3ddc97':'#ffd166',r:0}); pl=lk; }
   var mh='', lastx=-99, lmx=-99; mk.forEach(function(m){ var x0=X(m.i), x=Math.max(x0,lmx+16), cy=H-17; lmx=x; mh+=(m.r?'<circle cx="'+x.toFixed(1)+'" cy="'+cy+'" r="7" fill="'+m.c+'"/>':'<rect x="'+(x-7).toFixed(1)+'" y="'+(cy-7)+'" width="14" height="14" rx="3" fill="'+m.c+'"/>')+'<text x="'+x.toFixed(1)+'" y="'+(cy+3.5)+'" font-size="10" font-weight="800" fill="#0d1220" text-anchor="middle">'+m.t+'</text>'; if(x-lastx>=26){ mh+='<text x="'+x.toFixed(1)+'" y="'+(H-3)+'" font-size="8" fill="#cfd6ee" text-anchor="middle">'+dstr(m.i)+'</text>'; lastx=x; } });
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:6px"><line x1="4" x2="'+(W-48)+'" y1="'+y60+'" y2="'+y60+'" stroke="#5b8def" stroke-width="1.4" stroke-dasharray="4 3"/><text x="'+(W-44)+'" y="'+(+y60+4)+'" font-size="11" font-weight="700" fill="#5b8def">60</text><polyline points="'+pts.join(' ')+'" fill="none" stroke="#9be15d" stroke-width="2"/>'+(pn!=null?'<circle cx="'+X(mi).toFixed(1)+'" cy="'+Y(pn).toFixed(1)+'" r="3.5" fill="#9be15d"/><text x="'+(W-44)+'" y="'+Math.max(12,Math.min(H-54,Y(pn)+4)).toFixed(1)+'" font-size="11" font-weight="700" fill="#9be15d" dy="'+(Math.abs(Y(pn)-Y(60))<12?(pn>=60?-8:10):0)+'">'+pn.toFixed(0)+'</text>':'')+tk+mh+'</svg><div class="dim" style="font-size:.7rem;line-height:1.6">近 60 天水位走勢（圓點＝每隔 5 個交易日標一次，上面是當天水位、中間是日期）：<span style="color:#9be15d">━ 綠線＝每天的水位分位（0–100）</span>　<span style="color:#5b8def">┄ 藍虛線＝60 分位（基準線）</span>。最下面一排是「該注意的那一天」：圓形＝水位訊號（<span style="color:#ffd166">留</span>＝開始留意、<span style="color:#3ddc97">關</span>＝密切關注、<span style="color:#ff9f43">弱</span>＝高檔轉弱），方形＝你的燈號（<span style="color:#3ddc97">買</span>／<span style="color:#ffd166">試</span>），下面寫日期。純粹資金變少不標，看綠線就好。綠線在虛線上方＝近 20 天淨買量比平常多（錢在進來）；在下方＝比平常少。</div>'; }
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;margin-top:6px"><line x1="4" x2="'+(W-48)+'" y1="'+y60+'" y2="'+y60+'" stroke="#5b8def" stroke-width="1.4" stroke-dasharray="4 3"/><text x="'+(W-44)+'" y="'+(+y60+4)+'" font-size="11" font-weight="700" fill="#5b8def">60</text><polyline points="'+pts.join(' ')+'" fill="none" stroke="#9be15d" stroke-width="2"/>'+(pn!=null?'<circle cx="'+X(mi).toFixed(1)+'" cy="'+Y(pn).toFixed(1)+'" r="3.5" fill="#9be15d"/><text x="'+(W-44)+'" y="'+Math.max(12,Math.min(H-54,Y(pn)+4)).toFixed(1)+'" font-size="11" font-weight="700" fill="#9be15d" dy="'+(Math.abs(Y(pn)-Y(60))<12?(pn>=60?-8:10):0)+'">'+pn.toFixed(0)+'</text>':'')+tk+mh+'</svg><div class="dim" style="font-size:.7rem;line-height:1.6">近 60 天水位走勢（圓點＝每隔 5 個交易日標一次，上面是當天水位、中間是日期）：<span style="color:#9be15d">━ 綠線＝每天的水位分位（0–100）</span>　<span style="color:#5b8def">┄ 藍虛線＝60 分位（基準線）</span>。最下面一排是「該注意的那一天」（符號說明在下面）。純粹資金變少不標，看綠線就好。綠線在虛線上方＝近 20 天淨買量比平常多（錢在進來）；在下方＝比平常少。</div>'+wLegend(); }
+function wLegend(){ var c=function(t,col,sq){ return '<span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:'+(sq?'4px':'9px')+';background:'+col+';color:#0d1220;font-size:.72rem;font-weight:800;margin-right:6px;flex:none">'+t+'</span>'; }, r=function(i,t){ return '<div style="display:flex;align-items:flex-start;margin:3px 0">'+i+'<div style="font-size:.74rem;line-height:1.5">'+t+'</div></div>'; };
+  return '<div style="background:#0d1220;border:1px solid #2a3150;border-radius:8px;padding:6px 8px;margin-top:6px"><div style="font-size:.74rem;font-weight:800;margin-bottom:2px">符號說明（圓形＝水位訊號、方形＝燈號）</div>'+r(c('啟','#ffd166'),'<b>開始留意（啟動）</b>：水位從低檔爬起來，10 天升 15 以上，還沒到 60。')+r(c('密','#3ddc97'),'<b>密切關注</b>：水位在 60 以上而且沒轉弱。每天看燈號，不是買點。')+r(c('弱','#ff9f43'),'<b>高檔轉弱</b>：水位在 60 以上，但 10 天掉超過 10。別追，已持有的要留意。')+r(c('買','#3ddc97',1),'<b>買</b>：燈號變成買（連續幾天只標第一天）。')+r(c('試','#ffd166',1),'<b>試</b>：燈號變成試單（連續幾天只標第一天）。')+'<div class="dim" style="font-size:.64rem;margin-top:2px">門檻是我訂的、沒驗證；需連續 3 個交易日符合才標，所以標記會比實際轉折晚幾天。</div></div>'; }
 function waterHtml(r,mi){
   var s=r.s, W0=waterOf(s), e=r.e, pc=W0.pct[mi], ud=W0.ud[mi], ac=W0.acc[mi], h='';
   if(pc==null) return '';
