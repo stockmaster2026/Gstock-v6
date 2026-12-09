@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>資金脈絡 v0.24</title>
+<title>資金脈絡 v0.25</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -45,14 +45,14 @@ ul.nx{margin:4px 0;padding-left:18px;font-size:.82rem;line-height:1.8}ul.nx a{co
 .ovd{font-size:.68rem;margin-top:3px;line-height:1.4;color:#c9d2ef}.ovnew{background:#ffd166;color:#111;border-radius:6px;padding:0 5px;font-size:.62rem;font-weight:800;margin-left:4px}
 </style></head><body>
 <button id="backbtn">↩ 回剛才的位置</button><div id="vcov"></div>
-<h1>🧭 資金脈絡 v0.24（今天哪個板塊該買：一眼看）</h1>
+<h1>🧭 資金脈絡 v0.25（今天哪個板塊該買：一眼看）</h1>
 <div class="sub dim">每次按「開始」會重抓價量、重算每個板塊「每一天」的證據，所以不用每天自己輸入。你可以用日期欄位直接跳到過去任何一天，看當時頁面會怎麼說（例如回到 11/27 看量子）。所有門檻是我訂的、沒驗證。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 2 年日線（含開高低收與成交量），再逐日回放每個板塊「當天」有哪些證據。</div><div class="card" id="lkcard"><div class="hd">🔍 單檔查詢（輸入股票代號：今天的位置＋它過去每次買點的結果）</div><div class="ctl" style="margin:4px 0"><input type="text" id="lkin" placeholder="例如 CRWD" autocapitalize="characters"><button id="lkgo">查詢</button></div><div class="sub dim">要先按上面的「開始」抓完資料才能查。不在你名單裡的股票也可以查（會另外抓一檔）。</div><div id="lkout"></div></div>
 <div id="out"></div>
 
 <script>
-var VER='v0.24', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
+var VER='v0.25', WARMUP=60, DAYS_NEEDED=520, WATCH=['IONQ','INFQ','PANW'];
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -212,7 +212,7 @@ function wChg(W0,mi){ var a=W0.pct[mi], p1=W0.pct[mi-1], p10=W0.pct[mi-10], f=fu
 function wTrend(W0,mi){ var a=W0.pct[mi], b=W0.pct[mi-10]; if(a==null||b==null) return ''; var d=a-b; return d>=5?' 這 10 天水位在<b>上升</b>（'+Math.round(b)+' → '+Math.round(a)+'），資金面在轉強。':(d<=-5?' 這 10 天水位在<b>下降</b>（'+Math.round(b)+' → '+Math.round(a)+'），資金面在轉弱。':' 這 10 天水位沒什麼變化（'+Math.round(b)+' → '+Math.round(a)+'）。'); }
 function bcSw(b,k){ var c=b.parentNode.parentNode; [].forEach.call(c.querySelectorAll('.bcv'),function(e,i){ e.style.display=i===k?'block':'none'; }); [].forEach.call(b.parentNode.querySelectorAll('button'),function(x,i){ x.style.opacity=i===k?1:.5; }); }
 function barSvg(s,mi,n,roll){
-  var W0=waterOf(s), ix=W0.ix, a=mi-n+1, W=640,H=190,pl=10,pr=10,pt=30,pb=26, i, vp=[], vf=[], step=(W-pl-pr)/(mi-a||1), bw=Math.max(2,step*0.38), base=H-pb, hh=base-pt-8, nA=0, listA=[];
+  var W0=waterOf(s), ix=W0.ix, a=mi-n+1, W=640,H=214,pl=10,pr=10,pt=30,pb=50, i, vp=[], vf=[], step=(W-pl-pr)/(mi-a||1), bw=Math.max(2,step*0.38), base=H-pb, hh=base-pt-8, nA=0, listA=[];
   var X=function(k){ return pl+(k-a)/(mi-a||1)*(W-pl-pr); };
   for(i=a;i<=mi;i++){ vp.push((ix[i]/ix[i-roll]-1)*100); vf.push(W0.ad[i]-W0.ad[i-roll]); }
   var mnP=Math.min.apply(null,vp), mxP=Math.max.apply(null,vp), mnF=Math.min.apply(null,vf), mxF=Math.max.apply(null,vf);
@@ -224,16 +224,19 @@ function barSvg(s,mi,n,roll){
     g+='<rect x="'+xf.toFixed(1)+'" y="'+(base-hf).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+hf.toFixed(1)+'" fill="#ffc83d"/>';
     if(p2<0) g+='<text x="'+(xp+bw/2).toFixed(1)+'" y="'+(base-hp-2).toFixed(1)+'" font-size="8" font-weight="700" fill="#9fd8ff" text-anchor="middle">跌</text>';
     if(f2<0) g+='<text x="'+(xf+bw/2).toFixed(1)+'" y="'+(base-hf-2).toFixed(1)+'" font-size="8" font-weight="700" fill="#ffe08a" text-anchor="middle">弱</text>';
-    if(p2<0&&f2>0){ if(i>mi-10){ nA++; listA.push(i); } } }
-  for(i=mi;i>=a;i-=5){ var lx=Math.max(pl+14,Math.min(W-pr-14,X(i))); g+='<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="'+base+'" y2="'+(base+4)+'" stroke="#5a6488"/><text x="'+lx.toFixed(1)+'" y="'+(H-8)+'" font-size="9" fill="#8d96b5" text-anchor="middle">'+dstr(i)+'</text>'; }
-  g+='<text x="12" y="14" font-size="10" fill="#6ec6ff">■ 藍＝股價（越高＝漲越多；標「跌」＝那天下跌）</text><text x="12" y="27" font-size="10" fill="#ffc83d">■ 金＝買賣力道（越高＝買方越強；標「弱」＝那天賣方較強）</text>';
+    if(p2<0&&f2>0){ if(i>mi-10){ nA++; listA.push(i); } }
+    var stx=DATA.ST[s.name]&&DATA.ST[s.name][i], lk=stx?stx.k:null, lc=null, lt='';
+    if(lk==='go'){ lc='#3ddc97'; lt='買'; } else if(lk==='trial'){ lc='#ffd166'; lt='試'; } else if(lk==='late'){ lc='#ff6b6b'; lt='等'; } else if(lk==='watch'||lk==='new'||lk==='wide'){ lc='#8d96b5'; lt='看'; }
+    if(lc){ var lr=Math.max(4,Math.min(7,step*0.42)); g+='<circle cx="'+x.toFixed(1)+'" cy="'+(base+13)+'" r="'+lr.toFixed(1)+'" fill="'+lc+'"/><text x="'+x.toFixed(1)+'" y="'+(base+13+lr*0.38).toFixed(1)+'" font-size="'+(lr*1.2).toFixed(1)+'" font-weight="700" fill="#0d1220" text-anchor="middle">'+lt+'</text>'; } }
+  for(i=mi;i>=a;i-=5){ var lx=Math.max(pl+14,Math.min(W-pr-14,X(i))); g+='<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="'+base+'" y2="'+(base+3)+'" stroke="#5a6488"/><text x="'+lx.toFixed(1)+'" y="'+(H-6)+'" font-size="9" fill="#8d96b5" text-anchor="middle">'+dstr(i)+'</text>'; }
+  g+='<text x="12" y="14" font-size="10" fill="#6ec6ff">■ 藍＝股價（越高＝漲越多；標「跌」＝那天下跌）</text><text x="12" y="27" font-size="10" fill="#ffc83d">■ 金＝買賣力道（越高＝買方越強；標「弱」＝那天賣方較強）</text><text x="12" y="'+(H-pb+0)+'" font-size="0"></text>';
   g+='<line class="scl" x1="0" x2="0" y1="'+pt+'" y2="'+base+'" stroke="#fff" stroke-width="1" visibility="hidden"/></svg>';
   return {svg:g,nA:nA,listA:listA};
 }
 function barHtml(s,mi){
   if(mi<45) return ''; var d1=barSvg(s,mi,40,1), d5=barSvg(s,mi,40,5), rd;
   rd=d1.nA?'最近 10 天，有 <b>'+d1.nA+'</b> 天「股價跌、買方卻沒有轉弱」：<b>'+d1.listA.map(dstr).join('、')+'</b>。這種日子可能有人在低位接，建議回頭看那天的 K 線和量。':'最近 10 天沒有「股價跌、買方卻沒有轉弱」的日子。';
-  return '<div class="gh">📊 每天的股價 vs 買賣力道（最近 40 天）</div><div class="bcw"><div style="margin:2px 0"><button onclick="bcSw(this,0)" style="margin-right:6px;padding:4px 10px;border-radius:8px;border:1px solid #3a4468;background:#1b2342;color:#e6e9f5">每一天</button><button onclick="bcSw(this,1)" style="opacity:.5;padding:4px 10px;border-radius:8px;border:1px solid #3a4468;background:#1b2342;color:#e6e9f5">5 天累計（比較平滑）</button></div><div class="bcv">'+d1.svg+HB+'</div><div class="bcv" style="display:none">'+d5.svg+HB+'</div></div><div class="sub">'+rd+'</div><div class="sub dim">怎麼看：底下每隔 5 個交易日標一個日期。兩種柱子都只看「高矮」。藍柱越高＝股價那天漲得越多；金柱越高＝那天買方越強（收在高點附近且放量）。柱子很矮又標字，就是下跌或偏弱。兩根都高＝正常；藍柱矮、金柱高＝下跌時買方仍強。金柱是價量推算的，不是真的資金流。每張圖的高矮是各自在這 40 天裡比，所以藍柱和金柱不能直接比絕對大小，只比各自的高低。</div>';
+  return '<div class="gh">📊 每天的股價 vs 買賣力道（最近 40 天）</div><div class="bcw"><div style="margin:2px 0"><button onclick="bcSw(this,0)" style="margin-right:6px;padding:4px 10px;border-radius:8px;border:1px solid #3a4468;background:#1b2342;color:#e6e9f5">每一天</button><button onclick="bcSw(this,1)" style="opacity:.5;padding:4px 10px;border-radius:8px;border:1px solid #3a4468;background:#1b2342;color:#e6e9f5">5 天累計（比較平滑）</button></div><div class="bcv">'+d1.svg+HB+'</div><div class="bcv" style="display:none">'+d5.svg+HB+'</div></div><div class="sub">'+rd+'</div><div class="sub dim">怎麼看：柱子下面那一排圓點＝當天系統的燈號：<span style="color:#3ddc97">●買</span>　<span style="color:#ffd166">●試</span>　<span style="color:#ff6b6b">●等（別追）</span>　<span style="color:#8d96b5">●看（只看 K 線、不買）</span>；沒有圓點＝沒有訊號。對照柱子，就能看到每種燈號出現時，股價和買賣力道長什麼樣。每隔 5 個交易日標一個日期。兩種柱子都只看「高矮」。藍柱越高＝股價那天漲得越多；金柱越高＝那天買方越強（收在高點附近且放量）。柱子很矮又標字，就是下跌或偏弱。兩根都高＝正常；藍柱矮、金柱高＝下跌時買方仍強。金柱是價量推算的，不是真的資金流。每張圖的高矮是各自在這 40 天裡比，所以藍柱和金柱不能直接比絕對大小，只比各自的高低。</div>';
 }
 function scrubTxt(si,i){
   var s=DATA.secs[si], W0=waterOf(s), ix=W0.ix, wd=['日','一','二','三','四','五','六'][new Date(DATA.master[i]*1000).getUTCDay()], t='<b style="color:#ffd166">'+dstr(i)+'（週'+wd+'）</b>';
