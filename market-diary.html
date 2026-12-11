@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v0.2</title>
+<title>投資日記 v0.3</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -44,6 +44,11 @@ header .ver{color:#c0560a;margin-left:6px}
 .met b{font-size:20px}
 .met .rd{font-size:13px}
 .up{color:var(--gr)}.dn{color:var(--rd)}
+/* 指數 K 線 */
+.ix{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;background:var(--card2);border-radius:10px;padding:8px 10px;margin-top:8px}
+.ix svg{display:block}
+.ix .nm{font-weight:700}
+.stg{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;color:#0b1020}
 /* 水位 */
 .br{display:grid;grid-template-columns:96px 1fr 70px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
 .bar{position:relative;height:13px;background:#202b4d;border-radius:4px}
@@ -80,7 +85,7 @@ table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v0.2</span></h1></header>
+<header><h1>投資日記<span class="ver">v0.3</span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -89,7 +94,7 @@ table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
 <script src="market-diary-data.js"></script>
 <script>
 (function(){
-var APP_VERSION="v0.2";
+var APP_VERSION="v0.3";
 var DAT=window.DIARY;
 var view=document.getElementById("view");
 if(!DAT||!DAT.entries||!DAT.entries.length){
@@ -135,7 +140,7 @@ function claimStatus(c){
   var idx=-1;for(var i=0;i<E.length;i++){if(E[i].date===c.date){idx=i;break}}
   if(idx<0)return{s:"pe",t:"找不到發出判斷那天的紀錄"};
   var tgt=E[idx+c.after];
-  if(!tgt){return{s:"pe",t:"待驗證（還差 "+(idx+c.after-(E.length-1))+" 個有紀錄的日子）"}}
+  if(!tgt){return{s:"pe",t:"待驗證：還要再記 "+(idx+c.after-(E.length-1))+" 個交易日的資料才能檢查"}}
   var sec=null;tgt.sectors.forEach(function(x){if(x.n===c.sector)sec=x});
   if(!sec)return{s:"pe",t:"那天沒有這個板塊的資料"};
   var ok,d;
@@ -189,6 +194,26 @@ function renderTM(){
 }
 
 /* ---------- 日報 ---------- */
+var STG={"1":["Stage 1 打底","#8fa6c4","藍底：在長均線下方，還沒有確認的上升趨勢"],"2A":["Stage 2A 上升","#2fd4a0","綠底：長均線之上、趨勢向上"],"2B":["Stage 2B 轉弱","#b79cff","紫底：還在 Stage 2，但開始轉弱"],"3":["Stage 3 頭部","#ffb454","橘底：高檔整理，要提防"],"4":["Stage 4 下跌","#ff5c7a","紅底：長均線之下、趨勢向下"]};
+function candle(o,h,l,c){
+  var W=64,H=70,lo=l,hi=h,k=function(v){return Math.round(4+(hi-v)/(hi-lo)*(H-8))};
+  var up=c>=o,col=up?"#2fd4a0":"#ff5c7a",top=k(Math.max(o,c)),bot=k(Math.min(o,c));
+  return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><line x1="32" x2="32" y1="'+k(h)+'" y2="'+k(l)+'" stroke="'+col+'" stroke-width="2"/><rect x="20" width="24" y="'+top+'" height="'+Math.max(3,bot-top)+'" fill="'+col+'" rx="2"/></svg>';
+}
+function indexCard(e){
+  if(!e.indices||!e.indices.length)return "";
+  var h='<div class="card"><h2>指數 K 線 '+srcChips(["TradingView"])+'</h2><div class="sub">取自你的日線截圖；方框顏色＝你的 Pine 指標當天的階段。</div>';
+  var same=e.indices.every(function(x){return String(x.stage)===String(e.indices[0].stage)});
+  e.indices.forEach(function(x){
+    var g=STG[String(x.stage)]||["階段不明","#9aa6c4",""];
+    var posTxt=x.pos<=15?"收在當天最低附近，賣壓一路到收盤":x.pos>=85?"收在當天最高附近，買盤撐到收盤":"收在當天區間中間";
+    var extTxt=x.extLong<0?"低於 150 日線 "+Math.abs(x.extLong)+"%":"高於 150 日線 "+x.extLong+"%";
+    h+='<div class="ix">'+candle(x.o,x.h,x.l,x.c)+'<div><span class="nm">'+x.n+'</span> <b>'+x.c.toLocaleString()+'</b> <span class="'+(x.p<0?"dn":"up")+'">'+(x.p>0?"+":"")+x.p+'%</span> <span class="stg" style="background:'+g[1]+'">'+g[0]+'</span>'
+     +'<div class="sub">'+extTxt+'；'+posTxt+'。</div><div class="sub">'+g[2]+'。</div></div></div>';
+  });
+  h+='<div class="box" style="margin-top:8px">'+(same?'三個指數都在「'+(STG[String(e.indices[0].stage)]||[""])[0]+'」，方向一致。':'三個指數階段不一致，要分開看。')+'<br><span class="sub">階段顏色是你的指標判的；「長黑」「收在最低附近」是我讀 K 線的結果，不是指標訊號。</span></div></div>';
+  return h;
+}
 function mini(e){
   var mk=e.market, h="";
   var allW=e.sectors.map(function(s){return s.w});
@@ -210,6 +235,7 @@ function mini(e){
    +'<div class="met"><small>VIX（'+mk.vix.prevDate+' 為 '+mk.vix.prev+'）</small><b>'+mk.vix.c+'</b> <span class="dn rd">升高</span><div class="sub">超過 25 通常代表市場緊張</div></div>'
    +'</div>'
    +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%。<br><span class="sub">溫度計分「平穩／警戒／拉回／修正」是我依距高點幅度與 VIX 判的，門檻沒驗證過。</span></div></div>';
+  h+=indexCard(e);
   M.push(h.length);/* 水位 */
   var ss=e.sectors.slice().sort(function(a,b){return b.w-a.w});
   h+='<div class="card"><h2>④ 各板塊水位 '+srcChips(["chain"])+'</h2>'
@@ -283,7 +309,12 @@ function renderWeek(mon){
   for(d=0;d<5;d++){e=byDate(addDays(mon,d));h+=e?'<div class="mc" style="background:#202b4d;color:'+(e.market.spx.p<0?"#ff5c7a":"#2fd4a0")+'">'+e.market.spx.p+'%</div>':'<div class="mc na">—</div>'}
   h+='<span class="sub">平均水位</span>';
   for(d=0;d<5;d++){e=byDate(addDays(mon,d));if(e){var av=Math.round(e.sectors.reduce(function(a,s){return a+s.w},0)/e.sectors.length);h+='<div class="mc" style="background:#202b4d;color:#e8ecf5">'+av+'</div>'}else h+='<div class="mc na">—</div>'}
-  h+='</div><div class="fine">平均水位＝各板塊水位的平均，看整體有沒有新資金進來的跡象（價量推論）。</div></div>';
+  [["DJI 道瓊","DJI"],["QQQ","QQQ"],["SOX 半導體","SOX"]].forEach(function(ix){
+    h+='<span class="sub">'+ix[1]+' 階段</span>';
+    for(d=0;d<5;d++){e=byDate(addDays(mon,d));var q=null;if(e&&e.indices)e.indices.forEach(function(x){if(x.n===ix[0])q=x});
+      if(q){var g=STG[String(q.stage)]||["?","#9aa6c4"];h+='<div class="mc" style="background:'+g[1]+';color:#0b1020">'+g[0].replace("Stage ","S")+'<br><small>'+q.extLong+'%</small></div>'}else h+='<div class="mc na">—</div>'}
+  });
+  h+='</div><div class="fine">指數階段＝你的 Pine 指標；小字＝離 150 日線的距離。平均水位＝各板塊水位的平均，看整體有沒有新資金進來的跡象（價量推論）。</div></div>';
   /* 脈絡 2：狀態遷移 */
   var last=es[es.length-1];
   var order=last.sectors.slice().sort(function(a,b){return b.w-a.w}).map(function(s){return s.n});
