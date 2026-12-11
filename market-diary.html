@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投資日記 v0.1</title>
+<style>
+:root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+header{background:#f6e58d;color:#1a1a2e;padding:10px 14px;display:flex;align-items:center;justify-content:center;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:20px;font-weight:800}
+header .ver{color:#c0560a;margin-left:6px}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin:10px 0}
+.card h2{margin:0 0 8px;font-size:16px;font-weight:700;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.sub{color:var(--sc);font-size:12.5px}
+.src{font-size:11px;padding:1px 7px;border-radius:5px;background:#243052;color:#b9c6ea;white-space:nowrap;font-weight:400}
+.tag{font-size:11px;padding:1px 7px;border-radius:5px;background:#3a2f12;color:var(--am);white-space:nowrap}
+/* 時光機 */
+.tm .wk{display:grid;grid-template-columns:78px repeat(5,1fr);gap:5px;align-items:stretch;margin:5px 0}
+.tm .wl{font-size:11.5px;color:var(--sc);display:flex;flex-direction:column;justify-content:center}
+.cell{border:1px solid var(--bd);border-radius:9px;padding:5px 3px;text-align:center;font-size:12.5px;cursor:pointer;background:var(--card2);min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.cell.na{border-style:dashed;color:#6b7799;cursor:default;background:transparent}
+.cell.on{border:2px solid var(--gold)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.btn{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--gold);color:var(--gold);background:transparent;cursor:pointer;margin-top:2px}
+.btn.on{background:var(--gold);color:#1a1a2e}
+.nav{display:flex;justify-content:space-between;gap:8px;margin:6px 0}
+.nav button{flex:1;padding:8px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:14px}
+.nav button:disabled{opacity:.35}
+/* 判決 */
+.verdict{border:2px solid var(--gold);background:#1a1c2c}
+.verdict .big{font-size:22px;font-weight:800;line-height:1.35}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;color:#10162a;font-weight:700}
+/* 溫度計 */
+.gauge{display:flex;height:14px;border-radius:7px;overflow:hidden;position:relative;margin:8px 0 3px}
+.gauge div{flex:1}
+.gauge i{position:absolute;top:-3px;width:4px;height:20px;background:#fff;border-radius:2px;transform:translateX(-2px)}
+.gl{display:flex;font-size:11.5px;color:var(--sc)}.gl span{flex:1}
+.mets{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.met{background:var(--card2);border-radius:10px;padding:8px 10px}
+.met small{display:block;color:var(--sc);font-size:12px}
+.met b{font-size:20px}
+.met .rd{font-size:13px}
+.up{color:var(--gr)}.dn{color:var(--rd)}
+/* 水位 */
+.br{display:grid;grid-template-columns:96px 1fr 70px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.bar{position:relative;height:13px;background:#202b4d;border-radius:4px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--bl)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.85;text-decoration:none}
+/* 象限 */
+.q{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qb{border:1px solid var(--bd);border-radius:10px;padding:8px}
+.qb h4{margin:0 0 6px;font-size:13px}.qb h4 span{font-weight:400;color:var(--sc);font-size:11.5px}
+.c{display:inline-block;font-size:12.5px;padding:3px 8px;margin:0 4px 4px 0;border-radius:6px;background:#202b4d}
+.c.l{background:#3a2f12;color:var(--am)}
+/* 異常 */
+.ab{display:grid;grid-template-columns:84px 52px 44px 46px 1fr;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #1f2a4a;font-size:13px}
+.ab small{display:block;color:var(--sc);font-size:11px}
+.ab.hd{border-top:none;color:var(--sc);font-size:12px}
+.gh{font-weight:700;margin:12px 0 2px;font-size:13.5px}
+/* 推論 */
+.li{padding:7px 0;border-top:1px solid #1f2a4a}
+.li:first-of-type{border-top:none}
+/* 矩陣 */
+.mx{display:grid;grid-template-columns:96px repeat(5,1fr);gap:3px;font-size:11.5px;align-items:center}
+.mc{height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#10162a;font-weight:700;font-size:11px}
+.mc.na{background:transparent;border:1px dashed #38477a;color:#6b7799;font-weight:400}
+.ok{color:var(--gr)}.no{color:var(--rd)}.pe{color:var(--sc)}
+.box{background:var(--card2);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.75}
+.lg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:11.5px;color:var(--sc)}
+.lg span.k{display:inline-flex;align-items:center;gap:4px}
+.lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.err{padding:20px;text-align:center;color:var(--am)}
+.fine{color:var(--sc);font-size:12px;line-height:1.7;margin-top:8px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t td,table.t th{padding:5px 6px;border-top:1px solid #1f2a4a;text-align:left}
+table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
+</style>
+</head>
+<body>
+<header><h1>投資日記<span class="ver">v0.1</span></h1></header>
+<div class="wrap">
+  <div id="tm"></div>
+  <div id="nav"></div>
+  <div id="view"></div>
+</div>
+<script src="market-diary-data.js"></script>
+<script>
+(function(){
+var APP_VERSION="v0.1";
+var DAT=window.DIARY;
+var view=document.getElementById("view");
+if(!DAT||!DAT.entries||!DAT.entries.length){
+  document.getElementById("tm").innerHTML="";
+  view.innerHTML='<div class="card err">找不到日記資料。請確認 market-diary-data.js 和 market-diary.html 放在同一個資料夾、檔名沒改。</div>';
+  return;
+}
+var E=DAT.entries.slice().sort(function(a,b){return a.date<b.date?-1:1});
+var CLAIMS=DAT.claims||[];
+var WEEKS=DAT.weeks||{};
+
+/* ---------- 日期工具 ---------- */
+function pd(s){var p=s.split("-").map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]))}
+function fd(d){return d.getUTCFullYear()+"-"+("0"+(d.getUTCMonth()+1)).slice(-2)+"-"+("0"+d.getUTCDate()).slice(-2)}
+function md(s){var p=s.split("-").map(Number);return p[1]+"/"+p[2]}
+function addDays(s,n){var d=pd(s);d.setUTCDate(d.getUTCDate()+n);return fd(d)}
+function monday(s){var d=pd(s);var wd=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-wd);return fd(d)}
+var DOW=["日","一","二","三","四","五","六"];
+function dow(s){return DOW[pd(s).getUTCDay()]}
+function byDate(s){for(var i=0;i<E.length;i++){if(E[i].date===s)return E[i]}return null}
+
+/* ---------- 規則（全部是我訂的、沒驗證過） ---------- */
+var ST_COL={"平穩":"#2fd4a0","警戒":"#ffb84d","拉回":"#ff8a4d","修正":"#ff5c7a"};
+var ST_LIST=["平穩","警戒","拉回","修正"];
+var RRG_NAME={lead:"領先",improve:"改善中",lag:"落後",weak:"走弱"};
+function sState(s){
+  if(s.rrg==="lead")return s.w>=25?"強":"價強水低";
+  if(s.rrg==="improve")return s.w>=25?"改善":"改善·水低";
+  if(s.rrg==="weak")return "轉弱";
+  return "弱";
+}
+var SS_COL={"強":"#2fd4a0","價強水低":"#ffb84d","改善":"#4aa3ff","改善·水低":"#7f8fe8","轉弱":"#ff8a4d","弱":"#ff5c7a"};
+var SS_TXT={"強":"強","價強水低":"強·水低","改善":"改善","改善·水低":"改·水低","轉弱":"轉弱","弱":"弱"};
+function legend(){
+  var h='<div class="lg">';
+  Object.keys(SS_COL).forEach(function(k){h+='<span class="k"><i style="background:'+SS_COL[k]+'"></i>'+SS_TXT[k]+'</span>'});
+  return h+'</div><div class="fine">狀態是我用「RRG 象限＋水位 25」組合出來的：領先且水位≥25＝強；領先但水位&lt;25＝強·水低；改善中＝改善；走弱象限＝轉弱；落後＝弱。門檻沒驗證過。</div>';
+}
+function srcChips(a){return (a||[]).map(function(x){return '<span class="src">'+x+'</span>'}).join(" ")}
+
+/* ---------- 判斷成績單 ---------- */
+function claimStatus(c){
+  var idx=-1;for(var i=0;i<E.length;i++){if(E[i].date===c.date){idx=i;break}}
+  if(idx<0)return{s:"pe",t:"找不到發出判斷那天的紀錄"};
+  var tgt=E[idx+c.after];
+  if(!tgt){return{s:"pe",t:"待驗證（還差 "+(idx+c.after-(E.length-1))+" 個有紀錄的日子）"}}
+  var sec=null;tgt.sectors.forEach(function(x){if(x.n===c.sector)sec=x});
+  if(!sec)return{s:"pe",t:"那天沒有這個板塊的資料"};
+  var ok,d;
+  if(c.metric==="water"){ok=c.dir==="down"?sec.w<c.base:sec.w>c.base;d="；"+md(tgt.date)+" 水位 "+sec.w+"（出發時 "+c.base+"）"}
+  else{ok=sec.rrg!=="lead";d="；"+md(tgt.date)+" 象限＝"+RRG_NAME[sec.rrg]}
+  return{s:ok?"ok":"no",t:(ok?"✔ 對":"✘ 錯")+d};
+}
+function claimRow(c){
+  var st=claimStatus(c);
+  return '<div class="li"><span class="'+st.s+'">'+st.t+'</span><br>'+c.text+' <span class="sub">（'+md(c.date)+' 提出）</span></div>';
+}
+
+/* ---------- 時光機 ---------- */
+var firstMon=monday(E[0].date), lastMon=monday(E[E.length-1].date);
+var nWeeks=Math.round((pd(lastMon)-pd(firstMon))/(7*86400000))+1;
+var route={k:"d",v:E[E.length-1].date};
+function parseHash(){
+  var h=location.hash.replace("#","");
+  var m=h.match(/^([dwm])=(.+)$/);
+  if(m)route={k:m[1],v:m[2]};
+}
+function go(k,v){location.hash=k+"="+v}
+function renderTM(){
+  var h='<div class="card tm"><h2>時光機 <span class="sub">點日期看那天完整報告；週五有「週」鈕；每滿 4 週有「月」鈕</span></h2>';
+  for(var w=0;w<nWeeks;w++){
+    var mon=addDays(firstMon,w*7), fri=addDays(mon,4);
+    h+='<div class="wk"><div class="wl"><b>第 '+(w+1)+' 週</b>'+md(mon)+"–"+md(fri)+"</div>";
+    for(var d=0;d<5;d++){
+      var ds=addDays(mon,d), e=byDate(ds);
+      var on=(route.k==="d"&&route.v===ds);
+      if(e){
+        h+='<div class="cell'+(on?" on":"")+'" data-go="d='+ds+'"><span>'+md(ds)+'（'+dow(ds)+'）</span><span><i class="dot" style="background:'+ST_COL[e.market.state]+'"></i></span></div>';
+      }else{
+        var extra="";
+        h+='<div class="cell na"><span>'+md(ds)+'（'+dow(ds)+'）</span><span class="sub">待補</span></div>';
+      }
+    }
+    h+="</div>";
+  }
+  /* 有紀錄的週五，要把「週」鈕補在格子下面：用獨立一列 */
+  h+='<div class="sub" style="margin-top:6px">圓點＝當天大盤溫度計：';
+  ST_LIST.forEach(function(s){h+='<i class="dot" style="background:'+ST_COL[s]+';margin:0 3px 0 8px"></i>'+s});
+  h+='</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">';
+  for(var w2=0;w2<nWeeks;w2++){
+    var mon2=addDays(firstMon,w2*7);
+    h+='<button class="btn'+(route.k==="w"&&route.v===mon2?" on":"")+'" data-go="w='+mon2+'">第 '+(w2+1)+' 週摘要</button>';
+    if(w2%4===3)h+='<button class="btn'+(route.k==="m"&&route.v===String(Math.floor(w2/4))?" on":"")+'" data-go="m='+Math.floor(w2/4)+'">第 '+(Math.floor(w2/4)+1)+' 月摘要</button>';
+  }
+  h+="</div></div>";
+  document.getElementById("tm").innerHTML=h;
+}
+
+/* ---------- 日報 ---------- */
+function mini(e){
+  var mk=e.market, h="";
+  var allW=e.sectors.map(function(s){return s.w});
+  var avg=Math.round(allW.reduce(function(a,b){return a+b},0)/allW.length);
+  var hi=allW.filter(function(x){return x>=50}).length;
+  /* 判決 */
+  h+='<div class="card verdict"><div class="sub">'+e.date+'（週'+dow(e.date)+'）收盤後</div>'
+   +'<div class="big">'+mk.headline+'</div>'
+   +'<div style="margin-top:6px"><span class="chip" style="background:'+ST_COL[mk.state]+'">大盤：'+mk.state+'</span> <span class="sub">'+mk.stateNote+'</span></div></div>';
+  /* 溫度計 */
+  var pos=(ST_LIST.indexOf(mk.state)+0.5)*25;
+  h+='<div class="card"><h2>① 今天的溫度計 '+srcChips(["網路"])+'</h2>'
+   +'<div class="gauge">'+ST_LIST.map(function(s){return '<div style="background:'+ST_COL[s]+'"></div>'}).join("")+'<i style="left:'+pos+'%"></i></div>'
+   +'<div class="gl">'+ST_LIST.map(function(s){return '<span>'+s+'</span>'}).join("")+'</div>'
+   +'<div class="mets">'
+   +metCard("S&amp;P 500",mk.spx.c.toLocaleString(),mk.spx.p,"大盤整體跌幅")
+   +metCard("Nasdaq",mk.ndx.c.toLocaleString(),mk.ndx.p,"科技股比大盤略多跌")
+   +metCard("Dow",mk.dow.c.toLocaleString(),mk.dow.p,"藍籌也一起跌")
+   +'<div class="met"><small>VIX（'+mk.vix.prevDate+' 為 '+mk.vix.prev+'）</small><b>'+mk.vix.c+'</b> <span class="dn rd">升高</span><div class="sub">超過 25 通常代表市場緊張</div></div>'
+   +'</div>'
+   +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%。<br><span class="sub">溫度計分「平穩／警戒／拉回／修正」是我依距高點幅度與 VIX 判的，門檻沒驗證過。</span></div></div>';
+  /* 水位 */
+  var ss=e.sectors.slice().sort(function(a,b){return b.w-a.w});
+  h+='<div class="card"><h2>② 各板塊水位 '+srcChips(["chain"])+'</h2>'
+   +'<div class="sub">長條＝今天，白線＝前一天，右邊＝變化。水位是 20 日價量推論的資金淨流入百分位，不是真實資金流。</div>';
+  ss.forEach(function(s){
+    h+='<div class="br"><span>'+s.n+'</span><div class="bar"><i style="width:'+s.w+'%"></i>'+(s.wp!=null?'<u style="left:'+s.wp+'%"></u>':"")+'</div><span style="text-align:right">'+s.w+(s.wp!=null?' <span class="'+(s.w-s.wp<0?"dn":"up")+'">'+(s.w-s.wp>0?"+":"")+(s.w-s.wp)+'</span>':' <span class="sub">—</span>')+'</span></div>';
+  });
+  h+='<div class="box" style="margin-top:8px">水位 ≥ 50 的板塊：'+hi+'／'+e.sectors.length+'；平均水位 '+avg+'。'+(hi===0?"今天沒有任何板塊看到明顯新資金進來。":"")+'</div></div>';
+  /* 象限 */
+  function qb(key,sub){
+    var arr=e.sectors.filter(function(s){return s.rrg===key});
+    return '<div class="qb"><h4>'+RRG_NAME[key]+' <span>'+sub+'</span></h4>'+arr.map(function(s){return '<span class="c'+(s.w<25?" l":"")+'">'+s.n+' '+s.w+(s.radar?' · '+s.radar:"")+'</span>'}).join("")+(arr.length?"":'<span class="sub">無</span>')+'</div>';
+  }
+  var lowLead=e.sectors.filter(function(s){return s.rrg==="lead"&&s.w<25}).length, nLead=e.sectors.filter(function(s){return s.rrg==="lead"}).length, nLow=e.sectors.filter(function(s){return s.w<25}).length;
+  h+='<div class="card"><h2>③ 板塊現況：RRG 象限 × 水位 '+srcChips(["RRG","chain","Radar"])+'</h2>'
+   +'<div class="sub">橘底＝水位低於 25；數字是水位；後面是 Radar 排名。</div><div class="q" style="margin-top:6px">'
+   +qb("improve","比大盤弱，動能轉正")+qb("lead","比大盤強，動能在加")+qb("lag","比大盤弱，動能也減")+qb("weak","比大盤強，動能在減")+'</div>'
+   +'<div class="box" style="margin-top:8px">'+e.sectors.length+' 個板塊裡有 '+nLow+' 個水位低於 25，所以「強勢板塊水位低」今天是常態（領先象限 '+nLead+' 個裡有 '+lowLead+' 個低）。這不能當作支持「價強水低會走弱」的證據，要靠後面累積的追蹤。</div></div>';
+  /* 異常 */
+  var gname={out:["偏出貨：工具建議先排除","#ff5c7a"],news:["跳空／消息型：多半財報或消息，你的規則財報前後一週不買","#9b8cff"],unsure:["看不出來：量大但方向不明","#9aa6c4"]};
+  h+='<div class="card"><h2>④ 異常交易 '+srcChips(["量雷"])+'</h2><div class="sub">'+e.abnormalMeta+'</div>'
+   +'<div class="ab hd"><span>代號</span><span>漲跌</span><span>量</span><span>位置</span><span>讀法</span></div>';
+  ["out","news","unsure"].forEach(function(g){
+    var arr=e.abnormal.filter(function(a){return a.g===g});
+    if(!arr.length)return;
+    h+='<div class="gh" style="color:'+gname[g][1]+'">'+gname[g][0]+'（'+arr.length+'）</div>';
+    arr.forEach(function(a){
+      h+='<div class="ab"><span><b>'+a.t+'</b><small>'+a.sec+'</small></span><span class="'+(a.p>=0?"up":"dn")+'">'+(a.p>0?"+":"")+a.p+'%</span><span>'+a.vol+'×</span><span>'+a.pos+'%</span><span>'+a.read+'</span></div>';
+    });
+  });
+  h+='<div class="fine">量＝今天成交量是 50 日平均的幾倍；位置＝收盤在當天高低區間的哪裡（100% 是最高）。</div></div>';
+  /* 推論 */
+  h+='<div class="card"><h2>⑤ 今日推論 <span class="sub">第 '+(E.indexOf(e)+1)+' 天紀錄，還談不上趨勢</span></h2>'
+   +e.inference.map(function(x){return '<div class="li">'+x.t+' '+srcChips(x.src)+(x.tag?' <span class="tag">'+x.tag+'</span>':"")+'</div>'}).join("")+'</div>';
+  h+='<div class="card"><h2>⑥ 工具對不上的地方 <span class="sub">先記錄，不判誰對</span></h2>'
+   +e.conflicts.map(function(x){return '<div class="li">'+x.t+' '+srcChips(x.src)+'</div>'}).join("")+'</div>';
+  /* 判斷 */
+  var cs=CLAIMS.filter(function(c){return c.date===e.date});
+  if(cs.length)h+='<div class="card"><h2>⑦ 今天留下的判斷 <span class="sub">之後自動檢查對錯</span> '+srcChips(["推論"])+'</h2>'+cs.map(claimRow).join("")+'<div class="fine">檢查條件是我訂的，樣本只有幾個，不能代表準不準。</div></div>';
+  h+='<div class="fine">來源標籤：網路＝我查的收盤價與 VIX；chain＝資金脈絡；Radar＝飆股 Radar；RRG＝板塊輪動圖；dwell＝領先停留天數；量雷＝成交量雷達；推論＝我的判斷。<br>'+(e.dataNote||"")+'</div>';
+  return h;
+}
+function metCard(n,v,p,r){return '<div class="met"><small>'+n+'</small><b>'+v+'</b> <span class="'+(p<0?"dn":"up")+' rd">'+(p>0?"+":"")+p+'%</span><div class="sub">'+r+'</div></div>'}
+
+function renderDay(ds){
+  var e=byDate(ds)||E[E.length-1];
+  var i=E.indexOf(e);
+  var nv='<div class="nav"><button '+(i<=0?"disabled":'data-go="d='+(E[i-1]||e).date+'"')+'>◀ 前一天</button><button '+(i>=E.length-1?"disabled":'data-go="d='+(E[i+1]||e).date+'"')+'>後一天 ▶</button></div>';
+  document.getElementById("nav").innerHTML=nv;
+  view.innerHTML=mini(e);
+}
+
+/* ---------- 週摘要 ---------- */
+function weekEntries(mon){return E.filter(function(e){return e.date>=mon&&e.date<=addDays(mon,4)})}
+function renderWeek(mon){
+  document.getElementById("nav").innerHTML="";
+  var es=weekEntries(mon), wi=Math.round((pd(mon)-pd(firstMon))/(7*86400000))+1;
+  var h='<div class="card verdict"><div class="sub">週摘要</div><div class="big">第 '+wi+' 週（'+md(mon)+"–"+md(addDays(mon,4))+'）</div><div class="sub" style="margin-top:4px">本週有 '+es.length+' 天紀錄'+(es.length<5?"，其餘顯示「待補」":"")+'。</div></div>';
+  if(!es.length){view.innerHTML=h+'<div class="card err">這週還沒有任何紀錄。</div>';return}
+  /* 脈絡 1：溫度計＋平均水位 */
+  h+='<div class="card"><h2>① 這週大盤怎麼走 '+srcChips(["網路","chain"])+'</h2><div class="mx" style="grid-template-columns:70px repeat(5,1fr)">';
+  h+='<span class="sub">日期</span>';
+  for(var d=0;d<5;d++)h+='<span class="sub" style="text-align:center">'+md(addDays(mon,d))+'</span>';
+  h+='<span class="sub">溫度計</span>';
+  for(d=0;d<5;d++){var e=byDate(addDays(mon,d));h+=e?'<div class="mc" style="background:'+ST_COL[e.market.state]+'">'+e.market.state+'</div>':'<div class="mc na">待補</div>'}
+  h+='<span class="sub">S&amp;P 日漲跌</span>';
+  for(d=0;d<5;d++){e=byDate(addDays(mon,d));h+=e?'<div class="mc" style="background:#202b4d;color:'+(e.market.spx.p<0?"#ff5c7a":"#2fd4a0")+'">'+e.market.spx.p+'%</div>':'<div class="mc na">—</div>'}
+  h+='<span class="sub">平均水位</span>';
+  for(d=0;d<5;d++){e=byDate(addDays(mon,d));if(e){var av=Math.round(e.sectors.reduce(function(a,s){return a+s.w},0)/e.sectors.length);h+='<div class="mc" style="background:#202b4d;color:#e8ecf5">'+av+'</div>'}else h+='<div class="mc na">—</div>'}
+  h+='</div><div class="fine">平均水位＝各板塊水位的平均，看整體有沒有新資金進來的跡象（價量推論）。</div></div>';
+  /* 脈絡 2：狀態遷移 */
+  var last=es[es.length-1];
+  var order=last.sectors.slice().sort(function(a,b){return b.w-a.w}).map(function(s){return s.n});
+  h+='<div class="card"><h2>② 板塊狀態遷移：誰變強、誰變弱 '+srcChips(["RRG","chain"])+'</h2><div class="mx"><span></span>';
+  for(d=0;d<5;d++)h+='<span class="sub" style="text-align:center">'+md(addDays(mon,d))+'</span>';
+  var changed=[];
+  order.forEach(function(n){
+    h+='<span>'+n+'</span>';
+    var first=null,lastS=null;
+    for(var d2=0;d2<5;d2++){
+      var ee=byDate(addDays(mon,d2));
+      var sec=null;if(ee)ee.sectors.forEach(function(x){if(x.n===n)sec=x});
+      if(sec){var st=sState(sec);if(!first)first=st;lastS=st;h+='<div class="mc" style="background:'+SS_COL[st]+'">'+SS_TXT[st]+'</div>'}
+      else h+='<div class="mc na">—</div>';
+    }
+    if(first&&lastS&&first!==lastS)changed.push(n+"："+SS_TXT[first]+" → "+SS_TXT[lastS]);
+  });
+  h+='</div>'+legend()
+   +'<div class="box" style="margin-top:8px">'+(es.length<2?"這週目前只有 1 天紀錄，還看不出遷移。至少要 2 天才有變化可比。":(changed.length?"本週狀態有變的板塊：<br>"+changed.join("<br>"):"本週這些板塊的狀態都沒有變。"))+'</div></div>';
+  /* 脈絡 3：工具一致度 */
+  h+='<div class="card"><h2>③ 工具對得上嗎：RRG 說強、水位卻低 '+srcChips(["RRG","chain"])+'</h2>';
+  es.forEach(function(e2){
+    var nl=e2.sectors.filter(function(s){return s.rrg==="lead"}).length, ll=e2.sectors.filter(function(s){return s.rrg==="lead"&&s.w<25}).length;
+    h+='<div class="br" style="grid-template-columns:50px 1fr 90px"><span>'+md(e2.date)+'</span><div class="bar"><i style="width:'+(nl?ll/nl*100:0)+'%;background:#ffb84d"></i></div><span style="text-align:right">'+ll+' / '+nl+'</span></div>';
+  });
+  h+='<div class="fine">橘條＝領先象限的板塊裡，水位低於 25 的比例。比例高，代表「價格強、資金沒跟上」很普遍。</div></div>';
+  /* 脈絡 4：成績單 */
+  var wc=CLAIMS.filter(function(c){return c.date>=mon&&c.date<=addDays(mon,4)});
+  h+='<div class="card"><h2>④ 本週判斷成績單 '+srcChips(["推論"])+'</h2>'+(wc.length?wc.map(claimRow).join(""):'<div class="sub">本週沒有留下判斷。</div>')+'</div>';
+  /* 脈絡 5：故事 */
+  var wk=WEEKS[mon];
+  h+='<div class="card"><h2>⑤ 本週故事（因 → 證據 → 下週看什麼） '+srcChips(["推論"])+'</h2>';
+  if(wk&&wk.story){
+    h+='<div class="box">'+wk.story+'</div>';
+    if(wk.watch&&wk.watch.length)h+='<div class="gh">下週觸發條件</div>'+wk.watch.map(function(x){return '<div class="li">'+x+'</div>'}).join("");
+  }else h+='<div class="box sub">這一段由 Claude 在週五收盤後寫進資料檔（需要判斷，App 自己算不出來）。目前還沒寫。</div>';
+  h+='</div>';
+  view.innerHTML=h;
+}
+
+/* ---------- 月摘要 ---------- */
+function hyp(hz){
+  var a={n:0,leave:0,wait:0},b={n:0,leave:0,wait:0};
+  for(var i=0;i<E.length;i++){
+    E[i].sectors.forEach(function(s){
+      if(s.rrg!=="lead")return;
+      var g=s.w<25?a:b;
+      var tgt=E[i+hz];
+      if(!tgt){g.wait++;return}
+      var t=null;tgt.sectors.forEach(function(x){if(x.n===s.n)t=x});
+      if(!t)return;
+      g.n++;if(t.rrg!=="lead")g.leave++;
+    });
+  }
+  return{a:a,b:b};
+}
+function renderMonth(mi){
+  document.getElementById("nav").innerHTML="";
+  mi=Number(mi);
+  var startW=mi*4;
+  var h='<div class="card verdict"><div class="sub">月摘要</div><div class="big">第 '+(mi+1)+' 個月（第 '+(startW+1)+'–'+(startW+4)+' 週）</div></div>';
+  /* 階段 */
+  h+='<div class="card"><h2>① 這個月的階段：每格＝一個交易日 '+srcChips(["網路"])+'</h2><div style="display:grid;grid-template-columns:repeat(20,1fr);gap:3px">';
+  var cnt={};
+  for(var w=0;w<4;w++){for(var d=0;d<5;d++){
+    var ds=addDays(firstMon,(startW+w)*7+d), e=byDate(ds);
+    if(e){cnt[e.market.state]=(cnt[e.market.state]||0)+1;h+='<div title="'+md(ds)+'" style="height:26px;border-radius:4px;background:'+ST_COL[e.market.state]+'"></div>'}
+    else h+='<div title="'+md(ds)+'" style="height:26px;border-radius:4px;border:1px dashed #38477a"></div>';
+  }}
+  h+='</div><div class="fine">'+Object.keys(cnt).map(function(k){return k+" "+cnt[k]+" 天"}).join("、")+'（虛線＝待補）</div></div>';
+  /* 輪動 */
+  h+='<div class="card"><h2>② 輪動接力：每週領先象限裡水位最高的板塊 '+srcChips(["RRG","chain"])+'</h2><div style="display:flex;gap:6px;flex-wrap:wrap">';
+  for(w=0;w<4;w++){
+    var mon=addDays(firstMon,(startW+w)*7), es=weekEntries(mon);
+    var txt="待補";
+    if(es.length){
+      var l=es[es.length-1], best=null;
+      l.sectors.forEach(function(s){if(s.rrg==="lead"&&(!best||s.w>best.w))best=s});
+      txt=best?best.n+"（水位 "+best.w+"）":"沒有領先板塊";
+    }
+    h+='<div class="box" style="flex:1;min-width:120px"><div class="sub">第 '+(startW+w+1)+' 週</div>'+txt+'</div>';
+  }
+  h+='</div><div class="fine">「領頭」的定義是我訂的：該週最後一個有紀錄的日子，RRG 領先象限中水位最高的板塊。</div></div>';
+  /* 假說 */
+  h+='<div class="card"><h2>③ 你的假說追蹤器 '+srcChips(["RRG","chain"])+' <span class="tag">累積中</span></h2>'
+   +'<div class="sub">假說：RRG 領先但水位低（價強水低），之後比較容易走弱。對照組＝領先且水位 ≥ 25。「走弱」＝之後 RRG 不再是領先。以有紀錄的日子計算。</div>'
+   +'<table class="t"><tr><th>多少個日子後</th><th>價強水低組</th><th>對照組</th></tr>';
+  [5,10,20].forEach(function(hz){
+    var r=hyp(hz);
+    function cell(g){
+      if(g.n>=10)return Math.round(g.leave/g.n*100)+"% 離開領先（樣本 "+g.n+"）";
+      return '資料不足（已有結果 '+g.n+'，等待中 '+g.wait+'）';
+    }
+    h+='<tr><td>'+hz+' 天</td><td>'+cell(r.a)+'</td><td>'+cell(r.b)+'</td></tr>';
+  });
+  h+='</table><div class="fine">每組至少 10 個有結果的樣本才顯示百分比；少於這個數字不下結論。就算有了數字，也只是這段期間的觀察，不是定論。</div></div>';
+  /* 成績單 */
+  h+='<div class="card"><h2>④ 判斷總成績單 '+srcChips(["推論"])+'</h2>';
+  var tot={ok:0,no:0,pe:0};
+  CLAIMS.forEach(function(c){tot[claimStatus(c).s]++});
+  h+='<div class="box">✔ '+tot.ok+' 　✘ '+tot.no+' 　待驗證 '+tot.pe+'</div>'+CLAIMS.map(claimRow).join("")+'</div>';
+  h+='<div class="card"><h2>⑤ 工具誰先報 <span class="tag">v0.1 尚未做</span></h2><div class="sub">需要至少一個月、而且有轉折點的資料，才看得出哪個工具比其他工具早轉向。之後版本加入。</div></div>';
+  view.innerHTML=h;
+}
+
+/* ---------- 路由 ---------- */
+function render(){
+  parseHash();
+  renderTM();
+  if(route.k==="w")renderWeek(route.v);
+  else if(route.k==="m")renderMonth(route.v);
+  else renderDay(route.v);
+  window.scrollTo(0,0);
+}
+document.addEventListener("click",function(ev){
+  var t=ev.target.closest("[data-go]");
+  if(t){ev.preventDefault();var p=t.getAttribute("data-go").split("=");go(p[0],p[1])}
+});
+window.addEventListener("hashchange",render);
+document.title="投資日記 "+APP_VERSION;
+render();
+})();
+</script>
+</body>
+</html>
