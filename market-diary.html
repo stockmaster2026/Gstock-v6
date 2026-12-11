@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v0.1</title>
+<title>投資日記 v0.2</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -80,7 +80,7 @@ table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v0.1</span></h1></header>
+<header><h1>投資日記<span class="ver">v0.2</span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -89,7 +89,7 @@ table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
 <script src="market-diary-data.js"></script>
 <script>
 (function(){
-var APP_VERSION="v0.1";
+var APP_VERSION="v0.2";
 var DAT=window.DIARY;
 var view=document.getElementById("view");
 if(!DAT||!DAT.entries||!DAT.entries.length){
@@ -198,7 +198,7 @@ function mini(e){
   h+='<div class="card verdict"><div class="sub">'+e.date+'（週'+dow(e.date)+'）收盤後</div>'
    +'<div class="big">'+mk.headline+'</div>'
    +'<div style="margin-top:6px"><span class="chip" style="background:'+ST_COL[mk.state]+'">大盤：'+mk.state+'</span> <span class="sub">'+mk.stateNote+'</span></div></div>';
-  /* 溫度計 */
+  var M=[];M.push(h.length);/* 溫度計 */
   var pos=(ST_LIST.indexOf(mk.state)+0.5)*25;
   h+='<div class="card"><h2>① 今天的溫度計 '+srcChips(["網路"])+'</h2>'
    +'<div class="gauge">'+ST_LIST.map(function(s){return '<div style="background:'+ST_COL[s]+'"></div>'}).join("")+'<i style="left:'+pos+'%"></i></div>'
@@ -210,27 +210,27 @@ function mini(e){
    +'<div class="met"><small>VIX（'+mk.vix.prevDate+' 為 '+mk.vix.prev+'）</small><b>'+mk.vix.c+'</b> <span class="dn rd">升高</span><div class="sub">超過 25 通常代表市場緊張</div></div>'
    +'</div>'
    +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%。<br><span class="sub">溫度計分「平穩／警戒／拉回／修正」是我依距高點幅度與 VIX 判的，門檻沒驗證過。</span></div></div>';
-  /* 水位 */
+  M.push(h.length);/* 水位 */
   var ss=e.sectors.slice().sort(function(a,b){return b.w-a.w});
-  h+='<div class="card"><h2>② 各板塊水位 '+srcChips(["chain"])+'</h2>'
+  h+='<div class="card"><h2>④ 各板塊水位 '+srcChips(["chain"])+'</h2>'
    +'<div class="sub">長條＝今天，白線＝前一天，右邊＝變化。水位是 20 日價量推論的資金淨流入百分位，不是真實資金流。</div>';
   ss.forEach(function(s){
     h+='<div class="br"><span>'+s.n+'</span><div class="bar"><i style="width:'+s.w+'%"></i>'+(s.wp!=null?'<u style="left:'+s.wp+'%"></u>':"")+'</div><span style="text-align:right">'+s.w+(s.wp!=null?' <span class="'+(s.w-s.wp<0?"dn":"up")+'">'+(s.w-s.wp>0?"+":"")+(s.w-s.wp)+'</span>':' <span class="sub">—</span>')+'</span></div>';
   });
   h+='<div class="box" style="margin-top:8px">水位 ≥ 50 的板塊：'+hi+'／'+e.sectors.length+'；平均水位 '+avg+'。'+(hi===0?"今天沒有任何板塊看到明顯新資金進來。":"")+'</div></div>';
-  /* 象限 */
+  M.push(h.length);/* 象限 */
   function qb(key,sub){
     var arr=e.sectors.filter(function(s){return s.rrg===key});
     return '<div class="qb"><h4>'+RRG_NAME[key]+' <span>'+sub+'</span></h4>'+arr.map(function(s){return '<span class="c'+(s.w<25?" l":"")+'">'+s.n+' '+s.w+(s.radar?' · '+s.radar:"")+'</span>'}).join("")+(arr.length?"":'<span class="sub">無</span>')+'</div>';
   }
   var lowLead=e.sectors.filter(function(s){return s.rrg==="lead"&&s.w<25}).length, nLead=e.sectors.filter(function(s){return s.rrg==="lead"}).length, nLow=e.sectors.filter(function(s){return s.w<25}).length;
-  h+='<div class="card"><h2>③ 板塊現況：RRG 象限 × 水位 '+srcChips(["RRG","chain","Radar"])+'</h2>'
+  h+='<div class="card"><h2>⑤ 板塊現況：RRG 象限 × 水位 '+srcChips(["RRG","chain","Radar"])+'</h2>'
    +'<div class="sub">橘底＝水位低於 25；數字是水位；後面是 Radar 排名。</div><div class="q" style="margin-top:6px">'
    +qb("improve","比大盤弱，動能轉正")+qb("lead","比大盤強，動能在加")+qb("lag","比大盤弱，動能也減")+qb("weak","比大盤強，動能在減")+'</div>'
    +'<div class="box" style="margin-top:8px">'+e.sectors.length+' 個板塊裡有 '+nLow+' 個水位低於 25，所以「強勢板塊水位低」今天是常態（領先象限 '+nLead+' 個裡有 '+lowLead+' 個低）。這不能當作支持「價強水低會走弱」的證據，要靠後面累積的追蹤。</div></div>';
-  /* 異常 */
+  M.push(h.length);/* 異常 */
   var gname={out:["偏出貨：工具建議先排除","#ff5c7a"],news:["跳空／消息型：多半財報或消息，你的規則財報前後一週不買","#9b8cff"],unsure:["看不出來：量大但方向不明","#9aa6c4"]};
-  h+='<div class="card"><h2>④ 異常交易 '+srcChips(["量雷"])+'</h2><div class="sub">'+e.abnormalMeta+'</div>'
+  h+='<div class="card"><h2>⑥ 異常交易 '+srcChips(["量雷"])+'</h2><div class="sub">'+e.abnormalMeta+'</div>'
    +'<div class="ab hd"><span>代號</span><span>漲跌</span><span>量</span><span>位置</span><span>讀法</span></div>';
   ["out","news","unsure"].forEach(function(g){
     var arr=e.abnormal.filter(function(a){return a.g===g});
@@ -241,16 +241,20 @@ function mini(e){
     });
   });
   h+='<div class="fine">量＝今天成交量是 50 日平均的幾倍；位置＝收盤在當天高低區間的哪裡（100% 是最高）。</div></div>';
-  /* 推論 */
-  h+='<div class="card"><h2>⑤ 今日推論 <span class="sub">第 '+(E.indexOf(e)+1)+' 天紀錄，還談不上趨勢</span></h2>'
+  M.push(h.length);/* 推論 */
+  h+='<div class="card"><h2>② 今日推論 <span class="sub">第 '+(E.indexOf(e)+1)+' 天紀錄，還談不上趨勢</span></h2>'
    +e.inference.map(function(x){return '<div class="li">'+x.t+' '+srcChips(x.src)+(x.tag?' <span class="tag">'+x.tag+'</span>':"")+'</div>'}).join("")+'</div>';
-  h+='<div class="card"><h2>⑥ 工具對不上的地方 <span class="sub">先記錄，不判誰對</span></h2>'
+  M.push(h.length);
+  h+='<div class="card"><h2>⑦ 工具對不上的地方 <span class="sub">先記錄，不判誰對</span></h2>'
    +e.conflicts.map(function(x){return '<div class="li">'+x.t+' '+srcChips(x.src)+'</div>'}).join("")+'</div>';
-  /* 判斷 */
+  M.push(h.length);/* 判斷 */
   var cs=CLAIMS.filter(function(c){return c.date===e.date});
-  if(cs.length)h+='<div class="card"><h2>⑦ 今天留下的判斷 <span class="sub">之後自動檢查對錯</span> '+srcChips(["推論"])+'</h2>'+cs.map(claimRow).join("")+'<div class="fine">檢查條件是我訂的，樣本只有幾個，不能代表準不準。</div></div>';
+  if(cs.length)h+='<div class="card"><h2>③ 今天留下的判斷 <span class="sub">之後自動檢查對錯</span> '+srcChips(["推論"])+'</h2>'+cs.map(claimRow).join("")+'<div class="fine">檢查條件是我訂的，樣本只有幾個，不能代表準不準。</div></div>';
+  M.push(h.length);
   h+='<div class="fine">來源標籤：網路＝我查的收盤價與 VIX；chain＝資金脈絡；Radar＝飆股 Radar；RRG＝板塊輪動圖；dwell＝領先停留天數；量雷＝成交量雷達；推論＝我的判斷。<br>'+(e.dataNote||"")+'</div>';
-  return h;
+  /* M: 0溫度計 1水位 2象限 3異常 4推論 5對不上 6判斷 7頁尾 */
+  var seg=function(i,j){return h.slice(M[i],j==null?h.length:M[j])};
+  return h.slice(0,M[0])+seg(0,1)+seg(4,5)+seg(6,7)+seg(1,2)+seg(2,3)+seg(3,4)+seg(5,6)+seg(7);
 }
 function metCard(n,v,p,r){return '<div class="met"><small>'+n+'</small><b>'+v+'</b> <span class="'+(p<0?"dn":"up")+' rd">'+(p>0?"+":"")+p+'%</span><div class="sub">'+r+'</div></div>'}
 
