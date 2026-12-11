@@ -77,10 +77,10 @@ window.DIARY = {
 
   /* 判斷紀錄：每條都有「之後怎麼檢查」，App 會在資料夠了自動打 ✔／✘。門檻是我訂的，沒驗證過。after＝之後第幾個「有紀錄的日子」 */
   claims: [
-    { id: "c1", date: "2026-12-10", sector: "資安", metric: "water", dir: "down", base: 46, after: 5, text: "資安高檔退潮：5 個有紀錄的日子後，水位低於 46" },
-    { id: "c2", date: "2026-12-10", sector: "太空與國防", metric: "water", dir: "up", base: 20, after: 5, text: "太空與國防抗跌有後勁：5 個有紀錄的日子後，水位高於 20" },
-    { id: "c3", date: "2026-12-10", sector: "生技與醫材", metric: "rrg", dir: "leaveLead", after: 5, text: "生技「價強水低」：5 個有紀錄的日子後，RRG 不再是領先" },
-    { id: "c4", date: "2026-12-10", sector: "防禦型個股", metric: "rrg", dir: "leaveLead", after: 5, text: "防禦型「價強水低」：5 個有紀錄的日子後，RRG 不再是領先" }
+    { id: "c1", date: "2026-12-10", sector: "資安", metric: "water", dir: "down", base: 46, after: 5, text: "資安高檔退潮：再記 5 個交易日後檢查：水位有沒有低於 46" },
+    { id: "c2", date: "2026-12-10", sector: "太空與國防", metric: "water", dir: "up", base: 20, after: 5, text: "太空與國防抗跌有後勁：再記 5 個交易日後檢查：水位有沒有高於 20" },
+    { id: "c3", date: "2026-12-10", sector: "生技與醫材", metric: "rrg", dir: "leaveLead", after: 5, text: "生技「價強水低」：再記 5 個交易日後檢查：RRG 有沒有離開領先" },
+    { id: "c4", date: "2026-12-10", sector: "防禦型個股", metric: "rrg", dir: "leaveLead", after: 5, text: "防禦型「價強水低」：再記 5 個交易日後檢查：RRG 有沒有離開領先" }
   ],
 
   /* 週故事：每週五收盤後由 Claude 寫進來。key＝該週星期一的日期 */
