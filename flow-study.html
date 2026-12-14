@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>板塊資金流研究 v0.1</title>
+<style>
+:root{--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#8a93a8;--lead:#00d4a8;--accent:#ffd166;--bad:#ff6b6b;--vio:#9b8cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:14px;max-width:900px;margin:0 auto;line-height:1.7}
+h1{font-size:1.35rem;margin:6px 0 2px}h1 span{color:var(--accent)}
+.sub{font-size:.82rem;color:var(--dim);margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.card.verdict{border:2px solid var(--accent);background:#181a2a}
+.hd{font-weight:700;font-size:.95rem;color:var(--accent);margin-bottom:8px}
+.big{font-size:1.25rem;font-weight:800;line-height:1.5}
+.big b{color:var(--lead)}
+.pl{margin-top:10px;font-size:1.02rem;font-weight:700;line-height:1.6;border-left:5px solid var(--accent);padding:6px 10px;background:rgba(255,255,255,.05);border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:.8rem}td,th{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{color:var(--dim);font-weight:400}
+.chip{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.75rem;font-weight:700;color:#0b1020;white-space:nowrap}
+.up{color:#2fd4a0}.dn{color:#ff6b6b}
+.step{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:none}
+.step .no{width:30px;height:30px;border-radius:50%;background:var(--vio);color:#0b1020;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step b.t{font-size:1rem}.step .tool{font-size:.75rem;color:var(--dim)}
+.warn{border-color:#f7c948}
+ul{margin-left:18px;font-size:.85rem}li{margin:3px 0}
+svg{display:block;max-width:100%}
+.fine{font-size:.75rem;color:var(--dim);margin-top:8px;line-height:1.7}
+</style></head><body>
+<h1>📈 板塊資金流研究 <span>v0.1</span></h1>
+<div class="sub">研究紀錄頁：9 個板塊 ETF 的資金流（TradingView Fund flows）對照價格與 Stage。資料是你 12/13 給的截圖，我讀圖記下來的約略值（量級 ±30%、日期 ±2～3 天），資料到 12/11 收盤。所有門檻都是我訂的，沒驗證過；不是買賣建議。</div>
+
+<div class="card verdict">
+  <div class="big">結論先講：資金流比較像<b>「確認價格」</b>，不是<b>「提早告訴你」</b>。9 個板塊裡只有資安（CIBR）有過「低點先流入、之後發動」。</div>
+  <div class="pl">白話：看到資金<b>流出</b>，可以當作「確認偏弱」；看到資金<b>流入</b>，先不要當成「提早買點」。要提早，要靠你自己的流程（時光機看舞台 → 個股成本區 → 退場線），資金流只是其中一層旁證。</div>
+  <div class="fine">樣本只有 9 個板塊、一年的事件，只能當線索，不是規則。</div>
+</div>
+
+<div class="card">
+  <div class="hd">① 每個板塊：最大那波流入，相對價格出現在哪裡？</div>
+  <svg viewBox="0 0 700 340" id="dots" style="background:#0f1424;border-radius:8px"></svg>
+  <div class="sub">每個點＝一次「像樣的連續流入」（不是同日一正一負的雜訊柱）。點越靠左越早、越靠右越晚。<b>白話：點多半落在右邊兩欄（同步、偏晚），所以資金流多半在價格已經動了之後才來。</b>SMH 的大柱幾乎都是成對雜訊，沒有一次乾淨的流入，所以沒有畫。</div>
+  <table style="margin-top:10px"><tr><th>板塊 ETF</th><th>觀察到的事（約略）</th></tr>
+  <tr><td><b>CIBR 資安</b></td><td>3/26～4/8 與 11/19～12/1 在價格低點先流入（高點約 +200M），之後發動；12/3 消息日後接近 0。</td></tr>
+  <tr><td><b>IGV 軟體</b></td><td>2 月連續流入但價格還在跌（太早）；7/24～8/1 連續流入（約 +400～500M 級）領先 8 月上漲；9/3 最大流出約 −700M 在高點附近。</td></tr>
+  <tr><td><b>XLF 金融</b></td><td>3/13～3/26 大流入但價格還在跌（太早）；7/24～7/29 最大單日約 +1B，Stage 2A 已開始（偏晚）；11/20～24 低點買盤約 +400M。</td></tr>
+  <tr><td><b>XBI 生技</b></td><td>4/1～4/2 年度最大流入，剛好是 Stage 2A 起點（同步）。</td></tr>
+  <tr><td><b>XLP 防禦</b></td><td>11/18～24 連續流入，但 Stage 2A 從 11/3 就開始（確認）。</td></tr>
+  <tr><td><b>QTUM 量子</b></td><td>最大流入 5/27、6/3，在價格高點附近（偏晚）；10/27 起持續流出。</td></tr>
+  <tr><td><b>DRAM 記憶體</b></td><td>最大流入 6/24 約 +2B，在高點附近（偏晚）；8/24 起持續流出。</td></tr>
+  <tr><td><b>LAZR 光通訊</b></td><td>10/15～16 約 +30M 在高點附近（偏晚）；ETF 很小，參考價值有限。</td></tr>
+  <tr><td><b>SMH AI 晶片</b></td><td>大柱多為成對雜訊；12/4 約 −2B 是 12 月最大流出。</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <div class="hd">② 現況（12/11 收盤）：價格階段 × 資金流</div>
+  <table><tr><th>ETF</th><th>收盤</th><th>Stage／離長均線</th><th>最近資金流</th><th>白話</th></tr>
+  <tr><td>CIBR</td><td>—</td><td>—</td><td>12/3 後接近 0</td><td>資金沒有繼續加碼</td></tr>
+  <tr><td>IGV</td><td>97.09</td><td>2B 轉弱／−3%（在 150 日線下）</td><td class="dn">最後一根約 −101M</td><td>軟體被賣，資金也在流出</td></tr>
+  <tr><td>SMH</td><td>427.03</td><td>Stage 4／−23%</td><td class="dn">12/4 約 −2B，之後未見回流</td><td>12/11 大反彈沒有資金撐腰的證據</td></tr>
+  <tr><td>QTUM</td><td>122.82</td><td>Stage 1／−16%</td><td class="dn">持續流出，最後約 −12.6M</td><td>打底中，但沒人買</td></tr>
+  <tr><td>DRAM</td><td>40.35</td><td>Stage 1／−26%</td><td class="dn">8/24 起持續流出</td><td>跌深，資金還沒回來</td></tr>
+  <tr><td>LAZR</td><td>28.27</td><td>資料不足</td><td class="dn">小流出</td><td>ETF 太小，只當參考</td></tr>
+  <tr><td>XBI</td><td>156.33</td><td>2A 上升／+3%</td><td class="dn">最後一根 −90.6M</td><td>價格還在上升段，資金小流出</td></tr>
+  <tr><td>XLP</td><td>89.28</td><td>2B 轉弱／+4%</td><td>成對雜訊為主</td><td>高位休息</td></tr>
+  <tr><td>XLF</td><td>54.31</td><td>2B 轉弱／−2%（在 150 日線下）</td><td class="dn">最後一根約 −352M</td><td>價格與資金都偏弱</td></tr>
+  <tr><td>COHR（個股）</td><td>255.83</td><td>Stage 4／−15%</td><td>個股沒有資金流</td><td>用成本區看（見③）</td></tr>
+  </table>
+  <div class="fine">同一週觀察：11/17～24 CIBR、SMH、LAZR、XLP、XLF 同時有流入，只有 XBI 流出，比較像全市場的低點買盤，不是單一板塊的主力動作。</div>
+</div>
+
+<div class="card">
+  <div class="hd">③ 怎麼用：你的分層流程（舞台 → 板塊資金 → 個股成本區 → 退場線）</div>
+  <div class="step"><div class="no">1</div><div><b class="t">舞台：板塊時光機</b> <span class="tool">timemachine.html</span><br>看這個板塊是不是消息<b>之前</b>就在前三名（例如 12/3 之前的資安）。從谷底突然竄升、靠消息推上來的，你認為難預測、不一定要跟。<br><span class="sub">這是你的假設，我還沒用歷史資料驗證（「老牌前排」是否勝過「突然竄升」，量子是反例，要回測）。</span></div></div>
+  <div class="step"><div class="no">2</div><div><b class="t">板塊資金：ETF 資金流</b> <span class="tool">TradingView Fund flows</span><br>只看「連續多天」的流入，不看單日一正一負的大柱。流出＝確認偏弱；流入＝旁證，不是提早買點。<br><span class="sub">要小心：柱高會隨畫面縮放；資料約滯後 1 天；個股沒有這一欄。</span></div></div>
+  <div class="step"><div class="no">3</div><div><b class="t">個股成本區與起漲區</b> <span class="tool">cost-test.html（v0.6 可算日曆）</span><br>先看日曆確認那天算得出（綠或黃），再看成本範圍；價在範圍內或下方才算「靠近成本」，離中間 10% 以上先留意追高、20% 以上列為追高風險。<br><span class="sub">你的假設：起漲價＝主力買入價，相鄰波段起漲價接近（CRWD 約 200～220、PANW 約 350）；目前只是個案觀察。</span></div></div>
+  <div class="step"><div class="no">4</div><div><b class="t">退場線</b> <span class="tool">dna／pullback 各自的賣出規則</span><br>價格跌破上一波起漲區低點（CRWD 約 209、PANW 約 325，是我抓的）就當這個假設錯了；用哪個工具買，就用那個工具的賣出規則走到底。</div></div>
+</div>
+
+<div class="card warn">
+  <div class="hd">⚠ 限制（請一起看）</div>
+  <ul>
+    <li>資料是我讀截圖的約略值，不是原始數字；量級約 ±30%，日期約 ±2～3 天。</li>
+    <li>Fund flows 來自 ETF 申購與贖回，約滯後 1 天；同日一正一負的大柱是申贖雜訊。</li>
+    <li>ETF 涵蓋的股票不等於 chain／RRG 的板塊名單，兩邊不一定一致。</li>
+    <li>只有 9 個板塊、同一年、同一個市場，事件不到 10 次；「確認不是領先」只是目前的傾向。</li>
+    <li>「連續 3 天」「10%／20%」等門檻都是我訂的，沒驗證過。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="hd">④ 接下來要驗證的（等你說「做」）</div>
+  <ul>
+    <li>用時光機倒回過去，看「老牌前排」「突然竄升」「前排但本體弱」三種板塊，之後 5～10 天的表現。</li>
+    <li>測試「提早小買」vs「等 Stage 2／突破」：同一個退場線、同一批板塊、規則事先寫死，比較進場成本、勝率、平均賺賠、最大回檔。</li>
+    <li>每天的投資日記已加「資金流向」與「經濟學家判讀」，之後給截圖的日子就會累積在日記裡，可以回頭檢查。</li>
+  </ul>
+</div>
+<div class="fine" style="text-align:center">板塊資金流研究 v0.1　·　資料到 2026-12-11 收盤　·　檔名 flow-study.html</div>
+
+<script>
+(function(){
+  var cats=['太早（價格還在跌）','領先（發動之前）','同步（起漲點）','偏晚（高點附近）'];
+  var rows=[
+    {n:'CIBR',d:[1,1]},{n:'IGV',d:[0,1]},{n:'XLF',d:[0,3]},{n:'XBI',d:[2]},{n:'XLP',d:[2]},{n:'QTUM',d:[3]},{n:'DRAM',d:[3]},{n:'LAZR',d:[3]}
+  ];
+  var col=['#ffd166','#2ecc9a','#5aa9ff','#ff6b6b'];
+  var W=700,L=70,R=10,T=40,rh=34,cw=(W-L-R)/4,g='';
+  cats.forEach(function(c,i){
+    g+='<rect x="'+(L+i*cw)+'" y="'+(T-6)+'" width="'+cw+'" height="'+(rows.length*rh+8)+'" fill="'+col[i]+'" opacity="'+(i%2?0.07:0.12)+'"/>';
+    g+='<text x="'+(L+i*cw+cw/2)+'" y="22" fill="'+col[i]+'" font-size="12" font-weight="700" text-anchor="middle">'+c.split('（')[0]+'</text>';
+    g+='<text x="'+(L+i*cw+cw/2)+'" y="36" fill="#8a93a8" font-size="9.5" text-anchor="middle">'+'（'+c.split('（')[1]+'</text>';
+  });
+  rows.forEach(function(r,i){
+    var y=T+i*rh+rh/2;
+    g+='<text x="8" y="'+(y+4)+'" fill="#e4e7f0" font-size="12" font-weight="700">'+r.n+'</text>';
+    g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#1f2942"/>';
+    var used={};
+    r.d.forEach(function(k){ var off=(used[k]||0); used[k]=off+1; g+='<circle cx="'+(L+k*cw+cw/2+off*26-(r.d.filter(function(z){return z===k}).length-1)*13)+'" cy="'+y+'" r="9" fill="'+col[k]+'" stroke="#0f1424" stroke-width="2"/>'; });
+  });
+  g+='<text x="'+(L)+'" y="'+(T+rows.length*rh+22)+'" fill="#8a93a8" font-size="10">右邊兩欄的點越多，代表資金流越像「確認」；CIBR 兩點都在「領先」。</text>';
+  document.getElementById('dots').innerHTML=g;
+})();
+</script>
+</body></html>
