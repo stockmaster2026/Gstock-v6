@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v0.4.1</title>
+<title>投資日記 v0.5</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -93,10 +93,22 @@ header .ver{color:#c0560a;margin-left:6px}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t td,table.t th{padding:5px 6px;border-top:1px solid #1f2a4a;text-align:left}
 table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
+/* v0.5 資金流向與經濟學家判讀 */
+.fr{display:grid;grid-template-columns:96px 64px 1fr;gap:8px;align-items:start;padding:7px 0;border-top:1px solid #1f2a4a;font-size:13px}
+.fr .n{font-weight:700}.fr .n small{display:block;font-weight:400;color:var(--sc);font-size:11px}
+.fr .t b{color:#fff}.fr .rd2{display:block;margin-top:3px;color:#ffcc66;font-weight:700;font-size:13.5px}
+.fchip{display:inline-block;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;color:#0b1020;text-align:center}
+.ec{display:grid;grid-template-columns:58px 1fr;gap:8px;padding:7px 0;border-top:1px solid #1f2a4a;font-size:14.5px;line-height:1.65}
+.ec>b{color:#c9bfff}
+.ek{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:7px 0;border-top:1px solid #1f2a4a;font-size:14px;line-height:1.6;align-items:start}
+.ek .sub{margin-top:2px}
+ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
+.econ{border:2px solid #9b8cff;background:#171a30}
+.econ .lead{color:#d6ceff;border-left-color:#9b8cff}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v0.4.1</span></h1></header>
+<header><h1>投資日記<span class="ver">v0.5</span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -105,7 +117,7 @@ table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
 <script src="market-diary-data.js"></script>
 <script>
 (function(){
-var APP_VERSION="v0.4.1";
+var APP_VERSION="v0.5";
 var DAT=window.DIARY;
 var view=document.getElementById("view");
 if(!DAT||!DAT.entries||!DAT.entries.length){
@@ -235,6 +247,32 @@ function infRow(x){
   if(lv==="info")return '<div class="li">'+x.t+' '+srcChips(x.src)+(x.tag?' <span class="tag">'+x.tag+'</span>':"")+'</div>';
   return '<div class="lv big lv-'+lv+'"><b class="k">'+LVN[lv]+'</b>'+x.t+' '+srcChips(x.src)+(x.tag?' <span class="tag">'+x.tag+'</span>':"")+'</div>';
 }
+/* v0.5：資金流向卡 ＋ 經濟學家判讀卡 */
+var FST={in:["流入","#2fd4a0"],out:["流出","#ff5c7a"],flat:["接近 0","#9aa6c4"],noise:["成對雜訊","#b39cff"],mix:["有進有出","#ffcc66"]};
+var CK={yes:["支持","#2fd4a0"],half:["部分","#ffcc66"],no:["不支持","#ff5c7a"],na:["沒資料","#9aa6c4"]};
+function flowsCard(e){
+  var f=e.flows;if(!f)return "";
+  var h='<div class="card"><h2>④b 資金流向：ETF 真實申購／贖回 '+srcChips(["TradingView"])+'</h2>'
+   +'<div class="sub">資料到 '+f.asof+'。'+f.note+'</div>';
+  f.items.forEach(function(x){
+    var s=FST[x.st]||FST.flat;
+    h+='<div class="fr"><span class="n">'+x.n+'<small>'+x.etf+'</small></span><span><span class="fchip" style="background:'+s[1]+'">'+s[0]+'</span></span><span class="t">'+x.t+(x.read?'<span class="rd2">'+x.read+'</span>':'')+'</span></div>';
+  });
+  if(f.hist)h+='<div class="box" style="margin-top:8px">'+f.hist+'</div>';
+  if(f.plain)h+='<div class="pl lv-'+(f.plain.lvl||"watch")+'">'+f.plain.t+'</div>';
+  return h+'</div>';
+}
+function econCard(e){
+  var x=e.econ;if(!x)return "";
+  var h='<div class="card econ"><h2>🧭 經濟學家判讀 <span class="sub">把各處證據接起來，不只報數字</span></h2>';
+  h+='<div class="lead">'+x.lead+'</div>';
+  h+='<div class="gh">因果鏈：背景 → 傳導 → 證據 → 判讀</div>'+x.chain.map(function(r){return '<div class="ec"><b>'+r.k+'</b><span>'+r.t+' '+srcChips(r.src)+'</span></div>'}).join("");
+  h+='<div class="gh">證據一致嗎？（把不同工具的說法放在一起對）</div>'+x.checks.map(function(c){var k=CK[c.v]||CK.na;return '<div class="ek"><span class="fchip" style="background:'+k[1]+'">'+k[0]+'</span><div><b>'+c.t+'</b><div class="sub">'+c.why+'</div></div></div>'}).join("");
+  h+='<div class="gh">什麼情況會讓我改變看法</div><ul class="fl">'+x.flip.map(function(t){return '<li>'+t+'</li>'}).join("")+'</ul>';
+  h+='<div class="pl lv-'+(x.stance.lvl||"watch")+'">'+x.stance.t+'<small>這是我的判讀，不是買賣建議。</small></div>';
+  h+='<div class="fine">信心：<b>'+x.conf+'</b>。'+x.confWhy+'</div></div>';
+  return h;
+}
 function mini(e){
   var mk=e.market, h="", rd_=mk.reads||{};
   var allW=e.sectors.map(function(s){return s.w});
@@ -244,7 +282,7 @@ function mini(e){
   h+='<div class="card verdict"><div class="sub">'+e.date+'（週'+dow(e.date)+'）收盤後</div>'
    +'<div class="big">'+mk.headline+'</div>'
    +'<div style="margin-top:6px"><span class="chip" style="background:'+ST_COL[mk.state]+'">大盤：'+mk.state+'</span> <span class="sub">'+mk.stateNote+'</span></div>'+(e.lead?'<div class="lead">'+e.lead+'</div>':'')+'</div>';
-  var M=[];M.push(h.length);/* 溫度計 */
+  h+=econCard(e);var M=[];M.push(h.length);/* 溫度計 */
   var pos=(ST_LIST.indexOf(mk.state)+0.5)*25;
   h+='<div class="card"><h2>① 今天的溫度計 '+srcChips(["網路"])+'</h2>'
    +'<div class="gw"><b class="today" style="left:'+pos+'%">▼ 今天：'+mk.state+'</b><div class="gauge" style="margin-top:0">'+ST_LIST.map(function(s){return '<div style="background:'+ST_COL[s]+'"></div>'}).join("")+'<i style="left:'+pos+'%"></i></div></div>'
@@ -265,7 +303,7 @@ function mini(e){
     h+='<div class="br"><span>'+s.n+'</span><div class="bar"><i style="width:'+s.w+'%"></i>'+(s.wp!=null?'<u style="left:'+s.wp+'%"></u>':"")+'</div><span style="text-align:right">'+s.w+(s.wp!=null?' <span class="'+(s.w-s.wp<0?"dn":"up")+'">'+(s.w-s.wp>0?"+":"")+(s.w-s.wp)+'</span>':' <span class="sub">—</span>')+'</span></div>';
   });
   h+='<div class="box" style="margin-top:8px">水位 ≥ 50 的板塊：'+hi+'／'+e.sectors.length+'；平均水位 '+avg+'。'+(hi===0?"今天沒有任何板塊看到明顯新資金進來。":"")+'</div>'+plainBox(e,"water")+'</div>';
-  M.push(h.length);/* 象限 */
+  h+=flowsCard(e);M.push(h.length);/* 象限 */
   function qb(key,sub){
     var arr=e.sectors.filter(function(s){return s.rrg===key});
     return '<div class="qb"><h4>'+RRG_NAME[key]+' <span>'+sub+'</span></h4>'+arr.map(function(s){return '<span class="c'+(s.w<25?" l":"")+'">'+s.n+' '+s.w+(s.radar?' · '+s.radar:"")+'</span>'}).join("")+(arr.length?"":'<span class="sub">無</span>')+'</div>';
@@ -298,7 +336,7 @@ function mini(e){
   var cs=CLAIMS.filter(function(c){return c.date===e.date});
   if(cs.length)h+='<div class="card"><h2>③ 今天留下的判斷 <span class="sub">之後自動檢查對錯</span> '+srcChips(["推論"])+'</h2>'+cs.map(claimRow).join("")+'<div class="fine">檢查條件是我訂的，樣本只有幾個，不能代表準不準。</div></div>';
   M.push(h.length);
-  h+='<div class="fine">來源標籤：網路＝我查的收盤價與 VIX；chain＝資金脈絡；Radar＝飆股 Radar；RRG＝板塊輪動圖；dwell＝領先停留天數；量雷＝成交量雷達；推論＝我的判斷。<br>'+(e.dataNote||"")+'</div>';
+  h+='<div class="fine">來源標籤：網路＝我查的收盤價與 VIX；chain＝資金脈絡；Radar＝飆股 Radar；RRG＝板塊輪動圖；dwell＝領先停留天數；量雷＝成交量雷達；推論＝我的判斷；TradingView＝你給的日線與資金流截圖。<br>'+(e.dataNote||"")+'</div>';
   /* M: 0溫度計 1水位 2象限 3異常 4推論 5對不上 6判斷 7頁尾 */
   var seg=function(i,j){return h.slice(M[i],j==null?h.length:M[j])};
   return h.slice(0,M[0])+seg(0,1)+seg(4,5)+seg(6,7)+seg(1,2)+seg(2,3)+seg(3,4)+seg(5,6)+seg(7);
