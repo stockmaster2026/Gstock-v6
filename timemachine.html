@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.72</title>
+<title>板塊時光機 v1.73</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.72</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.73</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -811,19 +811,66 @@ function shortSpark(c,prov){
   if(prov) g+='<text x="'+(W-P).toFixed(1)+'" y="'+(H-3)+'" font-size="9.5" fill="#c0600a" text-anchor="end" font-weight="800">最後一點＝盤中</text>';
   return g+'</svg>';
 }
+// ═════ v1.73：短線軌跡加「名次／名次變化／位置／量比」與三種標籤 ═════
+// 她的想法：消息之前本來就在前排的板塊才有參考價值；從谷底突然竄升的消息型不一定要跟。下面的標籤門檻（前三名、10 天前前半／後半、位置 50）都是我訂的，未驗證。
+function tmVolRatio(x,k,N){
+  var d=SPYB.d[k], arr=[];
+  x.list.forEach(function(q){ var B=q.B, b=B.map[d]; if(b==null||b<N+50) return;
+    var a1=0,n1=0,a2=0,n2=0,i;
+    for(i=b-N+1;i<=b;i++){ a1+=B.v[i]; n1++; }
+    for(i=b-N-49;i<=b-N;i++){ a2+=B.v[i]; n2++; }
+    if(n1&&n2&&a2>0) arr.push((a1/n1)/(a2/n2)); });
+  return arr.length>=3?medianOf(arr):null;
+}
+function tmRankExtra(rows,k,N){
+  var kA=k-10, ago=[], lists=secLists();
+  if(kA-OFF>=N+1){ lists.forEach(function(x){ var c=shortCalc(x,kA,N); if(c) ago.push({name:c.name,rel:c.rel}); }); ago.sort(function(a,b){ return b.rel-a.rel; }); }
+  var agoRank={}; ago.forEach(function(r,i){ agoRank[r.name]=i+1; });
+  var sl={}; lists.forEach(function(x){ sl[x.s.name]=x; });
+  var WEAK=['回檔中','大幅回吐','休息中','跌後反彈'];
+  rows.forEach(function(c,i){
+    c.rk=i+1; c.rkAgo=agoRank[c.name]||null; c.nAgo=ago.length;
+    var x=sl[c.name], st=null; try{ var S2=stateAt(x,k); st=S2&&S2.st; }catch(e){ st=null; }
+    c.pos=st?posOf(st):null; c.cat=st?catOf(st):null;
+    c.vr=x?tmVolRatio(x,k,N):null;
+    c.labs=[];
+    if(c.rk<=3){
+      if(c.rkAgo!=null){ if(c.rkAgo*2<=c.nAgo) c.labs.push('老牌前排'); else c.labs.push('突然竄升'); }
+      if((c.cat&&WEAK.indexOf(c.cat)>=0)||(c.pos&&c.pos.score<50)) c.labs.push('前排但本體弱');
+    }
+  });
+}
+var TMLAB={'老牌前排':['#1f6f3a','10 天前就在前半段、現在前三名：比較像「本來就強」'],'突然竄升':['#c0600a','10 天前在後半段、現在前三名：可能是消息或短線推上來的，你認為不一定要跟'],'前排但本體弱':['#b3262e','雖然是前三名，板塊本身的位置已經回檔、休息或吐回不少']};
+function tmTopBox(rows,N,prov){
+  var top=rows.filter(function(c){ return c.rk<=3; });
+  var t='<div style="background:#eef3ff;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:14.5px;line-height:1.75"><b>前三名的來歷（'+N+' 天強度）：</b><br>';
+  t+=top.map(function(c){ return '#'+c.rk+' <b>'+c.icon+' '+c.name+'</b>　'+(c.labs.length?c.labs.map(function(l){ return '<span style="background:'+TMLAB[l][0]+';color:#fff;border-radius:5px;padding:0 6px;font-size:13px;font-weight:700">'+l+'</span>'; }).join(' '):'<span style="color:#667">10 天前沒有名次資料</span>'); }).join('<br>');
+  t+='<div style="font-size:12.5px;color:#445;margin-top:5px"><b>標籤怎麼定：</b>前三名＝現在；「10 天前前半／後半」＝10 天前同樣用 '+N+' 天強度排名，前一半算前半；「本體弱」＝板塊位置分數低於 50，或狀態是回檔中／大幅回吐／休息中／跌後反彈。這些門檻是我訂的，<b>沒驗證過</b>；「老牌前排比較有參考價值」是你的假設，還沒用歷史資料回測，量子就是一個反例要查。'+(prov?'最後一天是盤中，量比偏低是正常的。':'')+'</div></div>';
+  return t;
+}
+function tmExtraHtml(c,n){
+  var chg=(c.rkAgo!=null)?(c.rkAgo-c.rk):null;
+  var rk='名次 <b>#'+c.rk+'</b>／'+n+(c.rkAgo!=null?'（10 天前 #'+c.rkAgo+'，'+(chg>0?'<b style="color:#1f6f3a">↑'+chg+'</b>':(chg<0?'<b style="color:#b3262e">↓'+(-chg)+'</b>':'持平'))+'）':'（10 天前沒資料）');
+  var ps=c.pos?'位置 <b style="color:'+c.pos.col+'">'+c.pos.score+'</b>／100（'+c.pos.label+'）':'位置 —';
+  var vw=(c.vr==null)?'':(c.vr<0.8?'量縮':(c.vr<1.3?'量普通':'放量'));
+  var vr=(c.vr!=null)?'量比 <b>'+c.vr.toFixed(1)+'×</b>（'+vw+'）':'量比 —';
+  var lb=c.labs&&c.labs.length?'<div>'+c.labs.map(function(l){ return '<span style="background:'+TMLAB[l][0]+';color:#fff;border-radius:5px;padding:0 6px;font-size:12.5px;font-weight:700">'+l+'</span>'; }).join(' ')+' <span style="color:#445;font-size:12.5px">'+c.labs.map(function(l){ return TMLAB[l][1]; }).join('；')+'</span></div>':'';
+  return '<div style="margin-top:4px;padding-top:4px;border-top:1px dashed #d9cf95;font-size:13px;color:#334;line-height:1.7">'+rk+'　｜　'+ps+'　｜　'+vr+lb+'</div>';
+}
 function showShort(ds,N){
   var dtH=el('dt'); if(!ds||!/^\d{4}-\d{2}-\d{2}$/.test(ds)){ ds=dtH.max||SPYB.d[SPYB.d.length-1]; dtH.value=ds; }
   var k=kOf(ds), out=el('out'), S=SPYB;
   if(k-OFF<N+1){ out.innerHTML='<div class="box">這一天太早了，往前沒有足夠的資料。</div>'; return; }
   SHN=N; var prov=(k===S.d.length-1)&&isIntraday(S.d[k]); var rows=[]; secLists().forEach(function(x){ var c=shortCalc(x,k,N); if(c){ c.w=shortWords(c,N); rows.push(c); } });
   rows.sort(function(a,b){ return b.rel-a.rel; });
+  try{ tmRankExtra(rows,k,N); }catch(e){ rows.forEach(function(c,i){ c.rk=i+1; c.labs=[]; }); }
   var pc=function(v){ return (v>=0?'+':'')+(v*100).toFixed(1)+'%'; };
   var nLead=rows.filter(function(c){return c.w.lead;}).length, nReal=rows.filter(function(c){return c.w.real;}).length, nWide=rows.filter(function(c){return c.w.real&&c.br>=0.6;}).length;
   var spr=rows.length?rows[0].spr:0;
   var h='<div class="box"><div class="h">⚡ 短線軌跡<span class="sub">　（到 '+fd(S.d[k])+'，往前 '+N+' 個交易日；每個點＝一天）</span></div>'
    +'<div class="row" style="margin:6px 0">'+[5,10,15,20].map(function(n){ return '<button class="btn'+(n===N?' go':'')+'" onclick="showShort(el(\'dt\').value,'+n+')">最近 '+n+' 天</button>'; }).join('')+'<button class="btn" id="btnBack3">回到當天畫面</button></div>'
    +'<div style="background:#fff7d6;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:15.5px;line-height:1.7"><b>結論：</b>這 '+N+' 天 SPY '+pc(spr)+'；板塊裡比 SPY 強的有 <b>'+nLead+'</b> 個，但<b>真的有漲</b>的只有 <b>'+nReal+'</b> 個（其中多數成分股一起漲的 '+nWide+' 個）；其餘 '+(nLead-nReal)+' 個只是「跌得比大盤少」。</div>'+(prov?'<div style="background:#ffe9c9;border-left:5px solid #d98a1f;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:14px;font-weight:700;color:#7a4a00">⚠ 現在美股還沒收盤，最後一天（'+md(S.d[k])+'）是<b>盤中</b>數字，圖上用虛線＋空心點標出；收盤後會變，「最近加速」這類判斷先不要當真，收盤後再看一次。</div>':'')
-   +'<div style="font-size:12.5px;color:#556;margin:2px 0 6px">每列一個板塊：<b>實線＝板塊指數，虛線＝SPY</b>（第一天都＝100），小圓點＝每一天，實心點＝最後一天；綠＝領先大盤、紅＝落後。右邊寫 '+N+' 天漲跌、比 SPY 多或少多少、幾檔成分股在漲、帶頭股。依「比 SPY 強多少」排序。「比 SPY 多／少」是兩條指數的比值，不是漲幅直接相減（例：板塊 +9.5%、SPY −2.3%，比值是 12.1%，直接相減是 11.8%）；「近半段相對大盤在轉強／轉弱」是比較前半段和後半段、板塊相對 SPY 有沒有變好或變差，不等於板塊自己在漲或在跌。</div>';
+   +(rows[0]&&rows[0].rk!=null?tmTopBox(rows,N,prov):'')+'<div style="font-size:12.5px;color:#556;margin:2px 0 6px">每列一個板塊：<b>實線＝板塊指數，虛線＝SPY</b>（第一天都＝100），小圓點＝每一天，實心點＝最後一天；綠＝領先大盤、紅＝落後。右邊寫 '+N+' 天漲跌、比 SPY 多或少多少、幾檔成分股在漲、帶頭股。依「比 SPY 強多少」排序。「比 SPY 多／少」是兩條指數的比值，不是漲幅直接相減（例：板塊 +9.5%、SPY −2.3%，比值是 12.1%，直接相減是 11.8%）；「近半段相對大盤在轉強／轉弱」是比較前半段和後半段、板塊相對 SPY 有沒有變好或變差，不等於板塊自己在漲或在跌。</div>';
   rows.forEach(function(c,i){
     var col=c.w.lead?'#1f8a4a':(c.w.lag?'#c0392b':'#667');
     h+='<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:7px 4px;border-top:1px solid #e6dcae;'+(i%2?'':'background:#f6f0d6;')+'">'
@@ -832,7 +879,7 @@ function showShort(ds,N){
      +'<div style="flex:1 1 230px;font-size:13.5px;line-height:1.55"><div><b style="color:'+col+';font-size:15px">'+pc(c.ret)+'</b>　比 SPY <b style="color:'+col+'">'+(c.rel>=0?'多 ':'少 ')+Math.abs(c.rel*100).toFixed(1)+'%</b>　'+c.up+'／'+c.n+' 檔在漲</div>'
      +'<div style="color:#334">'+c.w.t+(c.w.tag?'；<b>'+c.w.tag+(prov&&c.w.tag==='近半段相對大盤在轉強'?'（含盤中最後一天）':'')+'</b>':'')+'</div>'
      +'<div style="color:#445;font-size:13px">'+(prov?(c.stk>=1&&c.stk2===0?'最後一天（盤中）上漲，前面沒有連漲':(c.stk2>=2?'前面已連漲 '+c.stk2+' 天'+(c.stk>c.stk2?'，今天盤中繼續漲':''):'前面沒有連續上漲')):(c.stk>=2?'連漲 '+c.stk+' 天':'沒有連續上漲'))+'</div>'
-     +'<div style="color:#667;font-size:12.5px">帶頭：'+c.top.map(function(o){ return o.t+' '+pc(o.r); }).join('、')+'</div></div></div>';
+     +'<div style="color:#667;font-size:12.5px">帶頭：'+c.top.map(function(o){ return o.t+' '+pc(o.r); }).join('、')+'</div>'+(c.rk!=null?tmExtraHtml(c,rows.length):'')+'</div></div>';
   });
   h+='<div style="font-size:12.5px;color:#b3262e;margin-top:8px;line-height:1.6">⚠ ①短線很吵，5～10 天的變化常是雜訊，這裡只是「觀察哪邊先動」，<b>不是買賣訊號</b>；②「領先」的門檻（比 SPY 多約 1%×√天數）、「多數」（6 成以上成分股在漲）都是我訂的，未驗證；③板塊指數是成分股<b>等權平均</b>，個股能不能買要另外看 screen／volume；④<b>最後一天如果美股還沒收盤，是盤中的數字，收盤後會變</b>（美西時間下午 1 點收盤）；⑤「近半段在加速／減弱」只比這段期間的前半與後半，天數少時不穩。</div></div>';
   out.innerHTML=h;
