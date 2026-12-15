@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v0.5</title>
+<title>投資日記 v0.6</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -93,6 +93,16 @@ header .ver{color:#c0560a;margin-left:6px}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t td,table.t th{padding:5px 6px;border-top:1px solid #1f2a4a;text-align:left}
 table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
+/* v0.6 今日結論 */
+.bl{border-radius:16px;padding:14px 16px;margin:10px 0;border:3px solid}
+.bl.stop{background:#3a1420;border-color:#ff5c7a}.bl.watch{background:#3a2c10;border-color:#ffb347}.bl.go{background:#123a2c;border-color:#2fd4a0}
+.bl .bltag{font-size:13px;font-weight:800;letter-spacing:1px}
+.bl.stop .bltag,.bl.stop .hd{color:#ff8fa5}.bl.watch .bltag,.bl.watch .hd{color:#ffcc66}.bl.go .bltag,.bl.go .hd{color:#5ff0c0}
+.bl .hd{font-size:26px;font-weight:900;line-height:1.35;margin:4px 0 8px}
+.bl ul{margin:4px 0 0 18px;padding:0;font-size:15px;line-height:1.6;color:#e8ecf5}
+.bl h3{margin:10px 0 2px;font-size:14px;color:#c9d2ea}
+.bl .pk{font-size:15px;line-height:1.6;color:#e8ecf5}
+.bl small{display:block;margin-top:8px;color:#9aa6c4;font-size:12px}
 /* v0.5 資金流向與經濟學家判讀 */
 .fr{display:grid;grid-template-columns:96px 64px 1fr;gap:8px;align-items:start;padding:7px 0;border-top:1px solid #1f2a4a;font-size:13px}
 .fr .n{font-weight:700}.fr .n small{display:block;font-weight:400;color:var(--sc);font-size:11px}
@@ -108,7 +118,7 @@ ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v0.5</span></h1></header>
+<header><h1>投資日記<span class="ver">v0.6</span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -117,7 +127,7 @@ ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
 <script src="market-diary-data.js"></script>
 <script>
 (function(){
-var APP_VERSION="v0.5";
+var APP_VERSION="v0.6";
 var DAT=window.DIARY;
 var view=document.getElementById("view");
 if(!DAT||!DAT.entries||!DAT.entries.length){
@@ -344,12 +354,23 @@ function mini(e){
 function genRead(p,n){return p<=-1?n+"明顯下跌":p<0?n+"小跌":p<1?n+"小漲":n+"明顯上漲"}
 function metCard(n,v,p,r){return '<div class="met"><small>'+n+'</small><b>'+v+'</b> <span class="'+(p<0?"dn":"up")+' rd">'+(p>0?"+":"")+p+'%</span><div class="sub">'+r+'</div></div>'}
 
+function bottomLine(e){
+  var b=e.bottomLine;if(!b)return "";
+  var lab=b.lvl==="go"?"今日結論｜有可參考的":b.lvl==="watch"?"今日結論｜只觀察、先不買":"今日結論｜今天沒有可以買的";
+  var h='<div class="bl '+(b.lvl||"stop")+'"><div class="bltag">'+lab+'</div><div class="hd">'+b.head+'</div>';
+  if(b.why&&b.why.length)h+='<h3>為什麼</h3><ul>'+b.why.map(function(x){return '<li>'+x+'</li>'}).join("")+'</ul>';
+  if(b.picks&&b.picks.length)h+='<h3>可參考的板塊與個股</h3><div class="pk">'+b.picks.map(function(x){return '<div>• <b>'+x.sec+'</b>：'+x.t+'</div>'}).join("")+'</div>';
+  else h+='<h3>可參考的板塊與個股</h3><div class="pk">今天沒有。</div>';
+  if(b.remind&&b.remind.length)h+='<h3>明天提醒</h3><ul>'+b.remind.map(function(x){return '<li>'+x+'</li>'}).join("")+'</ul>';
+  return h+'<small>這是我依各工具今天的結果整理的，門檻是我訂的、沒驗證過，不是買賣建議。</small></div>';
+}
+
 function renderDay(ds){
   var e=byDate(ds)||E[E.length-1];
   var i=E.indexOf(e);
   var nv='<div class="nav"><button '+(i<=0?"disabled":'data-go="d='+(E[i-1]||e).date+'"')+'>◀ 前一天</button><button '+(i>=E.length-1?"disabled":'data-go="d='+(E[i+1]||e).date+'"')+'>後一天 ▶</button></div>';
   document.getElementById("nav").innerHTML=nv;
-  view.innerHTML=mini(e);
+  view.innerHTML=bottomLine(e)+mini(e);
 }
 
 /* ---------- 週摘要 ---------- */
