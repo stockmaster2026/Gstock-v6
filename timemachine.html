@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.74</title>
+<title>板塊時光機 v1.75</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.74</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.75</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -78,7 +78,8 @@ var SECTORS_DEFAULT=[
   // NTAP/P 移到 AI基礎設施(它們是系統廠不是半導體, 不在 SMH); 補進上游設備與封裝
   {id:'storage',   icon:'💾', name:'儲存硬體',   etf:'SMH',  tickers:['MU','WDC','STX','SNDK','SKHY','AMKR','TER','ONTO','NTAP','P']},
   // TEM(醫療資料 AI)、HIMS(遠距醫療通路)移出 —— 不在 XBI; 補進同族基因編輯與罕病
-  {id:'biotech',   icon:'🧬', name:'生技健康',   etf:'XBI',  tickers:['CRSP','NTRA','NVAX','RXRX','BEAM','NTLA','EDIT','ALNY','VKTX','SRPT']},
+  // v1.75：改成 IBB（市值加權、大型生技為主）的前幾大成分，取代 XBI 那種小型股等權。名單依 stockanalysis.com 的 IBB 持股表（2026/10/23 前 7 大：GILD、AMGN、VRTX、REGN、MRNA、NTRA、ARGX；2026/1 表另有 ALNY、INSM、BIIB）。LLY 不在 IBB（屬大型製藥，歸 XLV），所以不放。
+  {id:'biotech',   icon:'🧬', name:'生技健康',   etf:'IBB',  note:'（IBB 前幾大成分的 10 檔等權平均，大型生技為主；不含 LLY，LLY 屬大型製藥、不在 IBB）', tickers:['GILD','AMGN','VRTX','REGN','MRNA','ALNY','NTRA','ARGX','INSM','BIIB']},
   // GLD/SLV 移除 —— 那是金屬本身不是礦股, 會把板塊分數拉成金價走勢
   {id:'metals',    icon:'💰', name:'貴金屬礦業', etf:'GDX',  tickers:['NEM','AEM','WPM','B','KGC','AU','FNV','RGLD']},
   // TSLA/TEL 移除 —— 都不在 BOTZ
@@ -117,6 +118,19 @@ var TTL=20*60*1000;
 // ── 板塊名單：跟 radar 同一份（同網域的 localStorage），讀不到就用內建預設 ──
 
 // ═══ v10.0【一次性名單搬移】P、NTAP 只留在「儲存硬體」；CRDO、ALAB 只留在「AI基礎設施」（缺的補進去）。radar 與 charts 共用同一旗標，誰先開誰做一次 ═══
+function migrateBio175(){
+  // v1.75：她的 iPad 上存的 生技健康 名單還是舊的 10 檔小型股。只有「全部都還在舊預設名單裡（沒自己加過）」才換成新名單；她自己加過的就不動。
+  try{
+    var fk='gstock_bio_mig175'; if(localStorage.getItem(fk)) return;
+    var raw=JSON.parse(localStorage.getItem(SKEY)||'null');
+    if(Array.isArray(raw)){
+      var OLD=['CRSP','NTRA','NVAX','RXRX','BEAM','NTLA','EDIT','ALNY','VKTX','SRPT'], NEW=['GILD','AMGN','VRTX','REGN','MRNA','ALNY','NTRA','ARGX','INSM','BIIB'];
+      raw.forEach(function(sec){ if(sec&&(sec.id==='biotech'||sec.name==='生技健康')){ var ts=sec.tickers||[]; if(ts.every(function(t){return OLD.indexOf(t)>=0;})){ sec.tickers=NEW.slice(); sec.etf='IBB'; } } });
+      localStorage.setItem(SKEY,JSON.stringify(raw));
+    }
+    localStorage.setItem(fk,'1');
+  }catch(e){}
+}
 function migrateNames2(){
   try{
     var fk='gstock_names_mig', done=localStorage.getItem(fk)||'';
@@ -149,7 +163,7 @@ function getSectors(){
   });
   var out=order.map(function(n){return byName[n];});
   var defByName={}; defs.forEach(function(d){defByName[d.name]=d;});
-  out.forEach(function(sec){ var d=defByName[sec.name]; if(d){ sec.id=d.id; sec.icon=d.icon; } });
+  out.forEach(function(sec){ var d=defByName[sec.name]; if(d){ sec.id=d.id; sec.icon=d.icon; if(d.note) sec.note=d.note; if(d.id==='biotech') sec.etf=d.etf; } });
   var ids={}; out.forEach(function(sec){ids[sec.id]=true;});
   defs.forEach(function(d){ if(!ids[d.id] && d.id!=='custom') out.push(d); });
   return out.filter(function(sec){ return sec.id!=='custom' || (sec.tickers&&sec.tickers.length); });
@@ -410,7 +424,7 @@ function waveState(A){
   } else if(w.i1>=NB-4&&give<0.3){
     if(bars<=10){ label='剛起步'; col='#0d8a3f'; tier='go'; }
     else if(bars<=60){ label='主升段進行中'; col='#0d8a3f'; tier='go'; }
-    else { label='進行中，偏後段'; col='#c0600a'; tier='late'; }
+    else { label='進行中，已漲一段'; col='#3f8f4a'; tier='late'; }
     if(!isMain&&label==='主升段進行中') label='後續波進行中';
     why='最近一波從 '+fd(A.dates[w.i0])+' 起漲，已走 '+bars+' 個交易日、累計 '+fmtPct(w.gain*100,0)+'，高點就在最近幾天，買盤還在推。';
   } else {
@@ -424,19 +438,19 @@ function waveState(A){
     else why=pkTxt+'已回吐 '+(below?'全部（甚至跌破這一波的起點）':'超過 7 成')+'，<b>這一波幾乎失敗</b>，若整體還在大跌中，更像一個小反彈。';
   }
   // v1.38：最近一小波「剛起步」不代表整段才剛開始。往前看 126 個交易日，從最低點算起整組已漲多少；
-  // 漲幅超過 max(25%, 自己平常一個月波動的 3 倍) 就不能叫剛起步／主升段，改成「進行中，偏後段」（25%、3 倍、126 日都是我訂的，未驗證）
+  // 漲幅超過 max(25%, 自己平常一個月波動的 3 倍) 就不能叫剛起步／主升段，改成「進行中，已漲一段」（25%、3 倍、126 日都是我訂的，未驗證）
   var Lb=Math.max(0,NB-1-126), Li=Lb; for(var li=Lb;li<NB;li++){ if(A.idx[li]<A.idx[Li]) Li=li; }
   var gainTot=now/A.idx[Li]-1, barsTot=NB-1-Li, zTot=(A.sm>0&&gainTot>0)?Math.log(1+gainTot)/A.sm:null, bigRun=gainTot>=Math.max(0.25,3*(A.sm||0));
   var totTxt='；若從 '+fd(A.dates[Li])+' 的低點算起，整組 '+barsTot+' 個交易日已漲 '+fmtPct(gainTot*100,0)+(zTot!=null?'（約是這個板塊平常一個月波動的 '+zTot.toFixed(1)+' 倍）':'');
-  if(tier==='go'&&bigRun){ var wasFresh=(label==='剛起步'); label='進行中，偏後段'; col='#c0600a'; tier='late';
-    why+=totTxt+'）。'+(barsTot>bars?'<b>最近一小波雖然才剛開始，但整段已經漲很多，不算「剛起步」，位置偏後段。</b>':(wasFresh?'<b>這是短時間的急漲：才走 '+bars+' 個交易日就已經漲了這麼多，離起漲點已經很遠，追進去不是「剛起步」的位置，算偏後段。</b>':'<b>整段已經漲很多，位置偏後段。</b>')); }
+  if(tier==='go'&&bigRun){ var wasFresh=(label==='剛起步'); label='進行中，已漲一段'; col='#3f8f4a'; tier='late';
+    why+=totTxt+'）。'+(barsTot>bars?'<b>最近一小波雖然才剛開始，但整段已經漲很多，不算「剛起步」，標成「已漲一段」。</b>':(wasFresh?'<b>這是短時間的急漲：才走 '+bars+' 個交易日就已經漲了這麼多，離起漲點已經很遠，不能算「剛起步」，標成「已漲一段」。</b>':'<b>整段已經漲很多，標成「已漲一段」。內建回測（約 2 年、同一段 AI 行情）顯示這類之後 60 天仍多半贏大盤，所以不當成「快結束」的警訊；但離起漲點已遠，追高風險自己衡量。</b>')); }
   else if((tier==='go'||tier==='late')&&gainTot>0.1&&barsTot>bars){ why+=totTxt+'）。'; }
   // v1.42：短線急拉。最近一波才走不到 15 個交易日就漲了 max(18%, 自己平常一個月波動的 1.2 倍) 以上，標「急拉（短線）」而不是「剛起步」。
   // 原因：無人機國防 5/28 起漲標「剛起步」，只撐 8 個交易日就轉成大幅回吐（18%、1.2 倍、15 日都是我訂的，只看過一個板塊兩輪，未驗證）
   var spikeTh=Math.max(0.18,1.2*(A.sm||0));
   if(tier==='go'&&bars<=15&&w.gain>=spikeTh){ label='急拉（短線）'; col='#d98a1f'; tier='late';
     why='最近一波才走 '+bars+' 個交易日就漲了 '+fmtPct(w.gain*100,0)+'（門檻 '+Math.round(spikeTh*100)+'%），這是<b>短時間急漲，不確定能不能延續</b>；這類急拉可能很快就回吐，不要當成「剛起步」的穩定起漲。'+(why.indexOf(totTxt)<0?'':''); }
-  // v1.28：跟 charts v3.16 一樣——大跌中的反彈不能標「順風」。3 個月或 1 個月跌超過 10%，原本標順風／偏後段的改標「跌後反彈中」（10% 是我訂的、沒驗證）
+  // v1.28：跟 charts v3.16 一樣——大跌中的反彈不能標「順風」。3 個月或 1 個月跌超過 10%，原本標順風／已漲一段的改標「跌後反彈中」（10% 是我訂的、沒驗證）
   var q3=NB>63?now/A.idx[NB-1-63]-1:null, q1=NB>21?now/A.idx[NB-1-21]-1:null;
   if((tier==='go'||tier==='late')&&((q3!=null&&q3<=-0.10)||(q1!=null&&q1<=-0.10))){
     label='跌後反彈中'; col='#c0600a'; tier='bounce';
@@ -447,7 +461,7 @@ function waveState(A){
 }
 function el(id){return document.getElementById(id);}
 var HN=function(){ var e=document.getElementById('hn'); return e?+e.value:126; };
-var TK='', SECS=[], SPYB=null, FULL={}, OFF=0, CATS=['剛起步','急拉（短線）','進行中','進行中（偏後段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜'];
+var TK='', SECS=[], SPYB=null, FULL={}, OFF=0, CATS=['剛起步','急拉（短線）','進行中','進行中（已漲一段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜'];
 var PRESETS=[['3/13（週五）','2026-03-13'],['4/15（週三）','2026-04-15'],['5/15（週五）','2026-05-15']];
 // v1.29：快捷按鈕可以自己調整。📍今天＋相對日期（1 週前／1 個月前／3 個月前）會自動跟著日期走；★ 是你自己存的日期，可以新增、移除（存在這台裝置的瀏覽器裡）
 var QK='tm_quick_v1';
@@ -506,7 +520,7 @@ function plainRead(r3,r1,lead,st,longUp){
   var nowW=/^休息中/.test(lb)?'休息':(/^回檔中/.test(lb)?'回檔':'大幅回吐');
   if(tr==='go'){ LT='順風'; C='#1f6f3a'; sen='現在'+(/剛起步/.test(lb)?'剛開始動':'還在漲')+'，位置在高點附近，算順風。'; }
   else if(tr==='late'&&/急拉/.test(lb)){ LT='小心'; C='#c0600a'; sen='短時間急漲：這一波才 '+st.bars+' 個交易日就漲了 '+pctA(st.last.gain)+'，不確定能不能延續；不要當成「剛起步」的穩定起漲，追的話要小、要快。'; }
-  else if(tr==='late'){ LT='小心'; C='#c0600a'; sen='強勢板塊的後段：站在高點附近，但這一波已經跑了 '+st.bars+' 個交易日、漲了 '+pctA(st.last.gain)+'，不是起漲位置；追的話要小、要快。'+(a1<0?' 最近 1 個月已轉弱。':''); }
+  else if(tr==='late'){ LT='順風'; C='#3f8f4a'; sen='已漲一段：站在高點附近，這一波已經跑了 '+st.bars+' 個交易日、漲了 '+pctA(st.last.gain)+'，不是起漲位置，追高風險自己衡量（內建回測：這類之後 60 天多半仍贏大盤，所以不當成快結束的警訊）。'+(a1<0?' 最近 1 個月已轉弱。':''); }
   else if(tr==='bounce'){ LT='小心'; C='#c0600a'; sen='高點只是最近這一小段反彈的高點；'+d3+'，'+d1+'，整體還在跌勢裡，不是順風。先觀察，等它回升後守得住、走出新的一波再說。'; }
   else if(tr==='pause'){ LT='小心'; C='#c0600a'; sen='停在高點附近整理（離高點 '+st.dayPk+' 天），'+(a1<0?'最近 1 個月跌了 '+pctA(r1)+'，':(a1>0?'最近 1 個月漲了 '+pctA(r1)+'，':''))+'還沒大幅回吐，也還沒再往上；等突破確認。'; }
   else { LT='逆風'; C='#b3262e'; sen=(longUp?PW:'過去沒特別強')+'，現在在'+nowW+'（離高點 '+st.dayPk+' 天、回吐 '+pc+'%）。'+(a1<0?'最近 1 個月還在往下。':(a1>0?'最近 1 個月反彈了 '+pctA(r1)+'，但還沒走出新的一波（要從低點漲滿 15% 才算）。':'最近 1 個月沒什麼動，在低檔橫著。'))+(longUp?'漲的是前面那段，':'')+(a1>0?'勝算較低，先觀察、不急著做。':'勝算較低，多半避開。'); }
@@ -520,7 +534,7 @@ function catOf(st){
   if(l.indexOf('跌後反彈')===0) return '跌後反彈';
   if(l.indexOf('急拉')===0) return '急拉（短線）';
   if(l.indexOf('剛起步')===0) return '剛起步';
-  if(l.indexOf('偏後段')>=0) return '進行中（偏後段）';
+  if(l.indexOf('已漲一段')>=0||l.indexOf('已漲一段')>=0) return '進行中（已漲一段）';
   if(l.indexOf('進行中')>=0) return '進行中';
   if(l.indexOf('高點附近')===0) return '暫停';
   if(l.indexOf('回檔中')===0) return '回檔中';
@@ -548,8 +562,8 @@ function f0(v){ return v==null?'—':fmtPct(v*100,0); }
 function med(a){ a=a.slice().sort(function(x,y){return x-y;}); var m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; }
 function mean(a){ var t=0; a.forEach(function(x){t+=x;}); return a.length?t/a.length:0; }
 function md(d){ var p=d.split('-'); return (+p[1])+'/'+(+p[2]); }
-var CATC={'剛起步':'#46b86a','急拉（短線）':'#d98a1f','進行中':'#1f6f3a','進行中（偏後段）':'#c0600a','暫停':'#e0a040','回檔中':'#d9534f','大幅回吐':'#b3262e','休息中':'#8a5a00','跌後反彈':'#e07b39','沒動靜':'#c9ced6'};
-var GOC={'剛起步':1,'急拉（短線）':1,'進行中':1,'進行中（偏後段）':1,'暫停':1};
+var CATC={'剛起步':'#46b86a','急拉（短線）':'#d98a1f','進行中':'#1f6f3a','進行中（已漲一段）':'#3f8f4a','暫停':'#e0a040','回檔中':'#d9534f','大幅回吐':'#b3262e','休息中':'#8a5a00','跌後反彈':'#e07b39','沒動靜':'#c9ced6'};
+var GOC={'剛起步':1,'急拉（短線）':1,'進行中':1,'進行中（已漲一段）':1,'暫停':1};
 function kOf(ds){ var S=SPYB,k=-1; for(var i=0;i<S.d.length;i++){ if(S.d[i]<=ds) k=i; else break; } return k; }
 function histOf(x,k1,n){
   var k0=Math.max(119,OFF,k1-n+1), seg=[];
@@ -557,7 +571,7 @@ function histOf(x,k1,n){
   for(var i=1;i<seg.length;){ if(seg[i].k1-seg[i].k0+1<3){ seg[i-1].k1=seg[i].k1; seg.splice(i,1); if(i<seg.length&&seg[i].c===seg[i-1].c){ seg[i-1].k1=seg[i].k1; seg.splice(i,1); } } else i++; }
   return {segs:seg,k0:k0,k1:k1,name:x.s.name};
 }
-function chipLeg(){ var ks=['剛起步','急拉（短線）','進行中','進行中（偏後段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜']; return '<div style="display:flex;flex-wrap:wrap;gap:3px 9px;font-size:11.5px;color:#445;margin:2px 0 4px">'+ks.map(function(k){ return '<span style="white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+CATC[k]+';vertical-align:-1px;margin-right:3px"></span>'+k+'</span>'; }).join('')+'<span style="color:#778">（顏色＝位階狀態；漲跌看色塊裡的 ▲▼）</span></div>'; }
+function chipLeg(){ var ks=['剛起步','急拉（短線）','進行中','進行中（已漲一段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜']; return '<div style="display:flex;flex-wrap:wrap;gap:3px 9px;font-size:11.5px;color:#445;margin:2px 0 4px">'+ks.map(function(k){ return '<span style="white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+CATC[k]+';vertical-align:-1px;margin-right:3px"></span>'+k+'</span>'; }).join('')+'<span style="color:#778">（顏色＝位階狀態；漲跌看色塊裡的 ▲▼）</span></div>'; }
 function histCard(title,H,note){
   var IX=FULL[H.name]||[], ix=function(k){ var v=IX[k-OFF]; return v==null?null:v; };
   var S=SPYB, segs=H.segs, tot=H.k1-H.k0+1, last=segs[segs.length-1], lastDays=last.k1-last.k0+1;
@@ -568,7 +582,7 @@ function histCard(title,H,note){
     var ar=ch==null?'':(ch>=0?'▲ ':'▼ ')+(ch>=0?'+':'')+Math.round(ch*100)+'%';
     // v1.23：字縮小；日期下面加「N 個交易日」；每一段都可以點（手機沒有滑鼠提示），點了在下面顯示完整資料
     var tip=s.c+'｜'+md(S.d[s.k0])+'–'+md(S.d[s.k1])+'｜'+d+' 個交易日'+(ch!=null?'｜板塊指數 '+(ch>=0?'+':'')+Math.round(ch*100)+'%':'');
-    var ln=[]; if(w>=0.12) ln.push('<span style="font-size:10.5px">'+s.c.replace('（偏後段）','·後段')+'</span>'); if(w>=0.075){ ln.push('<span style="font-size:9.5px;font-weight:700">'+md(S.d[s.k0])+'–'+md(S.d[s.k1])+'</span>'); ln.push('<span style="font-size:9.5px;font-weight:700">'+d+' 個交易日</span>'); } if(w>=0.03&&ar) ln.push('<span style="font-size:12px">'+ar+'</span>');
+    var ln=[]; if(w>=0.12) ln.push('<span style="font-size:10.5px">'+s.c.replace('（已漲一段）','·已漲一段')+'</span>'); if(w>=0.075){ ln.push('<span style="font-size:9.5px;font-weight:700">'+md(S.d[s.k0])+'–'+md(S.d[s.k1])+'</span>'); ln.push('<span style="font-size:9.5px;font-weight:700">'+d+' 個交易日</span>'); } if(w>=0.03&&ar) ln.push('<span style="font-size:12px">'+ar+'</span>');
     return '<div data-tip="'+tip+'" onclick="var b=this.parentNode.parentNode.querySelector(\'.segInfo\'); if(b) b.textContent=this.getAttribute(\'data-tip\');" title="'+tip+'" style="cursor:pointer;flex:'+d+';background:'+CATC[s.c]+';color:#fff;font-size:10.5px;font-weight:800;line-height:1.3;text-align:center;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;border-right:1px solid rgba(255,255,255,.6)">'+ln.join('<br>')+'</div>'; }).join('')+'</div>';
   var axis='<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#778"><span>'+md(S.d[H.k0])+'</span><span>'+md(S.d[H.k1])+'</span></div><div class="segInfo" style="margin:3px 0 2px;padding:4px 8px;background:#fff7d6;border-radius:6px;font-size:13px;font-weight:700;color:#553;min-height:22px">👆 點上面的色塊，這裡會顯示那一段的狀態、日期、交易日數和板塊漲跌</div>';
   var runs=[], cur=null;
@@ -643,7 +657,7 @@ function histCard(title,H,note){
 }
 function stayCard(A){
   if(A.length<8) return '';
-  var order=['剛起步','急拉（短線）','進行中','進行中（偏後段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜'], rows='';
+  var order=['剛起步','急拉（短線）','進行中','進行中（已漲一段）','暫停','回檔中','大幅回吐','休息中','跌後反彈','沒動靜'], rows='';
   order.forEach(function(c){ var ds=A.filter(function(x){return x.c===c;}).map(function(x){return x.d;}); if(ds.length<3) return;
     var sh=ds.filter(function(d){return d<=5;}).length;
     rows+='<tr><td style="padding:2px 6px;color:'+CATC[c]+';font-weight:800">'+c+'</td><td style="padding:2px 6px;text-align:right"><b>'+med(ds)+'</b> 天</td><td style="padding:2px 6px;text-align:right">'+Math.round(sh/ds.length*100)+'%</td><td style="padding:2px 6px;text-align:right;color:#778">'+ds.length+' 段</td></tr>'; });
@@ -659,7 +673,7 @@ function histInto(box,items,k1,n,done){
     setTimeout(function(){ var it=items[i], Hh=histOf(it.x,k1,n); Hh.segs.forEach(function(sg,j){ if(j>0&&j<Hh.segs.length-1) ALLSEGS.push({c:sg.c,d:sg.k1-sg.k0+1}); }); LASTH.push({title:it.title,H:Hh}); html.push(histCard(it.title,Hh,it.note)); i++; step(); },15);
   })();
 }
-var HIST_LEGEND='<div class="sub">每條是一個板塊（或一檔股票），從左到右是時間，顏色是當時的位階：<b style="color:#1f6f3a">綠＝順風</b>（剛起步／進行中）、<b style="color:#c0600a">橘＝小心</b>（急拉／偏後段／高點附近暫停／跌後反彈）、<b style="color:#b3262e">紅褐＝逆風</b>（回檔／大幅回吐／休息中）、灰＝沒動靜。每一格上面寫：狀態、起訖日、板塊指數在那一段漲跌多少（▲漲／▼跌）。太窄的格子只寫百分比，點一下或停一下可看完整（太窄的連百分比也放不下）。少於 3 天的短暫變化會併進前一段。位階用的仍是我訂的 15% 等規則，沒有驗證。</div>';
+var HIST_LEGEND='<div class="sub">每條是一個板塊（或一檔股票），從左到右是時間，顏色是當時的位階：<b style="color:#1f6f3a">綠＝順風</b>（剛起步／進行中／進行中已漲一段）、<b style="color:#c0600a">橘＝小心</b>（急拉／高點附近暫停／跌後反彈）、<b style="color:#b3262e">紅褐＝逆風</b>（回檔／大幅回吐／休息中）、灰＝沒動靜。每一格上面寫：狀態、起訖日、板塊指數在那一段漲跌多少（▲漲／▼跌）。太窄的格子只寫百分比，點一下或停一下可看完整（太窄的連百分比也放不下）。少於 3 天的短暫變化會併進前一段。位階用的仍是我訂的 15% 等規則，沒有驗證。</div>';
 function showHist(ds){
   var dtH=el('dt'); if(!ds||!/^\d{4}-\d{2}-\d{2}$/.test(ds)){ ds=dtH.max||SPYB.d[SPYB.d.length-1]; dtH.value=ds; }
   var k=kOf(ds), out=el('out');
@@ -724,7 +738,7 @@ function buildOverview(box){
       if(!isS) r.L.forEach(function(l){ if(l.up&&l.i0>1) g+='<circle cx="'+X(l.i0).toFixed(1)+'" cy="'+Y(r.xs[l.i0]).toFixed(1)+'" r="3.4" fill="#1f6f3a" stroke="#fff" stroke-width="1.2"/>'; });
       var nm=r.title.replace(/^\S+\s/,''), ic=r.title.split(' ')[0];
       g+='<text x="3" y="'+(y0+13)+'" font-size="11.5" font-weight="800" fill="#223">'+ic+' '+nm+'</text>';
-      if(!isS&&r.phase) g+='<text x="4" y="'+(y0+24)+'" font-size="9.5" font-weight="800" fill="'+CATC[r.phase]+'">'+r.phase.replace('（偏後段）','·後段')+'</text>';
+      if(!isS&&r.phase) g+='<text x="4" y="'+(y0+24)+'" font-size="9.5" font-weight="800" fill="'+CATC[r.phase]+'">'+r.phase.replace('（已漲一段）','·已漲一段')+'</text>';
 
       g+='<text x="'+(W-2)+'" y="'+(y0+h/2+5)+'" text-anchor="end" font-size="10.5" font-weight="800" fill="'+(r.dd<-0.3?'#b3262e':'#556')+'">'+(r.dd>=-0.005?'高點':Math.round(r.dd*100)+'%')+'</text></g>';
     });
@@ -1027,20 +1041,20 @@ function ckBacktest(kNow){
 }
 
 // ═════ v1.30：板塊週期表（每個板塊在 6 個月前／3 個月前／1 個月前／今天各是什麼狀態；底下畫「強勢階段板塊數」隨時間怎麼變）═════
-// ⚠ 狀態分類和門檻（15%、回吐 3／7 成、10／60 日）都是我訂的參考範圍，未經驗證；「強勢階段」＝剛起步／進行中／進行中偏後段／高點附近暫停。
+// ⚠ 狀態分類和門檻（15%、回吐 3／7 成、10／60 日）都是我訂的參考範圍，未經驗證；「強勢階段」＝剛起步／進行中／進行中已漲一段／高點附近暫停。
 function isGoCat(c){ return !!GOC[c]; }
-function cycChip(c){ return '<span style="display:inline-block;background:'+(CATC[c]||'#999')+';color:#fff;font-weight:800;font-size:12.5px;padding:3px 7px;border-radius:5px;white-space:nowrap">'+(c||'—').replace('（偏後段）','·後段')+'</span>'; }
+function cycChip(c){ return '<span style="display:inline-block;background:'+(CATC[c]||'#999')+';color:#fff;font-weight:800;font-size:12.5px;padding:3px 7px;border-radius:5px;white-space:nowrap">'+(c||'—').replace('（已漲一段）','·已漲一段')+'</span>'; }
 function cycPath(cats){ // cats：由舊到新，null＝那天資料不夠
   var v=cats.filter(function(c){return c;}); if(v.length<2) return {t:'資料不夠，看不出路徑',c:'#667'};
   var now=v[v.length-1], before=v.slice(0,-1), anyGo=before.some(isGoCat), allGo=before.every(isGoCat);
-  if(isGoCat(now)&&allGo) return {t:'一路都在強勢階段（持續很久，要留意是不是偏後段）',c:'#c0600a'};
+  if(isGoCat(now)&&allGo) return {t:'一路都在強勢階段（持續很久；回測顯示「已漲一段」不等於快結束，但追高風險要自己看）',c:'#c0600a'};
   if(isGoCat(now)) return {t:'新冒出來的強勢：之前不是強勢，現在進來了',c:'#1f6f3a'};
   if(anyGo) return {t:'曾經強過，現在已經退下來了',c:'#b3262e'};
   return {t:'這段期間都沒有強過',c:'#667'};
 }
 // v1.31：板塊週期表改成「圖」——①甜甜圈：四個時間點，順風／小心／逆風各幾個 ②堆疊柱：整個市場的組成怎麼隨時間變（疊 SPY 線）③色塊熱圖：每個板塊一條橫帶，依「何時轉強」排序，看輪動順序 ④原本的表收進「看每個板塊的明細」
 var CLS_COL={'順風':'#2e9e56','小心':'#e08a2a','逆風':'#b8504a','沒動靜':'#c9ccd3'};
-function clsOf(c){ if(c==='剛起步'||c==='進行中') return '順風'; if(c==='急拉（短線）'||c==='進行中（偏後段）'||c==='暫停'||c==='跌後反彈') return '小心'; if(c==='回檔中'||c==='大幅回吐'||c==='休息中') return '逆風'; return '沒動靜'; }
+function clsOf(c){ if(c==='剛起步'||c==='進行中'||c==='進行中（已漲一段）') return '順風'; if(c==='急拉（短線）'||c==='暫停'||c==='跌後反彈') return '小心'; if(c==='回檔中'||c==='大幅回吐'||c==='休息中') return '逆風'; return '沒動靜'; }
 function donutSvg(cl,title,sub){
   var order=['順風','小心','逆風','沒動靜'], tot=0; order.forEach(function(k){ tot+=cl[k]||0; }); if(!tot) return '';
   var R=38,C=2*Math.PI*R, off=0, segs='';
@@ -1081,7 +1095,7 @@ function showCycle(ds){
 }
 // v1.35：山形圖。左谷底→起步→爬坡→山頂→下山→右谷底。下山的位置＝這一波回吐多少（0%＝山頂、100%＝谷底）；山頂／爬坡只按階段分類大概放
 function mtnX(c,give){
-  if(c==='剛起步') return 0.10; if(c==='進行中') return 0.28; if(c==='進行中（偏後段）') return 0.42; if(c==='急拉（短線）') return 0.20;
+  if(c==='剛起步') return 0.10; if(c==='進行中') return 0.28; if(c==='進行中（已漲一段）') return 0.42; if(c==='急拉（短線）') return 0.20;
   if(c==='跌後反彈') return 0.90; if(c==='沒動靜') return 0.03;
   var g=(give==null)?0.85:Math.max(0,Math.min(1,give)); return 0.5+0.5*g;
 }
@@ -1089,7 +1103,7 @@ function mtnX(c,give){
 // 一條實線從「1 個月前」（空心圈）畫到「現在」（箭頭）；綠＝往強走、紅＝往弱走、灰＝幾乎沒動。列與列不重疊，所以谷底擠很多板塊也看得清楚。
 function movePlotSvg(items){
   var W=720,PL=124,PR=235,PW=W-PL-PR,RH=38,top=30,xAt=function(x){ return PL+x*PW; };
-  var sh=function(c){ return (c||'').replace('（偏後段）','·後段').replace('（短線）','').replace('跌後反彈','反彈'); };
+  var sh=function(c){ return (c||'').replace('（已漲一段）','·已漲一段').replace('（短線）','').replace('跌後反彈','反彈'); };
   var rows=items.filter(function(m){ return m.gx!=null; }).map(function(m){ return {m:m,d:m.x-m.gx}; });
   rows.sort(function(a,b){ return a.d-b.d; });
   var H=top+rows.length*RH+8, T=0.02;
@@ -1135,8 +1149,8 @@ function mountainSvg(items){
    +'<polyline fill="none" stroke="#8a7a33" stroke-width="2.5" points="'+pts.join(' ')+'"/>';
   [[0.1,'起步'],[0.28,'爬坡'],[0.5,'山頂'],[0.7,'下山'],[0.92,'谷底']].forEach(function(z){ svg+='<text x="'+xAt(z[0]).toFixed(1)+'" y="'+(base+17)+'" font-size="12.5" font-weight="800" fill="#6b5d1f" text-anchor="middle">'+z[1]+'</text>'; });
   svg+='<text x="'+xAt(0.7).toFixed(1)+'" y="'+(base+31)+'" font-size="10.5" fill="#8a7a33" text-anchor="middle">（回吐越多越靠右）</text>';
-  svg+='<text x="'+PL+'" y="'+(base+49)+'" font-size="12" font-weight="800" fill="#1f8a4a">← 往左＝轉強</text><text x="'+(PL+PW)+'" y="'+(base+49)+'" font-size="12" font-weight="800" fill="#c0392b" text-anchor="end">往右＝轉弱 →</text>';
-  svg+='<text x="'+(W/2)+'" y="'+(base+65)+'" font-size="10.5" fill="#667" text-anchor="middle">位置是依「階段」放的，不是股價高低；圓點裡的數字＝上面名字前的編號；只有近 1 週變動明顯的才畫箭頭（綠＝往轉強、紅＝往轉弱，空心圈＝1 週前）</text>';
+  svg+='<text x="'+PL+'" y="'+(base+49)+'" font-size="12" font-weight="800" fill="#1f8a4a">← 這一波還比較早期</text><text x="'+(PL+PW)+'" y="'+(base+49)+'" font-size="12" font-weight="800" fill="#c0392b" text-anchor="end">這一波走得後面／已回吐多 →</text>';
+  svg+='<text x="'+(W/2)+'" y="'+(base+65)+'" font-size="10.5" fill="#667" text-anchor="middle">位置是依「這一波走到哪」放的（左＝比較早期、右＝走得後面或已回吐多），不是強弱排名，也不是股價高低；強弱請看名字後面的「3月」漲幅和「強度」（100＝在這一波高點、0＝整波回吐光）；圓點裡的數字＝上面名字前的編號；只有近 1 週變動明顯的才畫箭頭（綠＝往轉強、紅＝往轉弱，空心圈＝1 週前）</text>';
   svg+='<text x="'+(W/2)+'" y="'+(base+81)+'" font-size="10.5" fill="#667" text-anchor="middle">名字後面的 ▲▼＝今天這個板塊實際漲跌（綠＝漲、紅＝跌，灰＝±0.3% 內；跟名字本身的顏色［階段色］無關），「5日」＝近 5 個交易日（灰＝±0.5% 內），「⚠回落」＝近幾天從高點掉得比它平常的波動大；盤中為盤中數字</text>';
   var mvSet={}; items.filter(function(m){ return m.x5!=null&&Math.abs(m.x5-m.x)>=0.06; }).sort(function(a,b){ return Math.abs(b.x5-b.x)-Math.abs(a.x5-a.x); }).slice(0,6).forEach(function(m){ mvSet[m.name]=1; });
   var sorted=items.slice().sort(function(a,b){ return a.x-b.x; }), prev=-99, arrows='', lines='', dots='', labs='';
@@ -1150,6 +1164,8 @@ function mountainSvg(items){
       tail+='<tspan fill="'+u1+'" font-size="11"> '+a1+(m.d1>=0?'+':'')+(m.d1*100).toFixed(1)+'%</tspan>'; tw+=62; }
     if(m.d5!=null){ var u5=m.d5>=0.005?'#1f8a4a':(m.d5<=-0.005?'#c0392b':'#888'), a5=m.d5>=0.005?'▲':(m.d5<=-0.005?'▼':'■');
       tail+='<tspan fill="'+u5+'" font-size="10"> 5日'+a5+'</tspan>'; tw+=38; }
+    if(m.r3!=null){ tail+='<tspan fill="#445" font-size="10"> 3月'+(m.r3>=0?'+':'')+Math.round(m.r3*100)+'%</tspan>'; tw+=50; }
+    if(m.give!=null){ tail+='<tspan fill="#445" font-size="10"> 強度'+posScore(m.give)+'</tspan>'; tw+=42; }
     if(m.rd){ tail+='<tspan fill="#c0392b" font-size="10"> ⚠回落</tspan>'; tw+=40; }
     var lw=(m.name.length*12.5)+22+tw+(mvSet[m.name]?16:0), toRight=(cx+4+lw>W-4), lx=toRight?(cx-4):(cx+4);
     labs+='<text x="'+lx.toFixed(1)+'" y="'+(ry+11)+'" font-size="11.5" font-weight="800" fill="'+m.col+'" text-anchor="'+(toRight?'end':'start')+'" style="paint-order:stroke;stroke:#faf4dc;stroke-width:3px;stroke-linejoin:round">'+(mvSet[m.name]?(m.x<m.x5?'⬅ ':'➡ '):'')+'<tspan font-weight="900">'+(r+1)+'.</tspan> '+m.icon+' '+m.name+tail+'</text>';
@@ -1293,7 +1309,7 @@ function drawCycle2(lists,ks,M,S,k){
   var spyJ=0; ks.forEach(function(kk,j){ if(S.c[kk]>S.c[ks[spyJ]]) spyJ=j; });
   var nowStrong=strong[last], pk=strong[pkJ];
   // v1.32：標題直接寫「現在還在強勢階段的板塊」和它的狀態；高峰數量只放在下面的白話讀法
-  var nowList=[]; lists.forEach(function(x,si){ var c=M[si][last]; if(isGoCat(c)) nowList.push(x.s.icon+' '+x.s.name+'（'+c.replace('（偏後段）','·後段')+'）'); });
+  var nowList=[]; lists.forEach(function(x,si){ var c=M[si][last]; if(isGoCat(c)) nowList.push(x.s.icon+' '+x.s.name+'（'+c.replace('（已漲一段）','·已漲一段')+'）'); });
   var vc, vt, nm=nowList.length?nowList.join('、'):'';
   if(!nowStrong){ vc='#b3262e'; vt='🔴 現在沒有任何板塊在強勢階段'; }
   else if(nowStrong<=Math.ceil(pk/3)){ vc='#b3262e'; vt='🔴 現在強勢階段只有 '+nowStrong+' 個：'+nm; }
@@ -1325,7 +1341,7 @@ function drawCycle2(lists,ks,M,S,k){
    +'<br>• <b>輪動順序（熱圖由上到下）：</b>'+(first0.length?'一開始（'+md(S.d[ks[0]])+'）就已經強的：'+first0.join('、')+'。':'')+(later.length?'之後依序轉強：'+later.join(' → ')+'。':'')+(never.length?'整段期間都沒進入強勢：'+never.join('、')+'。':'')
    +'<br>• <b>現在還在強勢階段：</b>'+(stillNow.length?stillNow.join('、'):'沒有')+'。'
    +'<br><span style="color:#b3262e">⚠ 這是這一段期間的一次經驗，<b>不能因此說「強勢板塊變少就一定領先大盤轉弱」</b>，要多幾次行情才看得出規律；狀態分類與門檻（15%、回吐 3／7 成、10／60 日）都是我訂的，未驗證。</span></div>';
-  var leg='<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin:4px 0">'+['順風','小心','逆風','沒動靜'].map(function(c){ return '<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+CLS_COL[c]+';vertical-align:-2px;margin-right:4px"></span>'+c+({'順風':'（剛起步／進行中）','小心':'（急拉／偏後段／暫停／跌後反彈）','逆風':'（回檔／大幅回吐／休息中）','沒動靜':''}[c])+'</span>'; }).join('')+'</div>';
+  var leg='<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin:4px 0">'+['順風','小心','逆風','沒動靜'].map(function(c){ return '<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+CLS_COL[c]+';vertical-align:-2px;margin-right:4px"></span>'+c+({'順風':'（剛起步／進行中／已漲一段）','小心':'（急拉／暫停／跌後反彈）','逆風':'（回檔／大幅回吐／休息中）','沒動靜':''}[c])+'</span>'; }).join('')+'</div>';
   // ── ④ 原本的明細表 ──
   var cols=[['6 個月前',126],['3 個月前',63],['1 個月前',21],['這一天',0]].map(function(c){ var j=idxAt(c[1]); return {n:c[0],j:j}; });
   var rows=meta.map(function(m){ var cats=cols.map(function(c){ return c.j==null?null:M[m.si][c.j]; }); var st=stateAt(m.x,k).st, wtxt='—';
@@ -1346,7 +1362,7 @@ function drawCycle2(lists,ks,M,S,k){
   SECNAMES=lists.map(function(x){ return x.s.name; });
   var j1=idxAt(21), j5=idxAt(5), mi=[];
   lists.forEach(function(x,si){ var c=M[si][last], f=CYCF[si][last]; var it={name:x.s.name,icon:x.s.icon,x:mtnX(c,f&&f.give),col:CLS_COL[clsOf(c)],c:c,give:f?f.give:null,f:f,sx:x};
-    (function(){ var IXn=FULL[x.s.name]||[], v0=IXn[k-OFF], v1=IXn[k-1-OFF], v5=IXn[k-5-OFF]; it.d1=(v0>0&&v1>0)?v0/v1-1:null; it.d5=(v0>0&&v5>0)?v0/v5-1:null; it.rd=recentDrop(x.s.name,k); })();
+    (function(){ var IXn=FULL[x.s.name]||[], v0=IXn[k-OFF], v1=IXn[k-1-OFF], v5=IXn[k-5-OFF], v63=IXn[k-63-OFF]; it.r3=(v0>0&&v63>0)?v0/v63-1:null; it.d1=(v0>0&&v1>0)?v0/v1-1:null; it.d5=(v0>0&&v5>0)?v0/v5-1:null; it.rd=recentDrop(x.s.name,k); })();
     if(j1!=null){ var c0=M[si][j1], f0_=CYCF[si][j1]; it.gx=mtnX(c0,f0_&&f0_.give); it.c0=c0; }
     if(j5!=null){ var c5=M[si][j5], f5=CYCF[si][j5]; it.x5=mtnX(c5,f5&&f5.give); it.c5=c5; it.g5=f5?f5.give:null; } mi.push(it); });
   // v1.66：把「今天」每個板塊的狀態存起來（同網域 localStorage），個股決策樹 v2 讀它來做「板塊順風檢查」。只存最新一天，選過去日期不存。
@@ -1359,13 +1375,13 @@ function drawCycle2(lists,ks,M,S,k){
     if(AUTO_DATE) _put('gstock_sector_state_asof_v1',null,AUTO_DATE); }catch(e){}
   var gTop=mi.filter(function(m){return isGoCat(m.c);}), gShallow=mi.filter(function(m){return !isGoCat(m.c)&&m.give!=null&&m.give<0.5&&m.c!=='沒動靜';}), gDeep=mi.filter(function(m){return gTop.indexOf(m)<0&&gShallow.indexOf(m)<0;});
   var fresh=mi.filter(function(m){return m.c==='剛起步'||m.c==='急拉（短線）';});
-  // v1.41：「剛起步」是板塊平均。把這個板塊裡每一檔從同一個低點算起漲多少列出來，看漲幅是不是集中在少數幾檔（領頭股可能已經偏後段）
+  // v1.41：「剛起步」是板塊平均。把這個板塊裡每一檔從同一個低點算起漲多少列出來，看漲幅是不是集中在少數幾檔（領頭股可能已經已漲一段）
   var leadTxt=function(m){
     try{ var q=m.f&&m.f.st; if(!q||!q.lowD||!m.sx||!m.sx.list) return ''; var endD=S.d[k], g=[];
       m.sx.list.forEach(function(sk){ var B=sk.B; if(!B||!B.map) return; var a=B.map[q.lowD], b=B.map[endD]; if(a!=null&&b!=null&&B.c[a]>0) g.push({t:sk.t,v:B.c[b]/B.c[a]-1}); });
       if(g.length<3) return ''; g.sort(function(a,b){return b.v-a.v;});
       var mv=med(g.map(function(o){return o.v;})), t2=(g[0].v+g[1].v)/2, conc=t2>=Math.max(0.4,2.5*Math.max(mv,0.02));
-      return '<br>　　↳ 同一段期間各檔漲幅：領頭 '+g.slice(0,3).map(function(o){return o.t+' '+fmtPct(o.v*100,0);}).join('、')+'；中位數 '+fmtPct(mv*100,0)+'（共 '+g.length+' 檔）'+(conc?'。<b style="color:#b3262e">漲幅集中在少數幾檔：板塊平均才剛起步，但領頭這幾檔已經漲很多，位置可能偏後段，不要把「板塊剛起步」當成「這幾檔剛起步」。</b>':'。漲幅沒有特別集中。');
+      return '<br>　　↳ 同一段期間各檔漲幅：領頭 '+g.slice(0,3).map(function(o){return o.t+' '+fmtPct(o.v*100,0);}).join('、')+'；中位數 '+fmtPct(mv*100,0)+'（共 '+g.length+' 檔）'+(conc?'。<b style="color:#b3262e">漲幅集中在少數幾檔：板塊平均才剛起步，但領頭這幾檔已經漲很多，不要把「板塊剛起步」當成「這幾檔剛起步」。</b>':'。漲幅沒有特別集中。');
     }catch(e){ return ''; }
   };
   // v1.42：集中度檢查，強勢階段的板塊若漲幅集中在少數幾檔，名字後面加 ⚠（門檻是我訂的，未驗證）
@@ -1376,17 +1392,29 @@ function drawCycle2(lists,ks,M,S,k){
     }catch(e){ return false; } };
   mi.forEach(function(m){ if(isGoCat(m.c)&&concOf(m)){ m.name+=' ⚠'; m.conc=true; } });
   var nmj=function(a){ return a.length?a.map(function(m){return m.name;}).join('、'):'沒有'; };
-  var movers=mi.filter(function(m){ return m.x5!=null&&Math.abs(m.x-m.x5)>=0.06; }).sort(function(a,b){ return Math.abs(b.x-b.x5)-Math.abs(a.x-a.x5); }).slice(0,6);
-  var mvHtml='<div style="background:#fff7d6;border-radius:8px;padding:8px 12px;margin:6px 0"><div style="font-size:15px;font-weight:800;color:#553">最近約 1 週位置變動比較明顯的板塊（往左＝轉強、往右＝轉弱）</div>'
-    +(movers.length?movers.map(function(m){ var d=m.x-m.x5, up=d<0, why=(m.c5&&m.c5!==m.c)?(m.c5.replace('（偏後段）','·後段')+' → '+m.c.replace('（偏後段）','·後段')):((m.g5!=null&&m.give!=null)?('回吐 '+Math.round(m.g5*100)+'% → '+Math.round(m.give*100)+'%'):'');
-      return '<div style="font-size:18px;font-weight:800;line-height:1.7;color:'+(up?'#1f6f3a':'#b3262e')+'">'+m.icon+' '+m.name+'　'+(up?'← 往強走':'往弱走 →')+'<span style="font-size:13px;font-weight:600;color:#556">　'+why+'</span></div>'; }).join('')
+  var _rankOf=function(arr,key){ var v=arr.filter(function(x){return x[key]!=null;}).sort(function(p,q){return p[key]-q[key];}); return function(m){ if(m[key]==null) return null; return v.indexOf(m)+1; }; };
+  var _rkNow=_rankOf(mi,'give'), _rkN=mi.filter(function(m){return m.give!=null;}).length;
+  var _posOf=function(m){ var g=m.give; if(g==null) return {t:'位置資料不足',lv:9}; var gp=Math.round(g*100);
+    if(g<0.3) return {t:'強，靠近高點（回吐只剩 '+gp+'%）',lv:0};
+    if(g<0.5) return {t:'中間偏強，合理回檔（回吐 '+gp+'%）',lv:1};
+    if(g<0.7) return {t:'偏深，還在修復（回吐 '+gp+'%）',lv:2};
+    return {t:'還在深處（回吐 '+gp+'%）',lv:3}; };
+  var movers=mi.filter(function(m){ return m.x5!=null&&Math.abs(m.x-m.x5)>=0.06; }).sort(function(a,b){ return (a.give==null?9:a.give)-(b.give==null?9:b.give); }).slice(0,8);
+  var mvHtml='<div style="background:#fff7d6;border-radius:8px;padding:8px 12px;margin:6px 0"><div style="font-size:15px;font-weight:800;color:#553">最近約 1 週位置變動比較明顯的板塊（先看現在在哪，再看方向）</div>'
+    +(movers.length?movers.map(function(m){ var up=m.x<m.x5, ps=_posOf(m), rk=_rkNow(m), col, dirTxt;
+      if(up&&ps.lv<=1){ col='#1f6f3a'; dirTxt='往強走（真的偏強）'; }
+      else if(up){ col='#c0600a'; dirTxt='只是反彈，還在深處，還不能算轉強'; }
+      else { col='#b3262e'; dirTxt='往弱走'; }
+      var why=(m.c5&&m.c5!==m.c)?(m.c5.replace('（已漲一段）','·已漲一段')+' → '+m.c.replace('（已漲一段）','·已漲一段')):((m.g5!=null&&m.give!=null)?('回吐 '+Math.round(m.g5*100)+'% → '+Math.round(m.give*100)+'%'):'');
+      return '<div style="font-size:16px;font-weight:800;line-height:1.6;color:'+col+';padding:2px 0">'+m.icon+' '+m.name+'<span style="font-size:14px">　'+(rk?'第 '+rk+'／'+_rkN+' 名，':'')+ps.t+'；'+dirTxt+'</span><span style="font-size:12.5px;font-weight:600;color:#556">　（'+why+'）</span></div>'; }).join('')
       :'<div style="font-size:15px;color:#556;margin-top:3px">最近約 1 週沒有板塊的位置明顯變動，不用特別盯。</div>')
-    +'<div style="font-size:12px;color:#b3262e;margin-top:3px">⚠ 「明顯」的門檻（山上位置變動約 1 成以上）是我訂的，未驗證；往左是「回吐變少／反彈」，不等於新一輪上漲已確立。沒列出的板塊代表變化小，先忽略。</div></div>';
+    +'<div style="font-size:12.5px;color:#334;margin-top:4px"><b>回吐是怎麼算的：</b>跟「這一波」的起漲低點到高點比，不是跟一個月前比；0%＝在高點，100%＝回到（或跌破）起漲低點。名次是依回吐由少到多排。</div>'
+    +'<div style="font-size:12px;color:#b3262e;margin-top:3px">⚠ 「明顯」的門檻（位置變動約 1 成以上）、強／中間／深的分段（回吐 3／5／7 成）都是我訂的，未驗證；綠色＝真的偏強，橘色＝反彈但還在深處，不等於新一輪上漲已確立。沒列出的板塊代表變化小，先忽略。</div></div>';
   var mtn='<div class="h" style="font-size:15px;margin-top:14px">⑤ 山：每個板塊現在走到哪了</div>'+mvHtml+mountainSvg(mi)+'<div class="h" style="font-size:15px;margin-top:12px">移動圖：每個板塊這 1 個月往哪走了</div><div style="font-size:12.5px;color:#556;margin:2px 0 4px">一列一個板塊，橫軸跟上面的山一樣（左＝強、右＝弱）。<b>大空心圈＝1 個月前，小空心圈＝1 週前，箭頭＝現在</b>（細淡線＝1 個月前→1 週前，粗線＝1 週前→現在）；<b style="color:#1f8a4a">綠＝往強走</b>、<b style="color:#c0392b">紅＝往弱走</b>、灰點＝1 個月內位置沒變。右邊「說明」欄第一行是<b>現在的階段</b>（括號＝順風／小心／逆風），第二行依序是 <b>1 個月前→1 週前→現在</b> 各是什麼階段（例：休息中→休息中→暫停）；階段沒變的會寫「階段沒變」。⚠ 位置是按階段放的，所以階段有換的那種，線長不等於漲跌幅。排序依 1 個月的變動，最往強走的在最上面。</div>'+movePlotSvg(mi)
    +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在（綠＝往強走、紅＝往弱走）。擠在一起看不清楚的，看下面的「移動圖」。</div>'
    +'<div style="font-size:14px;line-height:1.8;margin-top:4px"><b>白話讀法：</b><br>• <b>山頂／爬坡（還在強勢階段）'+gTop.length+' 個：</b>'+nmj(gTop)
    +'<br>• <b>剛下山（這一波回吐不到 5 成）'+gShallow.length+' 個：</b>'+nmj(gShallow)+'　← 歷史上轉強比例比深的稍高一點，值得多看一眼'
-   +'<br>• <b>快到谷底（回吐 5 成以上）'+gDeep.length+' 個：</b>'+nmj(gDeep)+(fresh.length?'<br>• <b>標成「剛起步」的數字（檢查用）：</b>'+fresh.map(function(m){ var q=m.f&&m.f.st; return q?m.name+'：最近一波走了 '+q.bars+' 個交易日、漲 '+fmtPct(q.wg*100,0)+'；從 '+fd(q.lowD)+' 的低點算起 '+q.bt+' 個交易日漲 '+fmtPct(q.gt*100,0)+(q.z!=null?'（約月波動的 '+q.z.toFixed(1)+' 倍）':'')+'；「偏後段」的門檻＝漲 '+Math.round(Math.max(0.25,3*q.sm)*100)+'% 以上'+leadTxt(m):m.name; }).join('<br>　　'):'')
+   +'<br>• <b>快到谷底（回吐 5 成以上）'+gDeep.length+' 個：</b>'+nmj(gDeep)+(fresh.length?'<br>• <b>標成「剛起步」的數字（檢查用）：</b>'+fresh.map(function(m){ var q=m.f&&m.f.st; return q?m.name+'：最近一波走了 '+q.bars+' 個交易日、漲 '+fmtPct(q.wg*100,0)+'；從 '+fd(q.lowD)+' 的低點算起 '+q.bt+' 個交易日漲 '+fmtPct(q.gt*100,0)+(q.z!=null?'（約月波動的 '+q.z.toFixed(1)+' 倍）':'')+'；「已漲一段」的門檻＝漲 '+Math.round(Math.max(0.25,3*q.sm)*100)+'% 以上'+leadTxt(m):m.name; }).join('<br>　　'):'')
    +(mi.some(function(m){return m.conc;})?'<br><span style="color:#b3262e">名字後面有 ⚠ 的板塊：板塊平均看起來還好，但漲幅集中在少數幾檔，<b>板塊位置只回答「整個板塊在哪」，個股能不能買要另外看 screen／volume</b>。</span>':'')
    +'<br><span style="color:#b3262e">⚠ 山頂／爬坡的位置只是按階段大概放；「剛下山比較容易再起來」的差距很小、樣本重疊，只當觀察，不是預測。</span></div>';
   var sec5=mtn+'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#445">看統計細節：歷史轉強比例＋每個板塊歸類</summary>'
@@ -1397,24 +1425,73 @@ function drawCycle2(lists,ks,M,S,k){
   // ═════ v1.74：該天重點說明＋回吐白話＋現在在做什麼＋觀察清單（門檻都是我訂的，未驗證）═════
   var simHtml=CYCFULL?simSection(CYCFULL,S,k):'';
   var _nS=mi.length, _cnt={'順風':0,'小心':0,'逆風':0,'沒動靜':0}; mi.forEach(function(m){ var q=clsOf(m.c); _cnt[q]=(_cnt[q]||0)+1; });
-  var _strong=mi.filter(function(m){return isGoCat(m.c);}).map(function(m){ return m.name.replace(' ⚠','')+'（'+m.c.replace('（偏後段）','·後段')+'）'; });
+  var _nPause=mi.filter(function(m){return m.c==='暫停';}).length, _nSpike=mi.filter(function(m){return m.c==='急拉（短線）';}).length;
+  var _strong=mi.filter(function(m){return isGoCat(m.c);}).map(function(m){ return m.name.replace(' ⚠','')+'（'+m.c.replace('（已漲一段）','·已漲一段')+'）'; });
   var _up=movers.filter(function(m){return m.x<m.x5;}).map(function(m){return m.name.replace(' ⚠','');}), _dn=movers.filter(function(m){return m.x>m.x5;}).map(function(m){return m.name.replace(' ⚠','');});
   var _spyBelow=S.c[k]<mean(S.c.slice(Math.max(0,k-49),k+1)), _hi=S.c[k]/Math.max.apply(null,S.c.slice(Math.max(0,k-251),k+1))-1, _sm=window.__sim||{};
   var daySum='<div style="background:#fffbe0;border:2px solid #d9b800;border-radius:10px;padding:9px 13px;margin:8px 0;font-size:16px;font-weight:800;line-height:1.75;color:#3a3200">'
-    +'<div>這一天（'+md(S.d[k])+'）：'+(_strong.length?'強勢階段的板塊有 '+_strong.length+' 個'+(_strong.length<=5?'（'+_strong.join('、')+'）':'（名單看下面綠／橘／紅標題）'):'沒有板塊在強勢階段')+'；'+_nS+' 個板塊裡 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜、順風 '+_cnt['順風']+' 個、小心 '+_cnt['小心']+' 個。</div>'
-    +'<div>最近約 1 週：往強走的有 '+(_up.length?_up.join('、'):'沒有')+'；往弱走的有 '+(_dn.length?_dn.join('、'):'沒有')+'。</div>'
+    +'<div>這一天（'+md(S.d[k])+'）：'+(_strong.length?(_strong.length+' 個板塊在強勢階段'+(_strong.length<=5?'（'+_strong.join('、')+'）':'（名單看下面綠／橘／紅標題）')+(_cnt['順風']===0?'，但沒有板塊在明顯加速（順風 0）：它們是 '+_nPause+' 個在高點附近休息、'+_nSpike+' 個是短線急拉過':'，其中 '+_cnt['順風']+' 個還在往上推（順風）')):'沒有板塊在強勢階段')+'；'+_nS+' 個板塊裡有 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜。</div>'
+    +'<div>最近約 1 週：往強走：'+(_up.length?_up.join('、'):'沒有')+'；往弱走：'+(_dn.length?_dn.join('、'):'沒有')+'。</div>'
     +'<div>SPY 在 50 日線'+(_spyBelow?'下':'上')+'、離 1 年高點 '+fmtPct(_hi*100,1)+(_sm.eps?'；過去類似的日子 '+_sm.eps+' 段，之後 20 天 SPY 上漲 '+_sm.up20+'／'+_sm.n20+' 段':'')+'。</div>'
     +'<div style="font-size:12px;font-weight:600;color:#776">只用這一天以前的資料、只描述狀況，不是買賣建議。分類門檻是我訂的，未驗證。</div></div>';
+  var _rangeTxt=function(m){ try{
+    var x=m.sx, list=(x&&x.list)||[], d1=S.d[k], d0=S.d[Math.max(0,k-63)], r=[];
+    list.forEach(function(sk){ var B=sk.B; if(!B||!B.map) return; var a=B.map[d0], b=B.map[d1]; if(a!=null&&b!=null&&B.c[a]>0) r.push({t:sk.t,v:B.c[b]/B.c[a]-1}); });
+    var note=(x&&x.s&&x.s.note)?(' '+x.s.note):'';
+    var head='範圍：'+(r.length||list.length)+' 檔等權平均'+note+'。';
+    if(r.length<4) return head;
+    r.sort(function(p,q){return q.v-p.v;});
+    var st=r.filter(function(o){return o.v>=0.10;}).length, wk=r.filter(function(o){return o.v<=-0.10;}).length, md_=r.length-st-wk, best=r[0], worst=r[r.length-1];
+    var wide=(st>=2&&wk>=2)||(best.v-worst.v>=0.5);
+    return head+'分歧度（近 3 個月）：'+r.length+' 檔裡 '+st+' 強、'+wk+' 弱、'+md_+' 中間；最強 '+best.t+' '+fmtPct(best.v*100,0)+'，最弱 '+worst.t+' '+fmtPct(worst.v*100,0)+'。'+(wide?'<b style="color:#b3262e">成分差很大，平均不代表大家。</b>':'')+'<span style="color:#889">（強／弱＝漲跌 ±10%，我訂的）</span>';
+  }catch(e){ return ''; } };
   var _band=function(g){ return g<0.3?['高點附近','還很強，但離起漲點已遠，追要小心','#1f6f3a']:(g<0.5?['合理回檔','上升趨勢常見的深度，可放觀察清單','#1a5fa8']:(g<0.7?['偏深','要看能不能守住、不再變深','#c0600a']:['大幅回吐','漲的幾乎吐光，趨勢受傷，先不看','#b3262e'])); };
   var _tag=function(m){ if(m.give==null||m.g5==null) return ['—（比較資料不夠）','#889']; var d=m.give-m.g5; return d>=0.1?['還在往下（1 週多回吐 '+Math.round(d*100)+'%）','#b3262e']:(d<=-0.1?['往回爬（1 週少回吐 '+Math.round(-d*100)+'%）','#1f6f3a']:['橫著整理（1 週變化不到 1 成）','#8a6d00']); };
   var _wl=mi.filter(function(m){ return m.give!=null&&m.give>=0.3&&m.give<0.5&&m.g5!=null&&(m.give-m.g5)<=-0.1; }).sort(function(a,b){ return a.give-b.give; });
   var watchHtml='<div style="background:#eaf3ff;border:2px solid #7aa8d8;border-radius:10px;padding:9px 13px;margin:8px 0"><div style="font-size:16px;font-weight:900;color:#17457a">👀 觀察清單（回吐 3～5 成、而且最近 1 週在往回爬）</div>'
     +(_wl.length?_wl.map(function(m){ return '<div style="font-size:15px;font-weight:800;line-height:1.7">'+m.icon+' '+m.name.replace(' ⚠','')+'　<span style="font-weight:600;font-size:13px;color:#445">回吐 '+Math.round(m.give*100)+'%（約 '+(m.give*10).toFixed(1)+' 成）、1 週前 '+Math.round(m.g5*100)+'%</span></div>'; }).join(''):'<div style="font-size:14px;color:#556;margin-top:3px">這一天沒有板塊同時符合。</div>')
     +'<div style="font-size:13.5px;font-weight:800;color:#b3262e;margin-top:4px">這是「觀察」，不是買進。資金面請看資金脈絡。</div>'
-    +'<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#445">看每個板塊的回吐＋現在在做什麼</summary><div style="font-size:12.5px;color:#556;margin:4px 0">回吐＝這一波上漲的幅度，已經回吐掉多少（0%＝在高點、100%＝回到起漲的低點）。只代表「深度」，不等於盤整；「現在在做什麼」拿現在跟約 1 週前比，差 1 成以上才算有變。</div>'
-    +mi.filter(function(m){return m.give!=null;}).sort(function(a,b){return a.give-b.give;}).map(function(m){ var b=_band(m.give), t=_tag(m); return '<div style="border-top:1px solid #cfe0f3;padding:5px 0;font-size:14px;line-height:1.6"><b>'+m.icon+' '+m.name.replace(' ⚠','')+'</b>　回吐 <b>'+Math.round(m.give*100)+'%</b>（約 '+(m.give*10).toFixed(1)+' 成）<br><span style="color:'+b[2]+';font-weight:800">'+b[0]+'</span>：'+b[1]+'<br><span style="color:'+t[1]+';font-weight:800">現在在做什麼：'+t[0]+'</span></div>'; }).join('')
+    +'<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#445">看每個板塊的回吐＋現在在做什麼</summary><div style="font-size:12.5px;color:#556;margin:4px 0">回吐＝跟「這一波」的起漲低點到高點比，已經回吐掉多少，不是跟一個月前比（0%＝在高點、100%＝回到或跌破起漲的低點）。只代表「深度」，不等於盤整；「現在在做什麼」拿現在跟約 1 週前比，差 1 成以上才算有變。</div>'
+    +mi.filter(function(m){return m.give!=null;}).sort(function(a,b){return a.give-b.give;}).map(function(m){ var b=_band(m.give), t=_tag(m); return '<div style="border-top:1px solid #cfe0f3;padding:5px 0;font-size:14px;line-height:1.6"><b>'+m.icon+' '+m.name.replace(' ⚠','')+'</b>　回吐 <b>'+Math.round(m.give*100)+'%</b>（約 '+(m.give*10).toFixed(1)+' 成）<br><span style="font-size:12.5px;color:#556">'+_rangeTxt(m)+'</span><br><span style="color:'+b[2]+';font-weight:800">'+b[0]+'</span>：'+b[1]+'<br><span style="color:'+t[1]+';font-weight:800">現在在做什麼：'+t[0]+'</span></div>'; }).join('')
     +'<div style="font-size:12px;color:#b3262e;margin-top:4px">⚠ 3／5／7 成的分段、1 成的變動門檻都是我訂的，未驗證；常見的「健康回檔」大約是前一波漲幅的 3～5 成（38.2%／50% 回撤），超過 6～7 成通常代表受傷。</div></details></div>';
-  box.innerHTML=daySum+watchHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
+  var wkHtml=(function(){ try{
+    var J=[idxAt(15),idxAt(10),idxAt(5),last];   // 3 週前、2 週前、1 週前、這一天（取樣每 5 個交易日）
+    if(J[1]==null||J[2]==null) return '';
+    var shC=function(c){ return (c||'—').replace('（已漲一段）','·已漲一段').replace('（短線）','').replace('跌後反彈','反彈'); };
+    var rows=mi.map(function(m,si){ var gs=J.map(function(j){ if(j==null) return null; var f=CYCF[si][j]; return (f&&f.give!=null)?f.give:null; }); return {m:m,si:si,g:gs}; });
+    var rankAt=function(t){ var v=rows.filter(function(r){return r.g[t]!=null;}).sort(function(a,b){return a.g[t]-b.g[t];}); return function(r){ return r.g[t]==null?null:v.indexOf(r)+1; }; };
+    var rk=[rankAt(0),rankAt(1),rankAt(2),rankAt(3)];
+    var med=function(a){ if(!a.length) return null; a=a.slice().sort(function(x,y){return x-y;}); var h=a.length>>1; return a.length%2?a[h]:(a[h-1]+a[h])/2; };
+    var pp=function(x){ return (x>=0?'+':'')+Math.round(x*100); };
+    var spyR=function(w){ var a=S.c[k], b=S.c[Math.max(0,k-w)]; return (a>0&&b>0)?fmtPct((a/b-1)*100,1):'—'; };
+    var para=function(from,wk){   // from=J 索引（2＝1 週前、1＝2 週前）
+      var d=[]; rows.forEach(function(r){ if(r.g[from]!=null&&r.g[3]!=null) d.push({r:r,v:r.g[3]-r.g[from]}); });
+      if(d.length<3) return {t:'資料不夠。',med:null};
+      var md_=med(d.map(function(o){return o.v;})), up=d.filter(function(o){return o.v<=-0.10;}).sort(function(a,b){return a.v-b.v;}), dn=d.filter(function(o){return o.v>=0.10;}).sort(function(a,b){return b.v-a.v;}), fl=d.length-up.length-dn.length;
+      var nm=function(o){ return o.r.m.name.replace(' ⚠','')+'（回吐 '+Math.round(o.r.g[from]*100)+'%→'+Math.round(o.r.g[3]*100)+'%）'; };
+      var whole=(md_<=-0.03)?'整體偏向強：多數板塊離高點更近了（回吐的中位數少了 '+Math.round(-md_*100)+' 個百分點）':(md_>=0.03?'整體偏向弱：多數板塊回吐變多了（中位數多了 '+Math.round(md_*100)+' 個百分點）':'整體沒有明顯方向（回吐的中位數只變了 '+pp(md_)+' 個百分點）');
+      return {med:md_,t:'SPY 同期 '+spyR(wk*5)+'。'+whole+'。'+(up.length?'明顯變強：'+up.slice(0,4).map(nm).join('、')+(up.length>4?' 等 '+up.length+' 個':'')+'。':'沒有板塊明顯變強。')+(dn.length?'明顯變弱：'+dn.slice(0,4).map(nm).join('、')+(dn.length>4?' 等 '+dn.length+' 個':'')+'。':'沒有板塊明顯變弱。')+(fl?'其餘 '+fl+' 個只是小幅來回，看不出方向。':'')};
+    };
+    var p1=para(2,1), p2=para(1,2), pf=para(1,1);
+    // 2 週段拆成「前 1 週（2 週前→1 週前）」與「最近 1 週」，比方向
+    var firstWk=null; (function(){ var d=[]; rows.forEach(function(r){ if(r.g[1]!=null&&r.g[2]!=null) d.push(r.g[2]-r.g[1]); }); firstWk=med(d); })();
+    var dirW=function(v){ return v==null?'—':(v<=-0.03?'偏強':(v>=0.03?'偏弱':'沒方向')); };
+    var cmp=(firstWk==null||p1.med==null)?'':('<br><b>跟最近 1 週比：</b>前 1 週（2 週前→1 週前）整體'+dirW(firstWk)+'，最近 1 週整體'+dirW(p1.med)+'；'+((dirW(firstWk)===dirW(p1.med)&&dirW(p1.med)!=='沒方向')?'兩段方向一致，不是只有一週的偶然。':((dirW(firstWk)==='沒方向'||dirW(p1.med)==='沒方向')?'其中一段沒有明顯方向，趨勢還不確定。':'兩段方向相反，代表有轉折，不要只看一週。')));
+    var spark=function(r){ var pts=r.g.map(function(g,i){ return g==null?null:[6+i*16,18-(1-g)*16]; }).filter(function(q){return q;}); if(pts.length<2) return ''; var last_=pts[pts.length-1], cl=(r.g[3]-r.g[1]<=-0.03&&r.g[2]-r.g[1]<=0)?'#1f6f3a':((r.g[3]-r.g[1]>=0.03&&r.g[2]-r.g[1]>=0)?'#b3262e':'#8a6d00'); return '<svg width="60" height="20" viewBox="0 0 60 20" style="vertical-align:middle"><polyline fill="none" stroke="'+cl+'" stroke-width="2" points="'+pts.map(function(q){return q[0]+','+q[1].toFixed(1);}).join(' ')+'"/><circle cx="'+last_[0]+'" cy="'+last_[1].toFixed(1)+'" r="2.6" fill="'+cl+'"/></svg>'; };
+    var verdict=function(r){ var g2=r.g[1], g1=r.g[2], g0=r.g[3]; if(g2==null||g1==null||g0==null) return ['資料不夠，看不出方向','#889']; var d1=g1-g2, d2=g0-g1, T=0.03;
+      if(d1<=-T&&d2<=-T) return ['穩定往強走（連 2 週回吐都在變少）','#1f6f3a'];
+      if(d1>=T&&d2>=T) return ['還在往下（連 2 週回吐都在變多）','#b3262e'];
+      return ['來回震盪，看不出方向（2 週淨變化 '+pp(g0-g2)+' 個百分點）','#8a6d00']; };
+    var sorted=rows.filter(function(r){return r.g[3]!=null;}).sort(function(a,b){return a.g[3]-b.g[3];});
+    var tbl=sorted.map(function(r){ var v=verdict(r), path=r.g.slice(1).map(function(g){ return g==null?'—':Math.round(g*100)+'%'; }).join('→'), r2=rk[1](r), r0=rk[3](r), c2=M[r.si][J[1]], c0=M[r.si][J[3]];
+      return '<div style="border-top:1px solid #d9d0a0;padding:5px 0;font-size:14px;line-height:1.6"><b>'+r.m.icon+' '+r.m.name.replace(' ⚠','')+'</b>　'+spark(r)+'　<span style="color:'+v[1]+';font-weight:800">'+v[0]+'</span><br><span style="font-size:13px;color:#445">回吐（2 週前→1 週前→現在）：<b>'+path+'</b>；名次 '+(r2?'第 '+r2:'—')+' → 第 '+r0+'／'+rows.length+' 名；狀態 '+shC(c2)+' → '+shC(c0)+'</span></div>'; }).join('');
+    return '<div style="background:#f3efe0;border:2px solid #b8a95a;border-radius:10px;padding:9px 13px;margin:8px 0"><div style="font-size:16px;font-weight:900;color:#5a4d10">🕰 從這一天往前看：1 週、2 週的連續變化</div>'
+      +'<div style="font-size:14.5px;line-height:1.7;margin-top:4px"><b>前 1 週：</b>'+p1.t+'</div>'
+      +'<div style="font-size:14.5px;line-height:1.7;margin-top:4px"><b>前 2 週：</b>'+p2.t+cmp+'</div>'
+      +'<div style="font-size:12.5px;color:#b3262e;margin-top:4px">只用這一天以前的資料、只描述發生了什麼，不是買賣建議。「明顯」（回吐變動 1 成）和「連續變強／變弱」（2 週每週都變 3 個百分點以上）的門檻都是我訂的，未驗證。回吐＝跟「這一波」的起漲低點到高點比，不是跟一個月前比。</div>'
+      +'<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#445">看每個板塊的連續變化（路徑／走勢小圖／名次／狀態）</summary><div style="font-size:12.5px;color:#556;margin:4px 0">走勢小圖往上＝回吐變少（變強）、往下＝回吐變多（變弱）。</div>'+tbl+'</details></div>';
+  }catch(e){ return ''; } })();
+  box.innerHTML=daySum+watchHtml+wkHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
    +'<div class="h" style="font-size:15px;margin-top:8px">① 四個時間點：板塊各處在哪個階段</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:space-around">'+dn+'</div>'+leg
    +'<div class="h" style="font-size:15px;margin-top:14px">② 整個市場的組成怎麼隨時間變（綠色變少＝能領頭的板塊變少）</div>'+stack
    +'<div class="h" style="font-size:15px;margin-top:14px">③ 每個板塊的歷程（由上到下＝由早轉強到晚轉強；粗體＝現在還在強勢階段）</div>'+heat
@@ -1433,7 +1510,7 @@ function showDay(ds){
   var nm=function(c){ return by[c].map(function(r){return r.x.s.name;}).join('、'); };
   var go=by['剛起步'].concat(by['進行中']);
   var h='<div class="box"><div class="h" style="font-size:20px">'+fd(date)+'（週'+wd(date)+'）當天'+(date!==ds?'<span class="sub">（你選的 '+ds+' 不是交易日，用前一個交易日）</span>':'')+'</div>';
-  h+='<div class="read"><b>一句話：</b>'+(go.length?'當天「剛起步／進行中」的板塊有 <b>'+go.length+'</b> 個：'+go.map(function(r){return r.x.s.name+'（'+r.st.label+'）';}).join('、')+'。':'當天沒有任何板塊在「剛起步／進行中」。')+(by['急拉（短線）'].length?' 短線急拉（不確定能延續）：'+nm('急拉（短線）')+'。':'')+(by['進行中（偏後段）'].length?' 進行中但偏後段：'+nm('進行中（偏後段）')+'。':'')+(by['暫停'].length?' 高點附近暫停：'+nm('暫停')+'。':'')+'</div>';
+  h+='<div class="read"><b>一句話：</b>'+(go.length?'當天「剛起步／進行中」的板塊有 <b>'+go.length+'</b> 個：'+go.map(function(r){return r.x.s.name+'（'+r.st.label+'）';}).join('、')+'。':'當天沒有任何板塊在「剛起步／進行中」。')+(by['急拉（短線）'].length?' 短線急拉（不確定能延續）：'+nm('急拉（短線）')+'。':'')+(by['進行中（已漲一段）'].length?' 進行中但已漲一段：'+nm('進行中（已漲一段）')+'。':'')+(by['暫停'].length?' 高點附近暫停：'+nm('暫停')+'。':'')+'</div>';
   var rest=by['休息中'].length+by['回檔中'].length+by['大幅回吐'].length+by['跌後反彈'].length+by['沒動靜'].length;
   h+='<div class="read">另外 <b>'+rest+'</b> 個板塊在回檔、回吐、休息、跌後反彈或沒動靜。'+(by['剛起步'].length===0?' 沒有板塊在剛起步，代表當天看不到「新主流剛冒出來」的訊號。':'')+'</div></div>';
   // 強弱
@@ -1479,7 +1556,7 @@ function reveal(R,k){
   rows.forEach(function(w){ h+='<tr><td><b>'+w.r.x.s.icon+' '+w.r.x.s.name+'</b></td><td>'+w.r.cat+'</td><td class="'+cl(w.a)+'">'+f0(w.a)+'</td><td class="'+cl(w.ea)+'">'+f0(w.ea)+'</td><td class="'+cl(w.b)+'">'+f0(w.b)+'</td><td class="'+cl(w.eb)+'">'+f0(w.eb)+'</td></tr>'; });
   h+='</table></div>';
   var grp=function(cs){ var a=rows.filter(function(w){return cs.indexOf(w.r.cat)>=0&&w.ea!=null;}); return a; };
-  var g1=grp(['剛起步','急拉（短線）','進行中','進行中（偏後段）']), g2=grp(['休息中','回檔中','大幅回吐','跌後反彈','沒動靜']);
+  var g1=grp(['剛起步','急拉（短線）','進行中','進行中（已漲一段）']), g2=grp(['休息中','回檔中','大幅回吐','跌後反彈','沒動靜']);
   var avg=function(a){ return a.length?a.reduce(function(s,w){return s+w.ea;},0)/a.length:null; };
   h+='<div class="read"><b>白話：</b>'+(g1.length?'當天標「剛起步／進行中」的 '+g1.length+' 個板塊，後 20 日平均比大盤 '+f0(avg(g1))+'；':'當天沒有「剛起步／進行中」的板塊；')+(g2.length?'標「回檔／休息／跌後反彈／沒動靜」的 '+g2.length+' 個，平均比大盤 '+f0(avg(g2))+'。':'')+' 單一天只有十幾個板塊，只能當一個故事，不能當證據。</div>';
   el('rev').innerHTML=h;
@@ -1522,7 +1599,9 @@ function runAgg(){
     h+='<div class="read"><b>怎麼讀：</b>每一列和最下面「全部」比：比它好，才代表這個位階之後比隨便挑一個板塊好。贏大盤比例接近 50% ＝ 跟丟銅板差不多。<b>獨立事件數</b>＝把連續幾天同一個板塊、同一波的紀錄算成一件事，這才是真正的樣本數；小於 10 的列不要相信。</div>';
     // 剛起步 拆開看
     var js=rec.filter(function(r){return r.cat==='剛起步';});
-    if(js.length){
+    var jsInd=(function(){ var o={}; js.forEach(function(r){ o[r.sec+'|'+(r.wave!=null?r.wave:Math.floor(r.k/20))]=1; }); return Object.keys(o).length; })();
+    if(js.length&&js.length<30){ h+='<div class="sub" style="margin-top:10px">「剛起步」在這份資料裡只出現 '+js.length+' 次（約 '+jsInd+' 件獨立事件），樣本太少，拆開看沒有意義，所以不顯示。上表「剛起步」那一列的數字也不要相信。</div>'; }
+    else if(js.length){
       h+='<div class="h" style="margin-top:14px">為什麼「剛起步」表現這麼差？把它拆開看</div><div class="sub">只看標成「剛起步」的紀錄（'+js.length+' 次），按不同條件分組。看哪一組特別差、哪一組沒那麼差。</div>';
       h+=splitTable('① 起漲那一波已經漲了多少',js,[['已漲 15～20%',function(r){return r.gain<0.20;}],['已漲 20～30%',function(r){return r.gain>=0.20&&r.gain<0.30;}],['已漲 30% 以上',function(r){return r.gain>=0.30;}]]);
       h+=splitTable('② 最近 5 天已經漲了多少（追高程度）',js,[['最近 5 天漲不到 5%',function(r){return r.r5!=null&&r.r5<0.05;}],['漲 5～10%',function(r){return r.r5!=null&&r.r5>=0.05&&r.r5<0.10;}],['漲 10% 以上',function(r){return r.r5!=null&&r.r5>=0.10;}]]);
@@ -1542,6 +1621,7 @@ function runAgg(){
 }
 async function init(){
   try{ migrateNames2(); }catch(e){}
+  try{ migrateBio175(); }catch(e){}
   SECS=getSectors().filter(function(s){return s.tickers&&s.tickers.length>=3;});
   if(AUTO_ONLY){ var one=SECS.filter(function(s){return s.name===AUTO_ONLY;}); if(one.length) SECS=one; }
   var tick={'SPY':1}; SECS.forEach(function(s){ s.tickers.forEach(function(t){ tick[t]=1; }); });
