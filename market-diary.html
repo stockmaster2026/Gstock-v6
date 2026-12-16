@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v0.6</title>
+<title>投資日記 v0.9</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -93,7 +93,7 @@ header .ver{color:#c0560a;margin-left:6px}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t td,table.t th{padding:5px 6px;border-top:1px solid #1f2a4a;text-align:left}
 table.t th{color:var(--sc);font-weight:400;font-size:12px;border-top:none}
-/* v0.6 今日結論 */
+/* v0.8 今日結論 */
 .bl{border-radius:16px;padding:14px 16px;margin:10px 0;border:3px solid}
 .bl.stop{background:#3a1420;border-color:#ff5c7a}.bl.watch{background:#3a2c10;border-color:#ffb347}.bl.go{background:#123a2c;border-color:#2fd4a0}
 .bl .bltag{font-size:13px;font-weight:800;letter-spacing:1px}
@@ -118,7 +118,7 @@ ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v0.6</span></h1></header>
+<header><h1>投資日記<span class="ver">v0.9</span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -127,7 +127,7 @@ ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
 <script src="market-diary-data.js"></script>
 <script>
 (function(){
-var APP_VERSION="v0.6";
+var APP_VERSION="v0.9";
 var DAT=window.DIARY;
 var view=document.getElementById("view");
 if(!DAT||!DAT.entries||!DAT.entries.length){
@@ -150,8 +150,9 @@ function dow(s){return DOW[pd(s).getUTCDay()]}
 function byDate(s){for(var i=0;i<E.length;i++){if(E[i].date===s)return E[i]}return null}
 
 /* ---------- 規則（全部是我訂的、沒驗證過） ---------- */
-var ST_COL={"平穩":"#2fd4a0","警戒":"#ffb84d","拉回":"#ff8a4d","修正":"#ff5c7a"};
-var ST_LIST=["平穩","警戒","拉回","修正"];
+var ST_COL={"平穩":"#2fd4a0","小回檔":"#ffd24d","回檔":"#ff9a4d","修正":"#ff5c7a","熊市":"#b3263e"};
+var ST_NOTE={"平穩":"離高點不到 3%，市場平靜","小回檔":"離高點 3～5%，小幅回落，還不算回檔","回檔":"離高點 5～10%，從高點退下來，還不算修正","修正":"離高點 10～20%，跌幅較深，還不算熊市","熊市":"離高點 20% 以上"};
+var ST_LIST=["平穩","小回檔","回檔","修正","熊市"];
 var RRG_NAME={lead:"領先",improve:"改善中",lag:"落後",weak:"走弱"};
 function sState(s){
   if(s.rrg==="lead")return s.w>=25?"強":"價強水低";
@@ -160,11 +161,11 @@ function sState(s){
   return "弱";
 }
 var SS_COL={"強":"#2fd4a0","價強水低":"#ffb84d","改善":"#4aa3ff","改善·水低":"#7f8fe8","轉弱":"#ff8a4d","弱":"#ff5c7a"};
-var SS_TXT={"強":"強","價強水低":"強·水低","改善":"改善","改善·水低":"改·水低","轉弱":"轉弱","弱":"弱"};
+var SS_TXT={"強":"強","價強水低":"強·資金水位低","改善":"改善","改善·水低":"改善·資金水位低","轉弱":"轉弱","弱":"弱"};
 function legend(){
   var h='<div class="lg">';
   Object.keys(SS_COL).forEach(function(k){h+='<span class="k"><i style="background:'+SS_COL[k]+'"></i>'+SS_TXT[k]+'</span>'});
-  return h+'</div><div class="fine">狀態是我用「RRG 象限＋水位 25」組合出來的：領先且水位≥25＝強；領先但水位&lt;25＝強·水低；改善中＝改善；走弱象限＝轉弱；落後＝弱。門檻沒驗證過。</div>';
+  return h+'</div><div class="fine">狀態是我用「RRG 象限＋水位 25」組合出來的：領先且水位≥25＝強；領先但水位&lt;25＝強·資金水位低；改善中＝改善（資金水位低時標「改善·資金水位低」）；走弱象限＝轉弱；落後＝弱。門檻沒驗證過。</div>';
 }
 function srcChips(a){return (a||[]).map(function(x){return '<span class="src">'+x+'</span>'}).join(" ")}
 
@@ -291,11 +292,11 @@ function mini(e){
   /* 判決 */
   h+='<div class="card verdict"><div class="sub">'+e.date+'（週'+dow(e.date)+'）收盤後</div>'
    +'<div class="big">'+mk.headline+'</div>'
-   +'<div style="margin-top:6px"><span class="chip" style="background:'+ST_COL[mk.state]+'">大盤：'+mk.state+'</span> <span class="sub">'+mk.stateNote+'</span></div>'+(e.lead?'<div class="lead">'+e.lead+'</div>':'')+'</div>';
+   +'<div style="margin-top:6px"><span class="chip" style="background:'+ST_COL[mk.state]+'">大盤：'+mk.state+'（第 '+(ST_LIST.indexOf(mk.state)+1)+' 級／5）<small style="font-weight:600">　距高點 '+mk.fromHigh+'%</small></span> <span class="sub">'+mk.stateNote+'</span></div>'+(e.lead?'<div class="lead">'+e.lead+'</div>':'')+'</div>';
   h+=econCard(e);var M=[];M.push(h.length);/* 溫度計 */
-  var pos=(ST_LIST.indexOf(mk.state)+0.5)*25;
+  var pos=(ST_LIST.indexOf(mk.state)+0.5)*20;var lvN=ST_LIST.indexOf(mk.state)+1;var lpos=Math.min(70,Math.max(30,pos));
   h+='<div class="card"><h2>① 今天的溫度計 '+srcChips(["網路"])+'</h2>'
-   +'<div class="gw"><b class="today" style="left:'+pos+'%">▼ 今天：'+mk.state+'</b><div class="gauge" style="margin-top:0">'+ST_LIST.map(function(s){return '<div style="background:'+ST_COL[s]+'"></div>'}).join("")+'<i style="left:'+pos+'%"></i></div></div>'
+   +'<div class="gw"><b class="today" style="left:'+lpos+'%">▼ 今天：'+mk.state+'（第 '+lvN+' 級／5）</b><div class="gauge" style="margin-top:0">'+ST_LIST.map(function(s){return '<div style="background:'+ST_COL[s]+'"></div>'}).join("")+'<i style="left:'+pos+'%"></i></div></div>'
    +'<div class="gl">'+ST_LIST.map(function(s){return '<span'+(s===mk.state?' class="cur"':'')+'>'+s+'</span>'}).join("")+'</div>'
    +'<div class="mets">'
    +metCard("S&amp;P 500",mk.spx.c.toLocaleString(),mk.spx.p,rd_.spx||genRead(mk.spx.p,"大盤"))
@@ -303,7 +304,7 @@ function mini(e){
    +metCard("Dow",mk.dow.c.toLocaleString(),mk.dow.p,rd_.dow||genRead(mk.dow.p,"藍籌"))
    +'<div class="met"><small>VIX（'+mk.vix.prevDate+' 為 '+mk.vix.prev+'）</small><b>'+mk.vix.c+'</b> <span class="'+(mk.vix.c>mk.vix.prev?"dn":"up")+' rd">'+(mk.vix.c>mk.vix.prev?"升高":"回落")+'</span><div class="sub">'+(rd_.vix||(mk.vix.c>=25?"超過 25 通常代表市場緊張":mk.vix.c>=20?"高於 20，還沒回到平靜":"低於 20，市場相對平靜"))+'</div></div>'
    +'</div>'
-   +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%。<br><span class="sub">溫度計分「平穩／警戒／拉回／修正」是我依距高點幅度與 VIX 判的，門檻沒驗證過。</span></div>'+plainBox(e,"thermo")+'</div>';
+   +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%＝<b>'+mk.state+'（第 '+lvN+' 級／5）</b>：'+(ST_NOTE[mk.state]||'')+'。<br><b>VIX '+mk.vix.c+'</b>（另外看，不併入等級）：'+(mk.vix.c>=30?'恐慌':mk.vix.c>=25?'恐慌升高':mk.vix.c>=20?'偏緊張':'平靜')+'。<br><span class="sub">五級＝平穩（&lt;3%）／小回檔（3～5%）／回檔（5～10%）／修正（10～20%）／熊市（≥20%），只看 S&amp;P 距高點；VIX ≥25 算恐慌升高。這些切線是一般常見的經驗切法，我沒驗證過。高點用 10/6 紀錄收盤 7,818.93。</span></div>'+plainBox(e,"thermo")+'</div>';
   h+=indexCard(e);
   M.push(h.length);/* 水位 */
   var ss=e.sectors.slice().sort(function(a,b){return b.w-a.w});
