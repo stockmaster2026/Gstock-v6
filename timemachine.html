@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.87</title>
+<title>板塊時光機 v1.88</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.87</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.88</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1109,7 +1109,7 @@ function showCycle(ds){
 // v1.35：山形圖。左谷底→起步→爬坡→山頂→下山→右谷底。下山的位置＝這一波回吐多少（0%＝山頂、100%＝谷底）；山頂／爬坡只按階段分類大概放
 function mtnX(c,give){
   if(c==='剛起步') return 0.10; if(c==='進行中') return 0.28; if(c==='進行中（已漲一段）') return 0.42; if(c==='急拉（短線）') return 0.20;
-  if(c==='跌後反彈') return 0.90; if(c==='沒動靜') return 0.03;
+  if(c==='跌後反彈') return (give==null)?0.90:0.5+0.5*Math.max(0,Math.min(1,give));   // v1.88：反彈的位置改看回吐（0%＝山頂、100%＝谷底） if(c==='沒動靜') return 0.03;
   var g=(give==null)?0.85:Math.max(0,Math.min(1,give)); return 0.5+0.5*g;
 }
 // v1.87：往強／往弱的顏色改用「回吐有沒有變好」（跟位置分同一把尺）；階段在山上的位置只決定箭頭朝哪邊。
@@ -1311,7 +1311,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.87（山的箭頭顏色改用回吐變化；跌後反彈且位置分≥50 標「深處反彈」不標本體弱）／v1.86（背景模式 ?auto=1&date= 也存那一天的板塊判決，給反彈起點自動讀）／v1.85（修：板塊判決存不進去時清快取重存）／v1.84（存板塊判決給反彈工具讀）／v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.88（跌後反彈的山上位置改看回吐）／v1.87（山的箭頭顏色改用回吐變化；跌後反彈且位置分≥50 標「深處反彈」不標本體弱）／v1.86（背景模式 ?auto=1&date= 也存那一天的板塊判決，給反彈起點自動讀）／v1.85（修：板塊判決存不進去時清快取重存）／v1.84（存板塊判決給反彈工具讀）／v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=20, HGLB=5, HGT=2, HGCTX=null;
@@ -1571,7 +1571,7 @@ function drawCycle2(lists,ks,M,S,k){
     +'<div style="font-size:12.5px;color:#334;margin-top:4px"><b>回吐是怎麼算的：</b>跟「這一波」的起漲低點到高點比，不是跟一個月前比；0%＝在高點，100%＝回到（或跌破）起漲低點。名次是依回吐由少到多排。</div>'
     +'<div style="font-size:12px;color:#b3262e;margin-top:3px">⚠ 「明顯」的門檻（位置變動約 1 成以上）、強／中間／深的分段（回吐 3／5／7 成）都是我訂的，未驗證；綠色＝真的偏強，橘色＝反彈但還在深處，不等於新一輪上漲已確立。沒列出的板塊代表變化小，先忽略。</div></div>';
   var mtn='<div class="h" style="font-size:15px;margin-top:14px">⑤ 山：每個板塊現在走到哪了</div><div style="font-size:13.5px;line-height:1.65;background:#fff;border-radius:6px;padding:5px 9px;margin:4px 0;color:#334"><b>白話：</b>名字後面的數字——「今天」▲▼＝這個板塊今天漲或跌了多少；「5日」＝這 5 個交易日是漲還是跌；「3月」＝近 3 個月漲了或跌了多少；「強度」＝離這一波高點多近（100＝正在高點，0＝已經掉回這一波的起點，<b>越大越好</b>）。山上的位置只是「走到哪個階段」，不是誰強誰弱的排名。</div><div style="font-size:13.5px;line-height:1.65;background:#fff;border-radius:6px;padding:5px 9px;margin:4px 0;color:#334"><b>山的概念：</b>山不是好壞，只是在說「這一波走到哪」。<b>剛下山＝漲完一段後的正常休息</b>，離山頂還不遠，後面可能再往上攻，也可能繼續往下，決定的是<b>這週方向</b>（往高點邁進，還是離高點越來越遠），不是「下山」兩個字。快到谷底也一樣，只是位置在深處。</div>'+mvHtml+mountainSvg(mi)+'<div class="h" style="font-size:15px;margin-top:12px">移動圖：每個板塊這 1 個月往哪走了</div><div style="font-size:12.5px;color:#556;margin:2px 0 4px">一列一個板塊，橫軸跟上面的山一樣（左＝強、右＝弱）。<b>大空心圈＝1 個月前，小空心圈＝1 週前，箭頭＝現在</b>（細淡線＝1 個月前→1 週前，粗線＝1 週前→現在）；<b style="color:#1f8a4a">綠＝往強走</b>、<b style="color:#c0392b">紅＝往弱走</b>、灰點＝1 個月內位置沒變。右邊「說明」欄第一行是<b>這個板塊的一句判決</b>（位置＋這週方向；綠＝往高點邁進、紅＝離高點越來越遠、黃＝橫著整理），第二行依序是 <b>1 個月前→1 週前→現在</b> 各是什麼階段（例：回檔中→上一波結束→在高點附近）；階段沒變的會寫「階段沒變」。⚠ 位置是按階段放的，所以階段有換的那種，線長不等於漲跌幅。排序依 1 個月的變動，最往強走的在最上面。</div>'+movePlotSvg(mi)
-   +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在。<b>箭頭朝哪邊＝階段在山上的位置（左強右弱）；顏色＝離這一波高點有沒有更近（綠＝回吐變少、紅＝回吐變多）。</b>兩者可以不同：先跌很深再彈回來的板塊，階段會往谷底那側挪（箭頭往右），但回吐歸零，顏色是綠。擠在一起看不清楚的，看下面的「移動圖」。</div>'
+   +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在。<b>箭頭朝哪邊＝階段在山上的位置（左強右弱）；顏色＝離這一波高點有沒有更近（綠＝回吐變少、紅＝回吐變多）。</b>位置＝這一波回吐多少（回吐 0%＝山頂、100%＝谷底），所以彈回這一波高點的板塊，箭頭會往左、顏色是綠。擠在一起看不清楚的，看下面的「移動圖」。</div>'
    +'<div style="font-size:14px;line-height:1.8;margin-top:4px"><b>白話讀法：</b><br>• <b>山頂／爬坡＝離高點不遠、還在強勢階段（比這一波高點低了不到 3 成）'+gTop.length+' 個：</b>'+nmj(gTop)
    +'<br>• <b>剛下山＝合理回檔（比這一波高點低了 3～5 成，離山頂還不遠；可能再往上攻，也可能繼續往下，要看這週方向）'+gShallow.length+' 個：</b>'+nmj(gShallow)+'　← 歷史上這個位置後來再轉強的比例，比更深的位置稍高一點（差距很小、樣本有重疊，只當觀察，不是預測）'
    +'<br>• <b>快到谷底＝位置偏深（比這一波高點低了 5 成以上；不代表馬上再跌，只是離高點很遠）'+gDeep.length+' 個：</b>'+nmj(gDeep)+(fresh.length?'<br>• <b>標成「剛起步」的數字（檢查用）：</b>'+fresh.map(function(m){ var q=m.f&&m.f.st; return q?m.name+'：最近一波走了 '+q.bars+' 個交易日、漲 '+fmtPct(q.wg*100,0)+'；從 '+fd(q.lowD)+' 的低點算起 '+q.bt+' 個交易日漲 '+fmtPct(q.gt*100,0)+(q.z!=null?'（約月波動的 '+q.z.toFixed(1)+' 倍）':'')+'；「已漲一段」的門檻＝漲 '+Math.round(Math.max(0.25,3*q.sm)*100)+'% 以上'+leadTxt(m):m.name; }).join('<br>　　'):'')
