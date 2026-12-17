@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.86</title>
+<title>板塊時光機 v1.87</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.86</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.87</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -850,16 +850,17 @@ function tmRankExtra(rows,k,N){
     c.labs=[];
     if(c.rk<=3){
       if(c.rkAgo!=null){ if(c.rkAgo*2<=c.nAgo) c.labs.push('老牌前排'); else c.labs.push('突然竄升'); }
-      if((c.cat&&WEAK.indexOf(c.cat)>=0)||(c.pos&&c.pos.score<50)) c.labs.push('前排但本體弱');
+      if(c.cat==='跌後反彈'&&c.pos&&c.pos.score>=50) c.labs.push('深處反彈');   // v1.87：從深處彈回、已到這一波高點，不再標成「本體弱」
+      else if((c.cat&&WEAK.indexOf(c.cat)>=0&&c.cat!=='跌後反彈')||(c.pos&&c.pos.score<50)||(c.cat==='跌後反彈')) c.labs.push('前排但本體弱');
     }
   });
 }
-var TMLAB={'老牌前排':['#1f6f3a','10 天前就在前半段、現在前三名：比較像「本來就強」'],'突然竄升':['#c0600a','10 天前在後半段、現在前三名：可能是消息或短線推上來的，你認為不一定要跟'],'前排但本體弱':['#b3262e','雖然是前三名，板塊本身的位置已經回檔、休息或回吐不少']};
+var TMLAB={'老牌前排':['#1f6f3a','10 天前就在前半段、現在前三名：比較像「本來就強」'],'突然竄升':['#c0600a','10 天前在後半段、現在前三名：可能是消息或短線推上來的，你認為不一定要跟'],'深處反彈':['#c0600a','先跌得很深、現在從低點彈回這一波的高點：近期漲得急、位置分也高，但離更早的高點還很遠，還不能算已經轉強'],'前排但本體弱':['#b3262e','雖然是前三名，板塊本身的位置已經回檔、休息或回吐不少']};
 function tmTopBox(rows,N,prov){
   var top=rows.filter(function(c){ return c.rk<=3; });
   var t='<div style="background:#eef3ff;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:14.5px;line-height:1.75"><b>前三名的來歷（'+N+' 天強度）：</b><br>';
   t+=top.map(function(c){ return '#'+c.rk+' <b>'+c.icon+' '+c.name+'</b>　'+(c.labs.length?c.labs.map(function(l){ return '<span style="background:'+TMLAB[l][0]+';color:#fff;border-radius:5px;padding:0 6px;font-size:13px;font-weight:700">'+l+'</span>'; }).join(' '):'<span style="color:#667">10 天前沒有名次資料</span>'); }).join('<br>');
-  t+='<div style="font-size:12.5px;color:#445;margin-top:5px"><b>標籤怎麼定：</b>前三名＝現在；「10 天前前半／後半」＝10 天前同樣用 '+N+' 天強度排名，前一半算前半；「本體弱」＝板塊位置分數低於 50，或狀態是回檔中／大幅回吐／休息中／跌後反彈。這些門檻是我訂的，<b>沒驗證過</b>；「老牌前排比較有參考價值」是你的假設，還沒用歷史資料回測，量子就是一個反例要查。'+(prov?'最後一天是盤中，量比偏低是正常的。':'')+'</div></div>';
+  t+='<div style="font-size:12.5px;color:#445;margin-top:5px"><b>標籤怎麼定：</b>前三名＝現在；「10 天前前半／後半」＝10 天前同樣用 '+N+' 天強度排名，前一半算前半；「本體弱」＝板塊位置分數低於 50，或狀態是回檔中／大幅回吐／休息中；「深處反彈」＝狀態是跌後反彈、但位置分已經 50 以上（先跌很深、現在彈回這一波高點，不算弱，也還不算已經轉強）。這些門檻是我訂的，<b>沒驗證過</b>；「老牌前排比較有參考價值」是你的假設，還沒用歷史資料回測，量子就是一個反例要查。'+(prov?'最後一天是盤中，量比偏低是正常的。':'')+'</div></div>';
   return t;
 }
 function tmExtraHtml(c,n){
@@ -1111,8 +1112,11 @@ function mtnX(c,give){
   if(c==='跌後反彈') return 0.90; if(c==='沒動靜') return 0.03;
   var g=(give==null)?0.85:Math.max(0,Math.min(1,give)); return 0.5+0.5*g;
 }
+// v1.87：往強／往弱的顏色改用「回吐有沒有變好」（跟位置分同一把尺）；階段在山上的位置只決定箭頭朝哪邊。
+function giveDelta(a,b){ return (a==null||b==null)?null:(b-a); }   // b-a：回吐增加＝變差
+function upOf(m){ if(m.g5!=null&&m.give!=null&&Math.abs(m.give-m.g5)>=0.02) return m.give<m.g5; return m.x<m.x5; }
 // v1.60：「移動圖」＝箭頭圖（arrow plot）。每個板塊一列，同一條橫軸（同山的位置：左強右弱），
-// 一條實線從「1 個月前」（空心圈）畫到「現在」（箭頭）；綠＝往強走、紅＝往弱走、灰＝幾乎沒動。列與列不重疊，所以谷底擠很多板塊也看得清楚。
+// 一條實線從「1 個月前」（空心圈）畫到「現在」（箭頭）；綠＝往強走、紅＝往弱走、灰＝幾乎沒動（v1.87：顏色看「回吐有沒有變好」）。列與列不重疊，所以谷底擠很多板塊也看得清楚。
 function movePlotSvg(items){
   var W=860,PL=124,PR=330,PW=W-PL-PR,RH=38,top=30,xAt=function(x){ return PL+x*PW; };
   var sh=function(c){ return (c||'').replace('（已漲一段）','·已漲一段').replace('（短線）','').replace('跌後反彈','反彈'); };
@@ -1126,24 +1130,26 @@ function movePlotSvg(items){
   rows.forEach(function(r,i){
     var m=r.m, y=top+i*RH+RH/2, x0=xAt(m.gx), x2=xAt(m.x), x1=(m.x5!=null)?xAt(m.x5):null;
     var dm=m.x-m.gx, dw=(m.x5!=null)?(m.x-m.x5):0, d1=(m.x5!=null)?(m.x5-m.gx):dm;
-    var bigM=Math.abs(dm)>=T, bigW=Math.abs(dw)>=T, any=bigM||bigW||Math.abs(d1)>=T, mainCol=bigW?colOf(dw):colOf(dm);
+    var gM=giveDelta(m.g0,m.give), gW=giveDelta(m.g5,m.give), g1=giveDelta(m.g0,m.g5);   // v1.87：顏色用回吐變化（正＝變差）
+    var cd=function(gv,xv){ return (gv!=null&&Math.abs(gv)>=0.02)?gv:(gv!=null?0:xv); };
+    var bigM=Math.abs(dm)>=T, bigW=Math.abs(dw)>=T, any=bigM||bigW||Math.abs(d1)>=T, mainCol=bigW?colOf(cd(gW,dw)):colOf(cd(gM,dm)), ccW=cd(gW,dw), ccM=cd(gM,dm), cc1=cd(g1,d1);
     if(i%2===0) svg+='<rect x="0" y="'+(y-RH/2).toFixed(1)+'" width="'+W+'" height="'+RH+'" fill="#f1ead0" opacity=".55"/>';
     svg+='<text x="'+(PL-8)+'" y="'+(y+5).toFixed(1)+'" font-size="13.5" font-weight="'+(any?800:500)+'" fill="'+(any?mainCol:'#777')+'" text-anchor="end">'+m.icon+' '+m.name+'</text>';
     var note='';
     if(!any){ svg+='<circle cx="'+x2.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4.5" fill="#9a9a9a"/>'; note='1 個月沒動'; }
     else {
       // 第一段：1 個月前 → 1 週前（細、淡）；第二段：1 週前 → 現在（粗）＋箭頭
-      if(x1!=null&&Math.abs(d1)>=T) svg+='<line x1="'+x0.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+x1.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+colOf(d1)+'" stroke-width="2.4" opacity=".55" stroke-linecap="round"/>';
+      if(x1!=null&&Math.abs(d1)>=T) svg+='<line x1="'+x0.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+x1.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+colOf(cc1)+'" stroke-width="2.4" opacity=".55" stroke-linecap="round"/>';
       var sx=(x1!=null&&bigW)?x1:x0, dir=(x2>sx)?1:-1; if(Math.abs(x2-sx)<1) dir=(dm>0?1:-1);
       var bx=x2-dir*11; if(dir>0&&bx<sx) bx=sx; if(dir<0&&bx>sx) bx=sx;
       svg+='<line x1="'+sx.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+bx.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+mainCol+'" stroke-width="3.6" stroke-linecap="round"/>'
         +'<polygon points="'+x2.toFixed(1)+','+y.toFixed(1)+' '+(x2-dir*11).toFixed(1)+','+(y-6.5).toFixed(1)+' '+(x2-dir*11).toFixed(1)+','+(y+6.5).toFixed(1)+'" fill="'+mainCol+'"/>';
       if(x1!=null&&Math.abs(x1-x0)>=3&&Math.abs(x2-x1)>=3) svg+='<circle cx="'+x1.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.2" fill="#fff" stroke="'+mainCol+'" stroke-width="1.6"/>';
-      svg+='<circle cx="'+x0.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4.5" fill="#fff" stroke="'+colOf(bigM?dm:d1)+'" stroke-width="2"/>';
+      svg+='<circle cx="'+x0.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4.5" fill="#fff" stroke="'+colOf(bigM?ccM:cc1)+'" stroke-width="2"/>';
       var st3=(m.c0?sh(m.c0):'?')+(m.c5?'→'+sh(m.c5):'')+'→'+sh(m.c);
-      if(m.c0&&m.c0!==m.c||(m.c5&&m.c5!==m.c)) note=sh(m.c0)+(m.c5?'→'+sh(m.c5):'')+'→'+sh(m.c);
-      else if(bigW&&!bigM) note='階段沒變，最近 1 週位置往'+(dw<0?'強':'弱')+'挪';
-      else if(bigM&&bigW&&(dm<0)!==(dw<0)) note='階段沒變，1 週前先'+(d1<0?'轉強':'轉弱')+'、最近又'+(dw<0?'轉強':'轉弱');
+      if(m.c0&&m.c0!==m.c||(m.c5&&m.c5!==m.c)){ note=sh(m.c0)+(m.c5?'→'+sh(m.c5):'')+'→'+sh(m.c); if(m.g0!=null&&m.give!=null) note+=' · 回吐 '+Math.round(m.g0*100)+'%→'+Math.round(m.give*100)+'%'; }
+      else if(bigW&&!bigM) note='階段沒變，最近 1 週位置往'+(ccW<0?'強':'弱')+'挪';
+      else if(bigM&&bigW&&(dm<0)!==(dw<0)) note='階段沒變，1 週前先'+(cc1<0?'轉強':'轉弱')+'、最近又'+(ccW<0?'轉強':'轉弱');
       else note='階段沒變，位置小幅變動';
     }
     var cc=CLS_COL[clsOf(m.c)]||'#554', cw=clsOf(m.c)==='沒動靜'?'沒動靜':clsOf(m.c);
@@ -1169,7 +1175,7 @@ function mountainSvg(items){
   var sorted=items.slice().sort(function(a,b){ return a.x-b.x; }), prev=-99, arrows='', lines='', dots='', labs='';
   sorted.forEach(function(m,r){
     var cx=xAt(m.x), cy=yAt(m.x); if(cx<prev+13) cx=prev+13; prev=cx;
-    if(m.x5!=null&&mvSet[m.name]){ var gx=xAt(m.x5), gy=yAt(m.x5); arrows+='<line x1="'+gx.toFixed(1)+'" y1="'+gy.toFixed(1)+'" x2="'+cx.toFixed(1)+'" y2="'+cy.toFixed(1)+'" stroke="'+(m.x<m.x5?'#1f8a4a':'#c0392b')+'" stroke-width="2.6" opacity=".85" stroke-linecap="round"/>'+(function(){ var dx=cx-gx, dy=cy-gy, L=Math.sqrt(dx*dx+dy*dy)||1, ux=dx/L, uy=dy/L, tx=cx-ux*9, ty=cy-uy*9, bx=tx-ux*12, by=ty-uy*12; return '<polygon points="'+tx.toFixed(1)+','+ty.toFixed(1)+' '+(bx-uy*6).toFixed(1)+','+(by+ux*6).toFixed(1)+' '+(bx+uy*6).toFixed(1)+','+(by-ux*6).toFixed(1)+'" fill="'+(m.x<m.x5?'#1f8a4a':'#c0392b')+'" opacity=".95"/>'; })()+'<circle cx="'+gx.toFixed(1)+'" cy="'+gy.toFixed(1)+'" r="4" fill="#fff" stroke="'+(m.x<m.x5?'#1f8a4a':'#c0392b')+'" stroke-width="1.8"/>'; }
+    if(m.x5!=null&&mvSet[m.name]){ var gx=xAt(m.x5), gy=yAt(m.x5); arrows+='<line x1="'+gx.toFixed(1)+'" y1="'+gy.toFixed(1)+'" x2="'+cx.toFixed(1)+'" y2="'+cy.toFixed(1)+'" stroke="'+(upOf(m)?'#1f8a4a':'#c0392b')+'" stroke-width="2.6" opacity=".85" stroke-linecap="round"/>'+(function(){ var dx=cx-gx, dy=cy-gy, L=Math.sqrt(dx*dx+dy*dy)||1, ux=dx/L, uy=dy/L, tx=cx-ux*9, ty=cy-uy*9, bx=tx-ux*12, by=ty-uy*12; return '<polygon points="'+tx.toFixed(1)+','+ty.toFixed(1)+' '+(bx-uy*6).toFixed(1)+','+(by+ux*6).toFixed(1)+' '+(bx+uy*6).toFixed(1)+','+(by-ux*6).toFixed(1)+'" fill="'+(m.x<m.x5?'#1f8a4a':'#c0392b')+'" opacity=".95"/>'; })()+'<circle cx="'+gx.toFixed(1)+'" cy="'+gy.toFixed(1)+'" r="4" fill="#fff" stroke="'+(upOf(m)?'#1f8a4a':'#c0392b')+'" stroke-width="1.8"/>'; }
     var ry=top+r*RH;
     lines+='<line x1="'+cx.toFixed(1)+'" y1="'+(ry+7)+'" x2="'+cx.toFixed(1)+'" y2="'+(cy-5).toFixed(1)+'" stroke="'+m.col+'" stroke-width="1" opacity=".22"/>';
     var tail='', tw=0;
@@ -1305,7 +1311,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.86（背景模式 ?auto=1&date= 也存那一天的板塊判決，給反彈起點自動讀）／v1.85（修：板塊判決存不進去時清快取重存）／v1.84（存板塊判決給反彈工具讀）／v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.87（山的箭頭顏色改用回吐變化；跌後反彈且位置分≥50 標「深處反彈」不標本體弱）／v1.86（背景模式 ?auto=1&date= 也存那一天的板塊判決，給反彈起點自動讀）／v1.85（修：板塊判決存不進去時清快取重存）／v1.84（存板塊判決給反彈工具讀）／v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=20, HGLB=5, HGT=2, HGCTX=null;
@@ -1517,7 +1523,7 @@ function drawCycle2(lists,ks,M,S,k){
   var j1=idxAt(21), j5=idxAt(5), mi=[];
   lists.forEach(function(x,si){ var c=M[si][last], f=CYCF[si][last]; var it={name:x.s.name,icon:x.s.icon,x:mtnX(c,f&&f.give),col:CLS_COL[clsOf(c)],c:c,give:f?f.give:null,f:f,sx:x};
     (function(){ var IXn=FULL[x.s.name]||[], v0=IXn[k-OFF], v1=IXn[k-1-OFF], v5=IXn[k-5-OFF], v63=IXn[k-63-OFF]; it.r3=(v0>0&&v63>0)?v0/v63-1:null; it.d1=(v0>0&&v1>0)?v0/v1-1:null; it.d5=(v0>0&&v5>0)?v0/v5-1:null; it.rd=recentDrop(x.s.name,k); })();
-    if(j1!=null){ var c0=M[si][j1], f0_=CYCF[si][j1]; it.gx=mtnX(c0,f0_&&f0_.give); it.c0=c0; }
+    if(j1!=null){ var c0=M[si][j1], f0_=CYCF[si][j1]; it.gx=mtnX(c0,f0_&&f0_.give); it.c0=c0; it.g0=f0_?f0_.give:null; }
     if(j5!=null){ var c5=M[si][j5], f5=CYCF[si][j5]; it.x5=mtnX(c5,f5&&f5.give); it.c5=c5; it.g5=f5?f5.give:null; } mi.push(it); });
   // v1.66：把「今天」每個板塊的狀態存起來（同網域 localStorage），個股決策樹 v2 讀它來做「板塊順風檢查」。只存最新一天，選過去日期不存。
   try{ var _row=function(m){ return {cls:clsOf(m.c),cat:m.c,give:m.give,d1:m.d1,d5:m.d5,rd:m.rd?m.rd.drop:null}; };
@@ -1555,7 +1561,7 @@ function drawCycle2(lists,ks,M,S,k){
     return {t:'還在深處（回吐 '+gp+'%）',lv:3}; };
   var movers=mi.filter(function(m){ return m.x5!=null&&Math.abs(m.x-m.x5)>=0.06; }).sort(function(a,b){ return (a.give==null?9:a.give)-(b.give==null?9:b.give); }).slice(0,8);
   var mvHtml='<div style="background:#fff7d6;border-radius:8px;padding:8px 12px;margin:6px 0"><div style="font-size:15px;font-weight:800;color:#553">最近約 1 週位置變動比較明顯的板塊（先看現在在哪，再看方向）</div>'
-    +(movers.length?movers.map(function(m){ var up=m.x<m.x5, ps=_posOf(m), rk=_rkNow(m), col, dirTxt;
+    +(movers.length?movers.map(function(m){ var up=upOf(m), ps=_posOf(m), rk=_rkNow(m), col, dirTxt;
       if(up&&ps.lv<=1){ col='#1f6f3a'; dirTxt='往強走（真的偏強）'; }
       else if(up){ col='#c0600a'; dirTxt='只是反彈，還在深處，還不能算轉強'; }
       else { col='#b3262e'; dirTxt='往弱走'; }
@@ -1565,7 +1571,7 @@ function drawCycle2(lists,ks,M,S,k){
     +'<div style="font-size:12.5px;color:#334;margin-top:4px"><b>回吐是怎麼算的：</b>跟「這一波」的起漲低點到高點比，不是跟一個月前比；0%＝在高點，100%＝回到（或跌破）起漲低點。名次是依回吐由少到多排。</div>'
     +'<div style="font-size:12px;color:#b3262e;margin-top:3px">⚠ 「明顯」的門檻（位置變動約 1 成以上）、強／中間／深的分段（回吐 3／5／7 成）都是我訂的，未驗證；綠色＝真的偏強，橘色＝反彈但還在深處，不等於新一輪上漲已確立。沒列出的板塊代表變化小，先忽略。</div></div>';
   var mtn='<div class="h" style="font-size:15px;margin-top:14px">⑤ 山：每個板塊現在走到哪了</div><div style="font-size:13.5px;line-height:1.65;background:#fff;border-radius:6px;padding:5px 9px;margin:4px 0;color:#334"><b>白話：</b>名字後面的數字——「今天」▲▼＝這個板塊今天漲或跌了多少；「5日」＝這 5 個交易日是漲還是跌；「3月」＝近 3 個月漲了或跌了多少；「強度」＝離這一波高點多近（100＝正在高點，0＝已經掉回這一波的起點，<b>越大越好</b>）。山上的位置只是「走到哪個階段」，不是誰強誰弱的排名。</div><div style="font-size:13.5px;line-height:1.65;background:#fff;border-radius:6px;padding:5px 9px;margin:4px 0;color:#334"><b>山的概念：</b>山不是好壞，只是在說「這一波走到哪」。<b>剛下山＝漲完一段後的正常休息</b>，離山頂還不遠，後面可能再往上攻，也可能繼續往下，決定的是<b>這週方向</b>（往高點邁進，還是離高點越來越遠），不是「下山」兩個字。快到谷底也一樣，只是位置在深處。</div>'+mvHtml+mountainSvg(mi)+'<div class="h" style="font-size:15px;margin-top:12px">移動圖：每個板塊這 1 個月往哪走了</div><div style="font-size:12.5px;color:#556;margin:2px 0 4px">一列一個板塊，橫軸跟上面的山一樣（左＝強、右＝弱）。<b>大空心圈＝1 個月前，小空心圈＝1 週前，箭頭＝現在</b>（細淡線＝1 個月前→1 週前，粗線＝1 週前→現在）；<b style="color:#1f8a4a">綠＝往強走</b>、<b style="color:#c0392b">紅＝往弱走</b>、灰點＝1 個月內位置沒變。右邊「說明」欄第一行是<b>這個板塊的一句判決</b>（位置＋這週方向；綠＝往高點邁進、紅＝離高點越來越遠、黃＝橫著整理），第二行依序是 <b>1 個月前→1 週前→現在</b> 各是什麼階段（例：回檔中→上一波結束→在高點附近）；階段沒變的會寫「階段沒變」。⚠ 位置是按階段放的，所以階段有換的那種，線長不等於漲跌幅。排序依 1 個月的變動，最往強走的在最上面。</div>'+movePlotSvg(mi)
-   +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在（綠＝往強走、紅＝往弱走）。擠在一起看不清楚的，看下面的「移動圖」。</div>'
+   +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在。<b>箭頭朝哪邊＝階段在山上的位置（左強右弱）；顏色＝離這一波高點有沒有更近（綠＝回吐變少、紅＝回吐變多）。</b>兩者可以不同：先跌很深再彈回來的板塊，階段會往谷底那側挪（箭頭往右），但回吐歸零，顏色是綠。擠在一起看不清楚的，看下面的「移動圖」。</div>'
    +'<div style="font-size:14px;line-height:1.8;margin-top:4px"><b>白話讀法：</b><br>• <b>山頂／爬坡＝離高點不遠、還在強勢階段（比這一波高點低了不到 3 成）'+gTop.length+' 個：</b>'+nmj(gTop)
    +'<br>• <b>剛下山＝合理回檔（比這一波高點低了 3～5 成，離山頂還不遠；可能再往上攻，也可能繼續往下，要看這週方向）'+gShallow.length+' 個：</b>'+nmj(gShallow)+'　← 歷史上這個位置後來再轉強的比例，比更深的位置稍高一點（差距很小、樣本有重疊，只當觀察，不是預測）'
    +'<br>• <b>快到谷底＝位置偏深（比這一波高點低了 5 成以上；不代表馬上再跌，只是離高點很遠）'+gDeep.length+' 個：</b>'+nmj(gDeep)+(fresh.length?'<br>• <b>標成「剛起步」的數字（檢查用）：</b>'+fresh.map(function(m){ var q=m.f&&m.f.st; return q?m.name+'：最近一波走了 '+q.bars+' 個交易日、漲 '+fmtPct(q.wg*100,0)+'；從 '+fd(q.lowD)+' 的低點算起 '+q.bt+' 個交易日漲 '+fmtPct(q.gt*100,0)+(q.z!=null?'（約月波動的 '+q.z.toFixed(1)+' 倍）':'')+'；「已漲一段」的門檻＝漲 '+Math.round(Math.max(0.25,3*q.sm)*100)+'% 以上'+leadTxt(m):m.name; }).join('<br>　　'):'')
@@ -1581,7 +1587,7 @@ function drawCycle2(lists,ks,M,S,k){
   var _nS=mi.length, _cnt={'順風':0,'小心':0,'逆風':0,'沒動靜':0}; mi.forEach(function(m){ var q=clsOf(m.c); _cnt[q]=(_cnt[q]||0)+1; });
   var _nPause=mi.filter(function(m){return m.c==='暫停';}).length, _nSpike=mi.filter(function(m){return m.c==='急拉（短線）';}).length;
   var _strong=mi.filter(function(m){return isGoCat(m.c);}).map(function(m){ return m.name.replace(' ⚠','')+'（'+m.c.replace('（已漲一段）','·已漲一段')+'）'; });
-  var _up=movers.filter(function(m){return m.x<m.x5;}).map(function(m){return m.name.replace(' ⚠','');}), _dn=movers.filter(function(m){return m.x>m.x5;}).map(function(m){return m.name.replace(' ⚠','');});
+  var _up=movers.filter(function(m){return upOf(m);}).map(function(m){return m.name.replace(' ⚠','');}), _dn=movers.filter(function(m){return !upOf(m);}).map(function(m){return m.name.replace(' ⚠','');});
   var _spyBelow=S.c[k]<mean(S.c.slice(Math.max(0,k-49),k+1)), _hi=S.c[k]/Math.max.apply(null,S.c.slice(Math.max(0,k-251),k+1))-1, _sm=window.__sim||{};
   // v1.78：頂端黃框改用「位置＋這週方向」（跟下面綠框、展開說明同一套），不再用舊的「暫停／往強走」
   var _V=mi.map(function(m){ return {n:m.name.replace(' ⚠',''),v:hgVerdict(m)}; }).filter(function(o){return o.v.rank>-9;});
