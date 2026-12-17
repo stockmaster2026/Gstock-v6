@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.82</title>
+<title>板塊時光機 v1.83</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.82</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.83</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1293,7 +1293,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=20, HGLB=5, HGT=2, HGCTX=null;
@@ -1356,7 +1356,7 @@ function hgHtml(lists,days,k,S,mi){
       cells.push({v:v,d:d,t:t,c:c}); prev=v;
     }
     var base=cells[j0]&&cells[j0].v!=null?cells[j0].v:null;
-    for(var j2=j0;j2<n;j2++){ var cl=cells[j2]; cl.cum=(base!=null&&cl.v!=null)?(cl.v-base)/10:null; cl.day=(cl.d!=null)?cl.d/10:null; var pv=(j2-5>=0&&cells[j2-5])?cells[j2-5].v:null; cl.w5=(cl.v!=null&&pv!=null)?(cl.v-pv)/10:null; }
+    for(var j2=j0;j2<n;j2++){ var cl=cells[j2]; cl.cum=(base!=null&&cl.v!=null)?(cl.v-base)/10:null; cl.day=(cl.d!=null)?cl.d/10:null; var pv=(j2-3>=0&&cells[j2-3])?cells[j2-3].v:null; cl.w5=(cl.v!=null&&pv!=null&&pv>5)?(cl.v-pv)/10:null; cl.nb=(cl.v!=null&&pv!=null&&pv<=5); }
     var idx=FULL[x.s.name], p=k-OFF, tp=(idx&&p>=1&&idx[p]>0&&idx[p-1]>0)?(idx[p]/idx[p-1]-1):null;
     var m=byName[x.s.name], V=hgVerdict(m);
     rows.push({x:x,cells:cells,last:cells[n-1],s:s,now:s[n-1],tp:tp,V:V,m:m,base:base});
@@ -1386,13 +1386,13 @@ function hgHtml(lists,days,k,S,mi){
       else { bg='#e3e3e3'; fg='#555'; }
       big=(cl.v/10).toFixed(1);
       small=(cl.day==null)?'':(cl.day>0.04?'▲'+cl.day.toFixed(1):(cl.day<-0.04?'▼'+Math.abs(cl.day).toFixed(1):'▶0')); }
-    return '<div style="flex:0 0 '+cw+'px;text-align:center"><div style="height:'+(fb+fs+14)+'px;border-radius:7px;background:'+bg+';color:'+fg+';padding-top:5px;box-sizing:border-box;line-height:1"><div style="font-size:'+fb+'px;font-weight:900">'+big+'</div><div style="font-size:'+fs+'px;margin-top:3px;opacity:.9">'+small+'</div></div><div style="font-size:'+fd+'px;color:#667;margin-top:1px;line-height:1.2">'+md(S.d[kk])+'</div></div>';
+    return '<div style="flex:0 0 '+cw+'px;text-align:center"><div style="height:'+(fb+fs+14)+'px;border-radius:7px;background:'+bg+';color:'+fg+';padding-top:5px;box-sizing:border-box;line-height:1;'+((cl.day!=null&&Math.abs(cl.day)>=3)?'outline:3px solid #e07b00;outline-offset:-3px;':'')+'"><div style="font-size:'+fb+'px;font-weight:900">'+big+'</div><div style="font-size:'+fs+'px;margin-top:3px;opacity:.9">'+small+'</div></div><div style="font-size:'+fd+'px;color:#667;margin-top:1px;line-height:1.2">'+md(S.d[kk])+'</div></div>';
   };
   var body=rows.map(function(r){
     var V=r.V, l=r.last, sc=r.now, detail='';
     if(sc!=null){
       var w5=r.cells[n-1].w5, low=Math.round(100-sc);
-      detail='比這一波高點低了 <b>'+low+'%</b>（這一波的漲幅吐回 '+low+'%'+(low===0?'，也就是還在高點':'')+'；位置分 <b>'+(sc/10).toFixed(1)+'</b>／10，17 個板塊裡排第 '+r.rk+'）；跟 5 個交易日前比：<b style="color:'+(w5>=0.5?'#1f6f3a':(w5<=-0.5?'#b3262e':'#556'))+'">'+(w5==null?'—':f1(w5))+'</b> 分（'+(w5==null?'資料不足':(w5>=0.5?'位置變好，在往高點邁進':(w5<=-0.5?'位置變差，離高點更遠':'差不多')))+'）'
+      detail='比這一波高點低了 <b>'+low+'%</b>（這一波的漲幅吐回 '+low+'%'+(low===0?'，也就是還在高點':'')+'；位置分 <b>'+(sc/10).toFixed(1)+'</b>／10，17 個板塊裡排第 '+r.rk+'）；跟 3 個交易日前比：<b style="color:'+(w5>=0.5?'#1f6f3a':(w5<=-0.5?'#b3262e':'#556'))+'">'+(w5==null?'—':f1(w5))+'</b> 分（'+(w5==null?'3 天前位置太深或剛重新起漲，不拿來比':(w5>=0.5?'位置變好，在往高點邁進':(w5<=-0.5?'位置變差，離高點更遠':'差不多')))+'）'
         +(l&&l.day!=null?'；今天'+(l.day>0.04?'比昨天 ▲'+l.day.toFixed(1)+' 分（位置變好一點）':(l.day<-0.04?'比昨天 ▼'+Math.abs(l.day).toFixed(1)+' 分（位置變差一點）':'跟昨天差不多')):'')
         +(l&&l.t==='up'&&l.c>=1?'（短線連續變強第 '+l.c+' 天）':(l&&l.t==='down'&&l.c<=-1?'（短線連續轉弱第 '+(-l.c)+' 天）':''))+'。';
       if(l&&l.day!=null&&l.day>=2) detail+=' <b style="color:#c0600a">今天一天就跳升 '+l.day.toFixed(1)+' 分，要再多看幾天才算站穩。</b>';
@@ -1404,8 +1404,8 @@ function hgHtml(lists,days,k,S,mi){
   }).join('');
   var btn=function(v){ return '<button onclick="hgSetN('+v+')" style="margin-right:6px;padding:5px 12px;border-radius:8px;border:2px solid #2f7d4f;background:'+(HGN===v?'#2f7d4f':'#fff')+';color:'+(HGN===v?'#fff':'#2f7d4f')+';font-weight:800;font-size:13.5px">'+v+' 天</button>'; };
   var legend='<div style="margin:6px 0">看最近：'+btn(10)+btn(20)+btn(30)+'<span style="font-size:12px;color:#667">（天數只決定顯示幾格；第一次算會等久一點）</span></div>'
-    +'<div style="font-size:12.5px;line-height:1.7;color:#445;margin:6px 0">每個格子：<b>大字＝那一天的位置分（0～10）</b>，10＝在這一波的高點，0＝掉回起漲點，<b>數字越大越好</b>，跟你選幾天無關。<b>顏色＝跟 5 個交易日前比的方向</b>：<b style="color:#1f7a40">綠＝位置變好 0.5 分以上（深綠 2 分以上）</b>、<b style="color:#a82424">紅＝變差 0.5 分以上（深紅 2 分以上）</b>、灰＝差不多。<b>小字＝比前一天多或少幾分</b>（▲變好、▼變差）。格子下面是日期。<br><b>兩句讀法：看數字高低知道位置好不好，看顏色知道這週往哪走。</b>例如「2.1 配綠色」＝位置還很深、只是在反彈，不能當成已經強了。</div>';
-  var foot='<div style="font-size:12px;color:#b3262e;margin-top:4px">⚠ 判決的分段（比高點低不到 3 成＝高點附近、3～5 成＝合理回檔、5～7 成＝偏深）與「1 週差 1 成才算有變」都是我訂的，未驗證，只描述狀況，不是買賣建議。「相對偏強」＝跟其他板塊比，位置在前段且往高點邁進，不等於一定會漲。顏色的「5 個交易日、0.5 分」也是我訂的，未驗證。每一天都只用那天以前的資料重算；這一波重新切段時分數可能一次跳很多，不一定是真的突然變強。成分股強弱差很大的板塊，請展開上面「看每個板塊的回吐＋現在在做什麼」看分歧度。</div>';
+    +'<div style="font-size:12.5px;line-height:1.7;color:#445;margin:6px 0">每個格子：<b>大字＝那一天的位置分（0～10）</b>，10＝在這一波的高點，0＝掉回起漲點，<b>數字越大越好</b>，跟你選幾天無關。<b>顏色＝跟 3 個交易日前比的方向</b>：<b style="color:#1f7a40">綠＝位置變好 0.5 分以上（深綠 2 分以上）</b>、<b style="color:#a82424">紅＝變差 0.5 分以上（深紅 2 分以上）</b>、灰＝差不多。<b>3 天前位置分在 5 分以下的，一律灰色</b>（位置太深或剛重新起漲，拿來比會誤導）。<b style="color:#c46a00">橘色外框＝那一天一天就跳升或暴跌 3 分以上</b>，是一天的大動作，先別當趨勢。<b>小字＝比前一天多或少幾分</b>（▲變好、▼變差）。格子下面是日期。<br><b>兩句讀法：看數字高低知道位置好不好，看顏色知道這幾天往哪走。</b>例如「2.1 配綠色」＝位置還很深、只是在反彈，不能當成已經強了。</div>';
+  var foot='<div style="font-size:12px;color:#b3262e;margin-top:4px">⚠ 判決的分段（比高點低不到 3 成＝高點附近、3～5 成＝合理回檔、5～7 成＝偏深）與「1 週差 1 成才算有變」都是我訂的，未驗證，只描述狀況，不是買賣建議。「相對偏強」＝跟其他板塊比，位置在前段且往高點邁進，不等於一定會漲。顏色的「3 個交易日、0.5 分、基準 5 分、橘框 3 分」也是我訂的，未驗證。每一天都只用那天以前的資料重算；這一波重新切段時分數可能一次跳很多，不一定是真的突然變強。成分股強弱差很大的板塊，請展開上面「看每個板塊的回吐＋現在在做什麼」看分歧度。</div>';
   return '<div style="background:#eef7ee;border:2px solid #7fb98a;border-radius:10px;padding:9px 13px;margin:8px 0"><div style="font-size:16px;font-weight:900;color:#1d5a2c">⏳ 每個板塊現在在做什麼（位置＋這週方向，附最近 '+show+' 個交易日的位置分）</div>'
     +'<div style="margin-top:4px">'+summary+'</div>'
     +'<details open style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#445">每個板塊一句判決＋每天位置分格子（判決好的排上面）</summary>'+legend+body+foot+'</details></div>';
