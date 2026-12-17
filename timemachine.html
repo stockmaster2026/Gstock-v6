@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.83</title>
+<title>板塊時光機 v1.84</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.83</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.84</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1293,7 +1293,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.84（存板塊判決給反彈工具讀）／v1.83（顏色改 3 日、基準≤5 灰、橘框）／v1.82（累計格改：大字＝位置分、顏色＝5日方向）／v1.81（全頁白話＋判決統一＋10/20/30 天）／v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=20, HGLB=5, HGT=2, HGCTX=null;
@@ -1664,6 +1664,10 @@ function drawCycle2(lists,ks,M,S,k){
    +sec5
    +simHtml
    +'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#445">④ 看每個板塊的明細（四個時間點＋這一波走了多久）</summary><div class="tw" style="margin-top:6px"><table class="t" style="min-width:640px">'+head+body+'</table></div></details>';
+  // v1.84：把每個板塊的一句判決存起來（個股→判決），反彈起點工具(rebound-timing)讀來並排顯示；只存、不影響本頁
+  try{ var _bn={}; (mi||[]).forEach(function(m){ _bn[String(m.name).replace(' ⚠','')]=m; }); var _vt={asof:S.d[k],ts:Date.now(),tk:{},sec:{}};
+    lists.forEach(function(x){ var V=hgVerdict(_bn[x.s.name]); if(!V||V.rank<=-9) return; var rec={sec:x.s.name,short:V.short,txt:V.txt,dir:V.dir,tier:V.tier,col:V.col}; _vt.sec[x.s.name]=rec; (x.s.tickers||[]).forEach(function(t){ if(!_vt.tk[t]) _vt.tk[t]=rec; }); });
+    localStorage.setItem('gstock_sector_verdict_v1',JSON.stringify(_vt)); }catch(e){}
   try{ hgRun(lists,k,S,mi); }catch(e){}
 }
 function showDay(ds){
