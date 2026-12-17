@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.78</title>
+<title>板塊時光機 v1.80</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.78</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.80</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1292,7 +1292,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.80（加名詞白話＋大盤與山圖白話）／v1.79（黃框加顏色＋白話）／v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=10, HGLB=2, HGT=2;
@@ -1525,7 +1525,7 @@ function drawCycle2(lists,ks,M,S,k){
       :'<div style="font-size:15px;color:#556;margin-top:3px">最近約 1 週沒有板塊的位置明顯變動，不用特別盯。</div>')
     +'<div style="font-size:12.5px;color:#334;margin-top:4px"><b>回吐是怎麼算的：</b>跟「這一波」的起漲低點到高點比，不是跟一個月前比；0%＝在高點，100%＝回到（或跌破）起漲低點。名次是依回吐由少到多排。</div>'
     +'<div style="font-size:12px;color:#b3262e;margin-top:3px">⚠ 「明顯」的門檻（位置變動約 1 成以上）、強／中間／深的分段（回吐 3／5／7 成）都是我訂的，未驗證；綠色＝真的偏強，橘色＝反彈但還在深處，不等於新一輪上漲已確立。沒列出的板塊代表變化小，先忽略。</div></div>';
-  var mtn='<div class="h" style="font-size:15px;margin-top:14px">⑤ 山：每個板塊現在走到哪了</div>'+mvHtml+mountainSvg(mi)+'<div class="h" style="font-size:15px;margin-top:12px">移動圖：每個板塊這 1 個月往哪走了</div><div style="font-size:12.5px;color:#556;margin:2px 0 4px">一列一個板塊，橫軸跟上面的山一樣（左＝強、右＝弱）。<b>大空心圈＝1 個月前，小空心圈＝1 週前，箭頭＝現在</b>（細淡線＝1 個月前→1 週前，粗線＝1 週前→現在）；<b style="color:#1f8a4a">綠＝往強走</b>、<b style="color:#c0392b">紅＝往弱走</b>、灰點＝1 個月內位置沒變。右邊「說明」欄第一行是<b>現在的階段</b>（括號＝順風／小心／逆風），第二行依序是 <b>1 個月前→1 週前→現在</b> 各是什麼階段（例：休息中→休息中→暫停）；階段沒變的會寫「階段沒變」。⚠ 位置是按階段放的，所以階段有換的那種，線長不等於漲跌幅。排序依 1 個月的變動，最往強走的在最上面。</div>'+movePlotSvg(mi)
+  var mtn='<div class="h" style="font-size:15px;margin-top:14px">⑤ 山：每個板塊現在走到哪了</div><div style="font-size:13.5px;line-height:1.65;background:#fff;border-radius:6px;padding:5px 9px;margin:4px 0;color:#334"><b>白話：</b>名字後面的數字——「今天」▲▼＝這個板塊今天漲或跌了多少；「5日」＝這 5 個交易日是漲還是跌；「3月」＝近 3 個月漲了或跌了多少；「強度」＝離這一波高點多近（100＝正在高點，0＝已經掉回這一波的起點，<b>越大越好</b>）。山上的位置只是「走到哪個階段」，不是誰強誰弱的排名。</div>'+mvHtml+mountainSvg(mi)+'<div class="h" style="font-size:15px;margin-top:12px">移動圖：每個板塊這 1 個月往哪走了</div><div style="font-size:12.5px;color:#556;margin:2px 0 4px">一列一個板塊，橫軸跟上面的山一樣（左＝強、右＝弱）。<b>大空心圈＝1 個月前，小空心圈＝1 週前，箭頭＝現在</b>（細淡線＝1 個月前→1 週前，粗線＝1 週前→現在）；<b style="color:#1f8a4a">綠＝往強走</b>、<b style="color:#c0392b">紅＝往弱走</b>、灰點＝1 個月內位置沒變。右邊「說明」欄第一行是<b>現在的階段</b>（括號＝順風／小心／逆風），第二行依序是 <b>1 個月前→1 週前→現在</b> 各是什麼階段（例：休息中→休息中→暫停）；階段沒變的會寫「階段沒變」。⚠ 位置是按階段放的，所以階段有換的那種，線長不等於漲跌幅。排序依 1 個月的變動，最往強走的在最上面。</div>'+movePlotSvg(mi)
    +'<div style="font-size:12.5px;color:#556;margin:3px 0">圓點＝現在的位置（顏色同順風／小心／逆風）；空心圈＝1 個月前的位置，實線＋箭頭指向現在（綠＝往強走、紅＝往弱走）。擠在一起看不清楚的，看下面的「移動圖」。</div>'
    +'<div style="font-size:14px;line-height:1.8;margin-top:4px"><b>白話讀法：</b><br>• <b>山頂／爬坡（還在強勢階段）'+gTop.length+' 個：</b>'+nmj(gTop)
    +'<br>• <b>剛下山（這一波回吐不到 5 成）'+gShallow.length+' 個：</b>'+nmj(gShallow)+'　← 歷史上轉強比例比深的稍高一點，值得多看一眼'
@@ -1547,13 +1547,28 @@ function drawCycle2(lists,ks,M,S,k){
   // v1.78：頂端黃框改用「位置＋這週方向」（跟下面綠框、展開說明同一套），不再用舊的「暫停／往強走」
   var _V=mi.map(function(m){ return {n:m.name.replace(' ⚠',''),v:hgVerdict(m)}; }).filter(function(o){return o.v.rank>-9;});
   var _dname=function(o){ return o.v.dir===1?'往回爬':(o.v.dir===-1?'還在往下':'橫著整理'); };
+  var _dcol=function(o){ return o.v.dir===1?'#1f6f3a':(o.v.dir===-1?'#b3262e':'#8a6d00'); };
+  var _cn=function(o){ return '<span style="color:'+_dcol(o)+'">'+o.n+'</span>'; };
   var _hiAll=_V.filter(function(o){return o.v.tier===0;});
-  var _lst=function(f){ var a=_V.filter(f).map(function(o){return o.n;}); return a.length?a.join('、'):'沒有'; };
+  var _lst=function(f){ var a=_V.filter(f).map(_cn); return a.length?a.join('、'):'沒有'; };
+  var _hUp=_hiAll.filter(function(o){return o.v.dir===1;}).length, _hDn=_hiAll.filter(function(o){return o.v.dir===-1;}).length;
   var daySum='<div style="background:#fffbe0;border:2px solid #d9b800;border-radius:10px;padding:9px 13px;margin:8px 0;font-size:16px;font-weight:800;line-height:1.75;color:#3a3200">'
-    +'<div>這一天（'+md(S.d[k])+'）：'+(_hiAll.length?('離高點不到 3 成的有 '+_hiAll.length+' 個（'+_hiAll.map(function(o){return o.n+'：這週'+_dname(o);}).join('、')+'）'):'沒有板塊離高點不到 3 成')+(_cnt['順風']===0?'；沒有板塊在明顯加速（順風 0）':'；其中 '+_cnt['順風']+' 個還在往上推（順風）')+'；'+_nS+' 個板塊裡有 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜。</div>'
-    +'<div>跟 1 週前比：往回爬：'+_lst(function(o){return o.v.dir===1;})+'；還在往下：'+_lst(function(o){return o.v.dir===-1;})+'；橫著整理：'+_lst(function(o){return o.v.dir===0;})+'。</div>'
-    +'<div>SPY 在 50 日線'+(_spyBelow?'下':'上')+'、離 1 年高點 '+fmtPct(_hi*100,1)+(_sm.eps?'；過去類似的日子 '+_sm.eps+' 段，之後 20 天 SPY 上漲 '+_sm.up20+'／'+_sm.n20+' 段':'')+'。</div>'
+    +'<div>這一天（'+md(S.d[k])+'）：'+(_hiAll.length?('離高點不到 3 成的有 '+_hiAll.length+' 個（'+_hiAll.map(function(o){return _cn(o)+'：這週'+_dname(o);}).join('、')+'）'):'沒有板塊離高點不到 3 成')+(_cnt['順風']===0?'；沒有板塊在明顯加速（順風 0）':'；其中 '+_cnt['順風']+' 個還在往上推（順風）')+'；'+_nS+' 個板塊裡有 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜。</div>'
+    +(_hiAll.length?'<div style="font-size:14px;font-weight:600;color:#445;background:#fff;border-radius:6px;padding:4px 8px;margin:3px 0">白話：這 '+_hiAll.length+' 個是「目前跌得比較少、位置比較好」的板塊，不等於很強。要再看顏色：<b style="color:#1f6f3a">綠＝這週在往回爬</b>（'+_hUp+' 個）、<b style="color:#b3262e">紅＝這週還在往下</b>（'+_hDn+' 個，位置雖好但勢頭在轉弱，追高要小心）、<b style="color:#8a6d00">黃＝橫著整理</b>。</div>':'')
+    +'<div>跟 1 週前比：<b style="color:#1f6f3a">往回爬</b>：'+_lst(function(o){return o.v.dir===1;})+'；<b style="color:#b3262e">還在往下</b>：'+_lst(function(o){return o.v.dir===-1;})+'；<b style="color:#8a6d00">橫著整理</b>：'+_lst(function(o){return o.v.dir===0;})+'。</div>'
+    +'<div>大盤（SPY）：現在在 50 日線'+(_spyBelow?'下面（也就是低於近 50 天的平均價，大盤偏弱）':'上面（也就是高於近 50 天的平均價，大盤偏強）')+'；離 1 年高點 '+fmtPct(_hi*100,1)+'（大盤比這一年的最高點低了這麼多）'+(_sm.eps?'；歷史上跟現在類似的日子有 '+_sm.eps+' 段，之後 20 天大盤上漲的有 '+_sm.up20+'／'+_sm.n20+' 段（段數很少，只當參考）':'')+'。</div>'
     +'<div style="font-size:12px;font-weight:600;color:#776">只用這一天以前的資料、只描述狀況，不是買賣建議。分類門檻是我訂的，未驗證。</div></div>';
+  var glossHtml='<details style="background:#fff;border:1.5px solid #cdbf6a;border-radius:10px;padding:7px 12px;margin:8px 0"><summary style="cursor:pointer;font-weight:800;font-size:14.5px;color:#5a4a00">📖 看不懂的詞？點這裡看白話</summary>'
+    +'<div style="font-size:13.5px;line-height:1.75;color:#334;margin-top:5px">'
+    +'<div><b>這一波</b>：板塊最近一次從低點漲上去的那一段（起點＝低點，終點＝這波的最高點）。</div>'
+    +'<div><b>回吐</b>：這一波漲上去之後，又掉回來多少。0%＝還在高點，100%＝掉回起點。<b>數字越小越好</b>。</div>'
+    +'<div><b>位置分／強度</b>：跟回吐是同一件事反過來看。位置分 0～10、強度 0～100，<b>越大越好</b>（10 或 100＝在高點，0＝掉回起點）。它只告訴你「現在離高點多近」，不告訴你方向。</div>'
+    +'<div><b>這週方向</b>：拿現在跟約 1 週前比。回吐少了 1 成以上＝往回爬；多了 1 成以上＝還在往下；其餘＝橫著整理。</div>'
+    +'<div><b>順風／小心／逆風／沒動靜</b>：順風＝板塊正在往上推；小心＝在高點附近休息或剛急拉過，可能轉弱；逆風＝在下跌或深處；沒動靜＝沒什麼變化。</div>'
+    +'<div><b>強勢階段</b>：板塊正在「剛起步／進行中」或在高點附近休息，算還比較強的那一群。</div>'
+    +'<div><b>暫停</b>：在高點附近休息（離高點不到 3 成）。它只看位置，所以要搭配「這週方向」的顏色一起看。</div>'
+    +'<div><b>SPY／50 日線</b>：SPY 是追蹤大盤（S&amp;P 500）的基金；50 日線是近 50 天的平均價，價格在它下面代表大盤偏弱。</div>'
+    +'<div style="color:#b3262e;font-size:12.5px">所有分段的門檻（3／5／7 成、1 成）都是我訂的，還沒驗證。</div></div></details>';
   var _rangeTxt=function(m){ try{
     var x=m.sx, list=(x&&x.list)||[], d1=S.d[k], d0=S.d[Math.max(0,k-63)], r=[];
     list.forEach(function(sk){ var B=sk.B; if(!B||!B.map) return; var a=B.map[d0], b=B.map[d1]; if(a!=null&&b!=null&&B.c[a]>0) r.push({t:sk.t,v:B.c[b]/B.c[a]-1}); });
@@ -1612,7 +1627,7 @@ function drawCycle2(lists,ks,M,S,k){
       +'<div style="font-size:12.5px;color:#b3262e;margin-top:4px">只用這一天以前的資料、只描述發生了什麼，不是買賣建議。「明顯」（回吐變動 1 成）和「連續變強／變弱」（2 週每週都變 3 個百分點以上）的門檻都是我訂的，未驗證。回吐＝跟「這一波」的起漲低點到高點比，不是跟一個月前比。</div>'
       +'<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#445">看每個板塊的連續變化（路徑／走勢小圖／名次／狀態）</summary><div style="font-size:12.5px;color:#556;margin:4px 0">走勢小圖往上＝回吐變少（變強）、往下＝回吐變多（變弱）。</div>'+tbl+'</details></div>';
   }catch(e){ return ''; } })();
-  box.innerHTML=daySum+watchHtml+'<div id="hgBox"></div>'+wkHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
+  box.innerHTML=daySum+glossHtml+watchHtml+'<div id="hgBox"></div>'+wkHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
    +'<div class="h" style="font-size:15px;margin-top:8px">① 四個時間點：板塊各處在哪個階段</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:space-around">'+dn+'</div>'+leg
    +'<div class="h" style="font-size:15px;margin-top:14px">② 整個市場的組成怎麼隨時間變（綠色變少＝能領頭的板塊變少）</div>'+stack
    +'<div class="h" style="font-size:15px;margin-top:14px">③ 每個板塊的歷程（由上到下＝由早轉強到晚轉強；粗體＝現在還在強勢階段）</div>'+heat
