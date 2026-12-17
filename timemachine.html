@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.75</title>
+<title>板塊時光機 v1.76</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.75</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.76</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1292,6 +1292,109 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
+// ═════ v1.76：「變強第幾天」沙漏格＋每天更新的白話解讀 ═════
+// 做法：對最近約 10 個交易日（多往前算 10 天，讓「連續第幾天」不會被視窗截斷），每天算一次每個板塊的「強度」（＝100−回吐%，跟山圖名字後面的強度同一個數字；
+// 每一天都只用「那一天以前」的資料算，不偷看後面）。比前一天多 2 點以上＝變強、少 2 點以上＝倒轉、±2 點內＝停住。
+// 連續變強就把天數往上加（第 1 天＝1、第 2 天＝2…），停住數字不變、顏色變灰，倒轉就從 −1 開始往下數。±2 點的門檻是我訂的，未驗證。
+var HGC={}, HGSIG='', HGTOK=0, HGN=10, HGLB=10, HGT=2;
+function hgStr(x,kk){
+  var key=x.s.name+'|'+kk; if(key in HGC) return HGC[key];
+  var r=null; try{ r=stateAt(x,kk); }catch(e){ r=null; }
+  var v=(r&&r.st&&r.st.give!=null)?posScore(r.st.give):null; HGC[key]=v; return v;
+}
+function hgRun(lists,k,S){
+  var box=el('hgBox'); if(!box) return;
+  var k0=Math.max(119,k-HGN-HGLB), days=[]; for(var q=k0;q<=k;q++) days.push(q);
+  if(days.length<4){ box.innerHTML=''; return; }
+  var sig=SPYB.d.length+'|'+SPYB.c[SPYB.c.length-1]+'|'+lists.map(function(x){ return x.s.name+':'+x.list.map(function(q){return q.t;}).join('.'); }).join(';');
+  if(sig!==HGSIG){ HGC={}; HGSIG=sig; }
+  var tok=++HGTOK, i=0;
+  (function step(){
+    var b=el('hgBox'); if(tok!==HGTOK||!b) return;
+    if(i>=days.length){ try{ b.innerHTML=hgHtml(lists,days,k,S); }catch(e){ b.innerHTML='<div class="sub">這一塊算不出來：'+e.message+'</div>'; } return; }
+    b.innerHTML='<div class="sub">計算「變強第幾天」… '+(i+1)+'／'+days.length+'（算過的日子會記住，下次很快）</div>';
+    setTimeout(function(){ var kk=days[i]; lists.forEach(function(x){ hgStr(x,kk); }); i++; step(); },12);
+  })();
+}
+function hgPosWord(sc){ return sc>=80?'站在高點附近':(sc>=50?'離高點有一段':(sc>=20?'回吐不少':'幾乎吐光')); }
+function hgHtml(lists,days,k,S){
+  var n=days.length, show=Math.min(HGN,n-1), j0=n-show;   // 顯示最後 show 格；格 j（j≥1）＝days[j] 比 days[j-1] 的變化
+  var rows=[];
+  lists.forEach(function(x){
+    var s=days.map(function(kk){ return HGC[x.s.name+'|'+kk]; });
+    var c=0, prev=null, cells=[];
+    for(var j=0;j<n;j++){
+      var v=s[j];
+      if(v==null){ cells.push({v:null,t:'na',c:c}); continue; }
+      if(prev==null){ cells.push({v:v,t:'na',c:c}); prev=v; continue; }
+      var d=v-prev, t;
+      if(d>HGT){ c=(c>0)?c+1:1; t='up'; }
+      else if(d<-HGT){ c=(c<0)?c-1:-1; t='down'; }
+      else t='flat';
+      cells.push({v:v,d:d,t:t,c:c}); prev=v;
+    }
+    var last=cells[n-1], flatRun=0; for(var q=n-1;q>=1&&cells[q].t==='flat';q--) flatRun++;
+    var idx=FULL[x.s.name], p=k-OFF, tp=(idx&&p>=1&&idx[p]>0&&idx[p-1]>0)?(idx[p]/idx[p-1]-1):null;
+    var at=function(back){ var jj=n-1-back; return (jj>=0&&s[jj]!=null)?s[jj]:null; };
+    rows.push({x:x,cells:cells,last:last,flatRun:flatRun,s:s,now:s[n-1],w1:at(5),w2:at(10),tp:tp,prevCell:cells[n-2]});
+  });
+  var ranked=rows.filter(function(r){return r.now!=null;}).sort(function(a,b){return b.now-a.now;}), RN=ranked.length;
+  rows.forEach(function(r){ r.rk=(r.now==null)?null:ranked.indexOf(r)+1; });
+  var tagOf=function(r){ var l=r.last; if(!l||l.t==='na'||r.now==null) return ['資料不足','#889'];
+    var cc=Math.abs(l.c), cap=(cc>=n-1)?'≥':'';
+    if(l.t==='up') return l.c===1?['新增變強（第 1 天）','#1f6f3a']:['連續變強第 '+cap+l.c+' 天','#1f6f3a'];
+    if(l.t==='down') return l.c===-1?['今天轉弱（第 1 天）','#b3262e']:['連續轉弱第 '+cap+cc+' 天','#b3262e'];
+    if(l.c>0) return ['變強後停住（已停 '+r.flatRun+' 天）','#8a6d00'];
+    if(l.c<0) return ['轉弱後停住（已停 '+r.flatRun+' 天）','#8a6d00'];
+    return ['沒動靜','#667']; };
+  var weekly=function(r){ if(r.w2==null||r.w1==null||r.now==null) return null;
+    var g2=100-r.w2, g1=100-r.w1, g0=100-r.now, d1=g1-g2, d2=g0-g1;
+    var w=(d1<=-3&&d2<=-3)?'連 2 週變強（回吐一週比一週少）':((d1>=3&&d2>=3)?'連 2 週變弱（回吐一週比一週多）':'2 週來回，看不出方向');
+    return {path:'回吐 '+Math.round(g2)+'→'+Math.round(g1)+'→'+Math.round(g0)+'%',txt:w}; };
+  rows.sort(function(a,b){ var ca=a.last?a.last.c:0, cb=b.last?b.last.c:0; if(a.now==null) return 1; if(b.now==null) return -1; return (cb-ca)||(b.now-a.now); });
+  var lastK=n-1;
+  var names=function(a){ return a.length?a.map(function(r){return r.x.s.name;}).join('、'):'沒有'; };
+  var newUp=rows.filter(function(r){return r.last&&r.last.t==='up'&&r.last.c===1;});
+  var keepUp=rows.filter(function(r){return r.last&&r.last.t==='up'&&r.last.c>=2;});
+  var stallUp=rows.filter(function(r){return r.last&&r.last.t==='flat'&&r.last.c>0;});
+  var turnDn=rows.filter(function(r){return r.last&&r.last.t==='down';});
+  var upNow=rows.filter(function(r){return r.last&&r.last.t==='up';}).length;
+  var upPrev=rows.filter(function(r){return r.prevCell&&r.prevCell.t==='up';}).length;
+  var blind=rows.filter(function(r){ return r.now!=null&&r.now<=5&&r.tp!=null&&r.tp>=0.02; });
+  var summary='<div style="font-size:15px;line-height:1.75;color:#223">'
+    +'<div><b>變強的板塊數：昨天 '+upPrev+' 個 → 今天 '+upNow+' 個</b>（強度比前一天多 '+HGT+' 點以上才算）。</div>'
+    +'<div>• 今天新增變強（第 1 天）：<b style="color:#1f6f3a">'+names(newUp)+'</b></div>'
+    +'<div>• 連續變強：<b style="color:#1f6f3a">'+(keepUp.length?keepUp.sort(function(a,b){return b.last.c-a.last.c;}).map(function(r){return r.x.s.name+' 第 '+r.last.c+' 天';}).join('、'):'沒有')+'</b></div>'
+    +'<div>• 變強後停住：<b style="color:#8a6d00">'+names(stallUp)+'</b></div>'
+    +'<div>• 今天轉弱：<b style="color:#b3262e">'+names(turnDn)+'</b></div>'
+    +(blind.length?'<div style="background:#fff0d6;border-radius:6px;padding:4px 8px;margin-top:4px">⚠ 強度 0～5、但今天板塊指數漲 2% 以上：<b>'+blind.map(function(r){return r.x.s.name+'（今天 '+fmtPct(r.tp*100,1)+'）';}).join('、')+'</b>。這是從「這一波的起漲點以下」反彈，強度（位置型）看不到，是這個工具的盲點；別因為格子是 0 就當它沒動。</div>':'')
+    +'</div>';
+  var cw=46, gap=3;
+  var UPC=['#bfe8c9','#92d6a6','#5fbf7e','#2f9e57','#1f7a40'], UPT=['#1b4d2b','#1b4d2b','#10381d','#fff','#fff'];
+  var DNC=['#f6bcbc','#ef8f8f','#e25d5d','#c93636','#a82424'], DNT=['#6b1b1b','#5a1212','#fff','#fff','#fff'];
+  var cellHtml=function(cl){
+    var bg,fg,big;
+    if(cl.t==='na'||cl.v==null){ bg='#f3efe0'; fg='#aaa'; big='—'; }
+    else if(cl.t==='up'){ var u=Math.min(cl.c,5)-1; bg=UPC[u]; fg=UPT[u]; big=cl.c; }
+    else if(cl.t==='down'){ var dd=Math.min(-cl.c,5)-1; bg=DNC[dd]; fg=DNT[dd]; big=cl.c; }
+    else { bg='#dcdcdc'; fg='#555'; big=cl.c!==0?cl.c:'·'; }
+    return '<div style="flex:0 0 '+cw+'px;height:46px;border-radius:7px;background:'+bg+';color:'+fg+';text-align:center;line-height:1;padding-top:6px;box-sizing:border-box'+(cl.t==='na'?';border:1px dashed #cfc7a0':'')+'"><div style="font-size:17px;font-weight:900">'+big+'</div><div style="font-size:10.5px;margin-top:3px;opacity:.85">'+(cl.v==null?'':cl.v)+'</div></div>';
+  };
+  var dateStrip='<div style="display:flex;gap:'+gap+'px;margin-top:2px">'+days.slice(j0).map(function(kk){ return '<div style="flex:0 0 '+cw+'px;text-align:center;font-size:10.5px;color:#556;line-height:1.25">'+md(S.d[kk])+'<br>週'+wd(S.d[kk])+'</div>'; }).join('')+'</div>';
+  var body=rows.map(function(r){
+    var tg=tagOf(r), w=weekly(r), sc=r.now;
+    var sen='<b style="color:'+tg[1]+'">'+tg[0]+'</b>；'+(w?w.path+'，'+w.txt+'；':'')+(sc==null?'強度資料不足。':'強度 <b>'+sc+'</b>（'+hgPosWord(sc)+'，第 '+r.rk+'／'+RN+' 名）。');
+    return '<div style="border-top:1px solid #d9d0a0;padding:6px 0 7px"><div style="font-size:15px;font-weight:800;color:#223">'+r.x.s.icon+' '+r.x.s.name+(r.tp!=null?'<span style="font-size:12px;font-weight:600;color:'+(r.tp>=0?'#1f6f3a':'#b3262e')+'">　今天 '+fmtPct(r.tp*100,1)+'</span>':'')+'</div>'
+      +'<div style="font-size:13.5px;line-height:1.6;color:#334;margin:1px 0 4px">'+sen+'</div>'
+      +'<div style="display:flex;gap:'+gap+'px;overflow-x:auto">'+r.cells.slice(j0).map(cellHtml).join('')+'</div></div>';
+  }).join('');
+  var legend='<div style="font-size:12.5px;line-height:1.6;color:#445;margin:6px 0">格子數字＝連續變強第幾天（<b style="color:#1f7a40">綠</b>，越深越久）；<b style="color:#666">灰</b>＝強度一天變動在 ±'+HGT+' 點內（停住，數字不增）；<b style="color:#a82424">紅</b>＝比前一天少 '+HGT+' 點以上（−1、−2…＝連續轉弱幾天）。格子下面的小字是那天的強度（100−回吐%，0＝低於這一波的起漲點，100＝在高點）。最下面是日期。</div>';
+  var foot='<div style="font-size:12px;color:#b3262e;margin-top:4px">⚠ ±'+HGT+' 點、「連 2 週」（每週回吐變動 3 個百分點以上）都是我訂的，未驗證。每一天都只用那天以前的資料重算；板塊的「這一波」重新切段時，強度可能一次跳很多，那是切段改變，不一定是真的突然變強。只描述狀況，不是買賣建議。</div>';
+  return '<div style="background:#eef7ee;border:2px solid #7fb98a;border-radius:10px;padding:9px 13px;margin:8px 0"><div style="font-size:16px;font-weight:900;color:#1d5a2c">⏳ 每個板塊「變強第幾天」（這一天以前的 '+show+' 個交易日）</div>'
+    +'<div style="margin-top:4px">'+summary+'</div>'
+    +'<details open style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#445">每個板塊的白話解讀＋沙漏格（變強天數多的排上面）</summary>'+legend+body+'<div style="margin-top:4px;font-size:12px;color:#667">日期（格子對齊上面每一列）：</div>'+dateStrip+foot+'</details></div>';
+}
+
 function drawCycle2(lists,ks,M,S,k){
   var box=el('cycViz'); if(!box) return;
   var n=ks.length, nS=lists.length, last=n-1;
@@ -1491,7 +1594,7 @@ function drawCycle2(lists,ks,M,S,k){
       +'<div style="font-size:12.5px;color:#b3262e;margin-top:4px">只用這一天以前的資料、只描述發生了什麼，不是買賣建議。「明顯」（回吐變動 1 成）和「連續變強／變弱」（2 週每週都變 3 個百分點以上）的門檻都是我訂的，未驗證。回吐＝跟「這一波」的起漲低點到高點比，不是跟一個月前比。</div>'
       +'<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:#445">看每個板塊的連續變化（路徑／走勢小圖／名次／狀態）</summary><div style="font-size:12.5px;color:#556;margin:4px 0">走勢小圖往上＝回吐變少（變強）、往下＝回吐變多（變弱）。</div>'+tbl+'</details></div>';
   }catch(e){ return ''; } })();
-  box.innerHTML=daySum+watchHtml+wkHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
+  box.innerHTML=daySum+watchHtml+'<div id="hgBox"></div>'+wkHtml+'<div style="background:#fff7d6;border-left:6px solid '+vc+';border-radius:8px;padding:9px 12px;margin:8px 0"><div style="font-size:17px;font-weight:800;color:'+vc+';line-height:1.55">'+vt+'</div><div style="font-size:13px;color:#666;margin-top:2px">這 1 年裡高峰時有 '+pk+' 個板塊同時在強勢階段，現在是高峰的 '+nowStrong+'/'+pk+'（高峰只是這 1 年的最大值，不是滿分，當參考尺看）</div></div>'
    +'<div class="h" style="font-size:15px;margin-top:8px">① 四個時間點：板塊各處在哪個階段</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:space-around">'+dn+'</div>'+leg
    +'<div class="h" style="font-size:15px;margin-top:14px">② 整個市場的組成怎麼隨時間變（綠色變少＝能領頭的板塊變少）</div>'+stack
    +'<div class="h" style="font-size:15px;margin-top:14px">③ 每個板塊的歷程（由上到下＝由早轉強到晚轉強；粗體＝現在還在強勢階段）</div>'+heat
@@ -1499,6 +1602,7 @@ function drawCycle2(lists,ks,M,S,k){
    +sec5
    +simHtml
    +'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#445">④ 看每個板塊的明細（四個時間點＋這一波走了多久）</summary><div class="tw" style="margin-top:6px"><table class="t" style="min-width:640px">'+head+body+'</table></div></details>';
+  try{ hgRun(lists,k,S); }catch(e){}
 }
 function showDay(ds){
   var dtE=el('dt'); if(!ds||!/^\d{4}-\d{2}-\d{2}$/.test(ds)){ ds=dtE.max||SPYB.d[SPYB.d.length-1]; dtE.value=ds; }   // v1.27：日期欄被清空（按了「重設」）就自動用最新一天
