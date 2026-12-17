@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>板塊時光機 v1.77</title>
+<title>板塊時光機 v1.78</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -31,7 +31,7 @@ table.t th{background:#f3f6fb;font-size:12.5px;white-space:nowrap;}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.77</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">板塊<span>時光機</span> v1.78</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div class="h">回到某一天，看當時各板塊在什麼位置</div>
@@ -1292,7 +1292,7 @@ function recentDrop(name,k){
   var drop=v/hv-1, th=Math.max(0.02,2*sd*Math.sqrt(k-hi));
   return drop<=-th?{drop:drop,days:k-hi,hiK:hi}:null;
 }
-// ═════ v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
+// ═════ v1.78（頂端黃框同步）／v1.77：每個板塊「一句判決（位置×1週方向）」＋累計格（0～10 分）＋日期貼在每列下面 ═════
 // 判決用的是跟「看每個板塊的回吐＋現在在做什麼」同一套規則（回吐 3／5／7 成分段、1 週差 1 成才算有變，都是我訂的、未驗證）。
 // 「連續變強第 N 天」只是短線細節，降成小字，不再當標題。排序依判決，不依今天強度。
 var HGC={}, HGSIG='', HGTOK=0, HGN=10, HGLB=2, HGT=2;
@@ -1544,9 +1544,14 @@ function drawCycle2(lists,ks,M,S,k){
   var _strong=mi.filter(function(m){return isGoCat(m.c);}).map(function(m){ return m.name.replace(' ⚠','')+'（'+m.c.replace('（已漲一段）','·已漲一段')+'）'; });
   var _up=movers.filter(function(m){return m.x<m.x5;}).map(function(m){return m.name.replace(' ⚠','');}), _dn=movers.filter(function(m){return m.x>m.x5;}).map(function(m){return m.name.replace(' ⚠','');});
   var _spyBelow=S.c[k]<mean(S.c.slice(Math.max(0,k-49),k+1)), _hi=S.c[k]/Math.max.apply(null,S.c.slice(Math.max(0,k-251),k+1))-1, _sm=window.__sim||{};
+  // v1.78：頂端黃框改用「位置＋這週方向」（跟下面綠框、展開說明同一套），不再用舊的「暫停／往強走」
+  var _V=mi.map(function(m){ return {n:m.name.replace(' ⚠',''),v:hgVerdict(m)}; }).filter(function(o){return o.v.rank>-9;});
+  var _dname=function(o){ return o.v.dir===1?'往回爬':(o.v.dir===-1?'還在往下':'橫著整理'); };
+  var _hiAll=_V.filter(function(o){return o.v.tier===0;});
+  var _lst=function(f){ var a=_V.filter(f).map(function(o){return o.n;}); return a.length?a.join('、'):'沒有'; };
   var daySum='<div style="background:#fffbe0;border:2px solid #d9b800;border-radius:10px;padding:9px 13px;margin:8px 0;font-size:16px;font-weight:800;line-height:1.75;color:#3a3200">'
-    +'<div>這一天（'+md(S.d[k])+'）：'+(_strong.length?(_strong.length+' 個板塊在強勢階段'+(_strong.length<=5?'（'+_strong.join('、')+'）':'（名單看下面綠／橘／紅標題）')+(_cnt['順風']===0?'，但沒有板塊在明顯加速（順風 0）：它們是 '+_nPause+' 個在高點附近休息、'+_nSpike+' 個是短線急拉過':'，其中 '+_cnt['順風']+' 個還在往上推（順風）')):'沒有板塊在強勢階段')+'；'+_nS+' 個板塊裡有 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜。</div>'
-    +'<div>最近約 1 週：往強走：'+(_up.length?_up.join('、'):'沒有')+'；往弱走：'+(_dn.length?_dn.join('、'):'沒有')+'。</div>'
+    +'<div>這一天（'+md(S.d[k])+'）：'+(_hiAll.length?('離高點不到 3 成的有 '+_hiAll.length+' 個（'+_hiAll.map(function(o){return o.n+'：這週'+_dname(o);}).join('、')+'）'):'沒有板塊離高點不到 3 成')+(_cnt['順風']===0?'；沒有板塊在明顯加速（順風 0）':'；其中 '+_cnt['順風']+' 個還在往上推（順風）')+'；'+_nS+' 個板塊裡有 '+(_cnt['逆風']+_cnt['沒動靜'])+' 個在逆風或沒動靜。</div>'
+    +'<div>跟 1 週前比：往回爬：'+_lst(function(o){return o.v.dir===1;})+'；還在往下：'+_lst(function(o){return o.v.dir===-1;})+'；橫著整理：'+_lst(function(o){return o.v.dir===0;})+'。</div>'
     +'<div>SPY 在 50 日線'+(_spyBelow?'下':'上')+'、離 1 年高點 '+fmtPct(_hi*100,1)+(_sm.eps?'；過去類似的日子 '+_sm.eps+' 段，之後 20 天 SPY 上漲 '+_sm.up20+'／'+_sm.n20+' 段':'')+'。</div>'
     +'<div style="font-size:12px;font-weight:600;color:#776">只用這一天以前的資料、只描述狀況，不是買賣建議。分類門檻是我訂的，未驗證。</div></div>';
   var _rangeTxt=function(m){ try{
