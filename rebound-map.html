@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.5</title>
+<title>反彈力道地圖 v0.6</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,12 +19,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.5（新：外圈顏色＝時光機板塊判決、和時光機不一致會提醒、一鍵到反彈起點看個股）</h1>
+<h1>🌄 反彈力道地圖 v0.6（新：最上面多了「這一波反彈走到哪了」白話判讀；超出圖右邊界的板塊會標出來）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.5', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.6', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -206,6 +206,37 @@ function vtLegend(){ var VT=getVT(); if(!VT) return '<div class="sub dim" style=
 function vtConf(Ls){ var VT=getVT(); if(!VT) return ''; var bad=Ls.filter(function(r){ var z=zone(r); if(z!=='A'&&z!=='B') return false; var tg=vtOf(r); return tg&&(tg.dir===-1||vtGrp(tg)===2); }).slice(0,6); if(!bad.length) return ''; return '<div class="sub" style="margin-top:6px;color:#ffb84d"><b>⚠ 和時光機判決不一致：</b>'+bad.map(function(r){ var tg=vtOf(r); return r.name+'（這張圖＝'+ZT[zone(r)]+'；時光機＝'+tg.short+'）'; }).join('；')+'。白話：這些板塊從低點算起彈得多，但時光機看的是「離自己的高點還有多遠、這週方向」，兩者不同意時，先別追。</div>'; }
 function addJump(r){ var n=r.isSec?String(r.key).replace('SEC:',''):(DATA.sectors&&DATA.sectors[r.key]?r.key:(r.sec||null)); if(!n||!DATA.sectors[n]) return; var d=el('detail'); if(!d) return; var b=document.createElement('button'); b.className='chip'; b.style.margin='8px 0 0'; b.textContent='→ 到「反彈起點」看 '+n+' 裡的個股（要再按一次開始）';
   b.onclick=function(){ try{ var o=JSON.parse(localStorage.getItem('rbtime_scope_v1')||'{}')||{}; o.sec=[n]; localStorage.setItem('rbtime_scope_v1',JSON.stringify(o)); }catch(e){} location.href='rebound-timing.html'; }; var host=d.querySelector('.sub'); (host||d).appendChild(b); }
+var LASTXM=130;
+function stageCard(spyB){
+  if(!spyB||!spyB.ok) return '';
+  var sec=[]; Object.keys(DATA.sectors).forEach(function(n){ var q=DATA.sectors[n], r=bounce(q.c,q.b,q.d,SECMIN); if(r.ok){ r.name=n; sec.push(r); } });
+  var N=sec.length, rt=spyB.retr, stage=rt>=100?'已回到前高':rt>=61.8?'後段':rt>=38.2?'中段':'前段（初期）';
+  var gain5=spyB.retr-spyB.retr5, lowD=fmtD(DATA.spy.dates[spyB.li]);
+  var zc={A:0,B:0,C:0,D:0}; sec.forEach(function(r){ zc[zone(r)]++; });
+  var late=sec.filter(function(r){return r.retr>=61.8;}).length, fading=sec.filter(function(r){return r.retr<r.retr5;}).length;
+  var fl=spyB.cur-0.62*(spyB.cur-spyB.low);
+  var chk=[
+    [rt>=61.8,'大盤收復比例到 61.8% 以上','現在 '+Math.round(rt)+'%'],
+    [N>0&&late*2>N,'超過一半的板塊收復 61.8% 以上','現在 '+late+' / '+N+' 個'],
+    [N>0&&fading*2>N,'超過一半的板塊「最近 5 天收復比例在下降」（衝勁在退）','現在 '+fading+' / '+N+' 個'],
+    [!spyB.above10,'SPY 收盤跌破 10 日均線','現在在 10 日線'+(spyB.above10?'上方':'下方')]
+  ], hit=chk.filter(function(x){return x[0];}).length;
+  var read={'前段（初期）':'前面跌掉的部分才收復不到四成，離前高還有很大一段，所以位置上算<b>還在前半段</b>。但「位置在前段」不等於「一定會繼續」：反彈最前面幾天也最容易被回吐。',
+            '中段':'前面跌掉的部分收復了四到六成，是<b>走到半路</b>。往上走要面對前面套牢的賣壓，往下回吐的空間也比初期大。',
+            '後段':'前面跌掉的部分已收復六成以上，<b>接近前高</b>。再往上就是重新挑戰前高，壓力會變大。',
+            '已回到前高':'已經回到反彈前的高點，這一波「反彈」已經完成，之後要看能不能創新高。'}[stage];
+  var h='<div class="card big"><div class="hd">這一波反彈走到哪了？（大盤＋板塊的白話判讀）</div>';
+  h+='<div class="verdict">大盤（SPY）已收復前面跌幅的 <b>'+Math.round(rt)+'%</b>，屬於反彈的<b>「'+stage+'」</b>；'+(hit===0?'下面 4 項「可能到頂」的警訊今天<b>一項都沒觸發</b>。':'下面 4 項「可能到頂」的警訊今天觸發了 <b>'+hit+'</b> 項。')+'</div>';
+  h+='<div class="sub" style="margin-top:6px">'+read+' SPY 低點在 '+lowD+'，到現在 '+spyB.days+' 個交易日、從低點漲了 '+spyB.since.toFixed(1)+'%；最近 5 個交易日收復比例'+(gain5>=0?'多了 ':'少了 ')+Math.abs(gain5).toFixed(0)+' 個百分點（'+(Math.abs(gain5)>=20?'漲得很快，短線容易先休息':'速度普通')+'）。'+(stage==='前段（初期）'&&rt>=30?' 距離「中段」的第一條線（38.2%）只差 '+(38.2-rt).toFixed(0)+' 個百分點。':'')+'</div>';
+  h+='<div class="sub" style="margin-top:8px"><b>板塊的組成（'+N+' 個有先跌後彈的板塊）：</b><span style="color:'+ZC.B+'">剛起彈、已比大盤強 '+zc.B+' 個</span>（新兵，這一波剛擴散）、<span style="color:'+ZC.A+'">彈得最強 '+zc.A+' 個</span>（多半是早就彈過的老兵，後勁要小心）、<span style="color:'+ZC.C+'">收復多但沒贏大盤 '+zc.C+' 個</span>、<span style="color:'+ZC.D+'">還沒彈起來 '+zc.D+' 個</span>。白話：新兵越多＝反彈還在往外擴散；老兵占多數、新兵很少＝已經彈很久。</div>';
+  h+='<div class="sub" style="margin-top:8px"><b>「可能到頂」的 4 項警訊（門檻是我訂的、沒驗證過；61.8% 是常見的回撤比例慣例，不是證明過的預測）：</b></div><ul class="sub" style="padding-left:18px;margin:4px 0">'+chk.map(function(x){return '<li>'+(x[0]?'<b style="color:#ff6b6b">已觸發</b>':'<span style="color:#3ddc97">沒觸發</span>')+'：'+x[1]+'（'+x[2]+'）</li>';}).join('')+'</ul>';
+  h+='<div class="sub" style="margin-top:6px"><b>反彈失敗線（我訂的）：</b>SPY 收盤跌到約 <b>'+fl.toFixed(2)+'</b> 以下（＝把這一波從低點漲上來的部分吐回 62%），這一波就算失敗；現在 SPY 收 '+spyB.cur.toFixed(2)+'。</div>';
+  h+='<div class="sub dim" style="margin-top:6px">限制：這張圖只看價格，看不到資金有沒有跟上；而且「到頂」沒有人能預測。這裡只告訴你現在位置、有沒有出現過去常見的轉弱跡象、跌到哪一條線就算失敗。資金面請對照投資日記的水位。</div></div>';
+  return h; }
+function edgeNote(L){
+  var xm=LASTXM, out=L.filter(function(r){ return r.retr>xm||(r.tr&&r.tr.some(function(p){return p.x>xm;})); });
+  if(!out.length) return '';
+  return '<div class="sub" style="margin-top:6px"><b>超出右邊界（'+xm+'%＋）的：</b>'+out.slice(0,12).map(function(r){ var n=r.tr?r.tr.filter(function(p){return p.x>xm;}).length:0; return r.name+'（現在收復 '+Math.round(r.retr)+'%'+(n?'；尾巴有 '+n+' 天超出':'')+'）'; }).join('、')+'。<br><span class="dim">白話：這些點不是漏畫，是被擠在圖最右邊的邊線上。它們前面跌得淺、彈得早，所以「收復比例」超過 100%（現在比前高還高）。尾巴最舊那天的空心圈也在邊上，日期標在圈的下方。</span></div>'; }
 function zone(r){ if(r.retr>=50) return r.rel>=0?'A':'C'; return r.rel>=0?'B':'D'; }
 var ZC={A:'#3ddc97',B:'#6ec6ff',C:'#ffd166',D:'#ff6b6b'}, ZT={A:'彈得最強',B:'剛起彈、已比大盤強',C:'收復多、但沒贏大盤',D:'還沒彈起來／偏弱'};
 function render(){
@@ -220,9 +251,10 @@ function render(){
   var A=Ls.filter(function(r){return zone(r)==='A';}).sort(function(a,b){return b.retr-a.retr;}), noD=Ls.filter(function(r){return zone(r)==='D';}).length;
   var v; if(!Ls.length) v='目前選的範圍裡，沒有符合「最近一段跌夠深」的'+(!viewStk()?'板塊':'個股')+'。'; else {
     v='範圍內共 <b>'+Ls.length+'</b> '+(!viewStk()?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的橘色虛線）。':''); }
+  h+=stageCard(spyB);
   h+='<div class="card big"><div class="hd">① 一句話結論</div><div class="verdict">'+v+'</div>'+vtConf(Ls)+'</div>';
   var tailOn=TAIL===null?L.length<=40:TAIL;
-  h+='<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示尾巴':'顯示尾巴')+'</button>'+[5,10,20].map(function(n){return '<button class="tl'+(TL===n?' on':'')+'" data-tl="'+n+'">'+n+' 個交易日</button>';}).join('')+'</div><div class="sub dim" style="margin:0 0 6px">尾巴怎麼看：像 RRG，每一天一個小點，用線一段一段連起來；空心圈＝尾巴最舊的那一天（旁邊標日期），實心大泡泡＝最新，箭頭指向「現在往哪走」。日期是美東交易日，沒有週末。點某一檔會把它的尾巴加粗，並每 5 個交易日標一次日期。'+(L.length>40&&!tailOn?'東西多（超過 40 個）時預設關掉尾巴，免得太亂。':'')+'</div>'+mapSvg(L,spyB,tailOn)+vtLegend()+(I.skip.length?'<div class="sub" style="margin-top:6px"><b>沒畫在圖上的 '+I.skip.length+' 個：</b>'+I.skip.slice(0,40).map(function(x){return x.name+'（'+(x.drop!=null?'最近一段只跌 '+(-x.drop).toFixed(0)+'%':x.why)+'）';}).join('、')+'<br><span class="dim">這些是最近一段沒先跌夠深（板塊與選定板塊的個股 ≥ '+SECMIN+'%、全部個股 ≥ '+STKMIN+'%、自選 ≥ 3%，門檻是我訂的），沒有「先跌」就談不上反彈，所以不放進圖；它們的價格圖可以用自選個股加進來看。</span></div>':'')+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>';
+  h+='<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示尾巴':'顯示尾巴')+'</button>'+[5,10,20].map(function(n){return '<button class="tl'+(TL===n?' on':'')+'" data-tl="'+n+'">'+n+' 個交易日</button>';}).join('')+'</div><div class="sub dim" style="margin:0 0 6px">尾巴怎麼看：像 RRG，每一天一個小點，用線一段一段連起來；空心圈＝尾巴最舊的那一天（旁邊標日期），實心大泡泡＝最新，箭頭指向「現在往哪走」。日期是美東交易日，沒有週末。點某一檔會把它的尾巴加粗，並每 5 個交易日標一次日期。'+(L.length>40&&!tailOn?'東西多（超過 40 個）時預設關掉尾巴，免得太亂。':'')+'</div>'+mapSvg(L,spyB,tailOn)+edgeNote(L)+vtLegend()+(I.skip.length?'<div class="sub" style="margin-top:6px"><b>沒畫在圖上的 '+I.skip.length+' 個：</b>'+I.skip.slice(0,40).map(function(x){return x.name+'（'+(x.drop!=null?'最近一段只跌 '+(-x.drop).toFixed(0)+'%':x.why)+'）';}).join('、')+'<br><span class="dim">這些是最近一段沒先跌夠深（板塊與選定板塊的個股 ≥ '+SECMIN+'%、全部個股 ≥ '+STKMIN+'%、自選 ≥ 3%，門檻是我訂的），沒有「先跌」就談不上反彈，所以不放進圖；它們的價格圖可以用自選個股加進來看。</span></div>':'')+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>';
   var S=L.slice(), R1=Ls.slice().sort(function(a,b){return b.retr-a.retr;}), R2=Ls.slice().sort(function(a,b){return b.rel-a.rel;}); Ls.forEach(function(r){ r.rk1=R1.indexOf(r)+1; r.rk2=R2.indexOf(r)+1; r.mix=(r.rk1+r.rk2)/2; });
   S.sort(function(a,b){ if(a.isSec!==b.isSec) return a.isSec?-1:1; return SORT==='rel'?b.rel-a.rel:(SORT==='mix'?(a.mix-b.mix)||(b.retr-a.retr):b.retr-a.retr); });
   var lim=viewStk()?60:S.length, SDESC={retr:'「已收復前面跌幅的多少」由多到少。收復越多＝越接近回到前高，但不代表比大盤強。',rel:'「從低點到現在比大盤多漲幾個百分點」由多到少。越上面＝同一段時間漲得比大盤多，但不代表已經收復很多。',mix:'兩個名次（收復多少的名次、比大盤強的名次）加起來平均，越小越前面。兩項都不錯的會排前面，只有一項突出的會被拉後。'};
@@ -250,7 +282,7 @@ function mapSvg(L,spyB,tailOn){
   s+='<rect x="'+x50+'" y="'+mt+'" width="'+(X(XM)-x50)+'" height="'+(y0-mt)+'" fill="#3ddc9722"/><rect x="'+ml+'" y="'+mt+'" width="'+(x50-ml)+'" height="'+(y0-mt)+'" fill="#6ec6ff1a"/><rect x="'+x50+'" y="'+y0+'" width="'+(X(XM)-x50)+'" height="'+(mt+ph-y0)+'" fill="#ffd1661a"/><rect x="'+ml+'" y="'+y0+'" width="'+(x50-ml)+'" height="'+(mt+ph-y0)+'" fill="#ff6b6b1a"/>';
   s+='<text x="'+(X(XM)-8)+'" y="'+(mt+20)+'" text-anchor="end" fill="#3ddc97" font-size="16" font-weight="700" opacity=".8">🔥 彈得最強</text><text x="'+(ml+8)+'" y="'+(mt+20)+'" fill="#6ec6ff" font-size="14" font-weight="700" opacity=".8">🌱 剛起彈、已比大盤強</text><text x="'+(X(XM)-8)+'" y="'+(mt+ph-8)+'" text-anchor="end" fill="#ffd166" font-size="14" font-weight="700" opacity=".8">收復多、沒贏大盤</text><text x="'+(ml+8)+'" y="'+(mt+ph-8)+'" fill="#ff6b6b" font-size="14" font-weight="700" opacity=".8">💤 還沒彈起來</text>';
   s+='<line x1="'+x50+'" y1="'+mt+'" x2="'+x50+'" y2="'+(mt+ph)+'" stroke="#ffffff44" stroke-dasharray="6 5"/><line x1="'+ml+'" y1="'+y0+'" x2="'+(ml+pw)+'" y2="'+y0+'" stroke="#ffffff55" stroke-dasharray="6 5"/>';
-  var xt=[0,25,50,75,100].filter(function(t){return t<XM-8;}); xt.push(XM); xt.forEach(function(t){ s+='<text x="'+X(t)+'" y="'+(H-30)+'" text-anchor="middle" fill="#8d96b5" font-size="13">'+(t===XM&&XM>=130?'130%+':t+'%')+'</text>'; });
+  LASTXM=XM; var xt=[0,25,50,75,100].filter(function(t){return t<XM-8;}); xt.push(XM); xt.forEach(function(t){ s+='<text x="'+X(t)+'" y="'+(H-30)+'" text-anchor="middle" fill="#8d96b5" font-size="13">'+(t===XM&&XM>=130?'130%+':t+'%')+'</text>'; });
   var yt=[ymin,Math.round(ymin/2/5)*5,0,Math.round(ymax/2/5)*5,ymax]; yt.forEach(function(t){ s+='<text x="'+(ml-8)+'" y="'+(Y(t)+4)+'" text-anchor="end" fill="#8d96b5" font-size="13">'+(t>0?'+':'')+t+'</text>'; });
   s+='<text x="'+(ml+pw/2)+'" y="'+(H-8)+'" text-anchor="middle" fill="#c9d0ea" font-size="14">已收復前面跌幅的多少 →</text><text transform="translate(16 '+(mt+ph/2)+') rotate(-90)" text-anchor="middle" fill="#c9d0ea" font-size="14">比大盤多漲（百分點）↑</text>';
   if(spyB&&spyB.ok){ s+='<line x1="'+X(spyB.retr)+'" y1="'+mt+'" x2="'+X(spyB.retr)+'" y2="'+(mt+ph)+'" stroke="#ffb84d" stroke-width="2" stroke-dasharray="3 4"/><text x="'+(X(spyB.retr)+5)+'" y="'+(y0+16)+'" fill="#ffb84d" font-size="12">大盤已收復 '+Math.round(spyB.retr)+'%</text>'; }
@@ -261,7 +293,7 @@ function mapSvg(L,spyB,tailOn){
     for(i=0;i<m;i++){ px.push(i===m-1?XR(r):X(P[i].x)); py.push(Y(P[i].y)); }
     for(i=1;i<m;i++){ s+='<line x1="'+px[i-1]+'" y1="'+py[i-1]+'" x2="'+px[i]+'" y2="'+py[i]+'" stroke="'+col+'" stroke-opacity="'+(dim?.12:(.3+.6*i/(m-1)))+'" stroke-width="'+(isS?3:2)+'"'+(i===m-1?' marker-end="url(#ar)"':'')+'/>'; }
     for(i=0;i<m-1;i++){ s+='<circle cx="'+px[i]+'" cy="'+py[i]+'" r="'+(i===0?4:2.6)+'" fill="'+(i===0?'#0e1220':col)+'" stroke="'+col+'" stroke-width="'+(i===0?1.8:0)+'" opacity="'+(dim?.2:.9)+'"/>'; }
-    if(showD&&!dim){ s+='<text x="'+(px[0]>W-70?px[0]-6:px[0]+6)+'" y="'+(py[0]-6)+'" text-anchor="'+(px[0]>W-70?'end':'start')+'" fill="#c9d0ea" font-size="11" style="paint-order:stroke;stroke:#0e1220;stroke-width:3px">'+fmtD(P[0].d)+'</text>';
+    if(showD&&!dim){ s+='<text x="'+(px[0]>W-70?px[0]-6:px[0]+6)+'" y="'+(px[0]>W-70?py[0]+18:py[0]-6)+'" text-anchor="'+(px[0]>W-70?'end':'start')+'" fill="#c9d0ea" font-size="11" style="paint-order:stroke;stroke:#0e1220;stroke-width:3px">'+fmtD(P[0].d)+'</text>';
       if(isS) for(i=1;i<m-1;i++){ if((m-1-i)%5===0) s+='<text x="'+(px[i]>W-70?px[i]-5:px[i]+5)+'" y="'+(py[i]-5)+'" text-anchor="'+(px[i]>W-70?'end':'start')+'" fill="#9aa3c4" font-size="10" style="paint-order:stroke;stroke:#0e1220;stroke-width:3px">'+fmtD(P[i].d)+'</text>'; }
       if(isS) s+='<text x="'+(px[m-1]-10)+'" y="'+(py[m-1]+24)+'" text-anchor="end" fill="#fff" font-size="11" style="paint-order:stroke;stroke:#0e1220;stroke-width:3px">最新 '+fmtD(P[m-1].d)+'</text>'; }
   });
