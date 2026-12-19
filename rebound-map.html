@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.6</title>
+<title>反彈力道地圖 v0.7</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,12 +19,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.6（新：最上面多了「這一波反彈走到哪了」白話判讀；超出圖右邊界的板塊會標出來）</h1>
+<h1>🌄 反彈力道地圖 v0.7（新：每個板塊標出「哪天進入領先、已經待幾天」＋「可以開始關注／已走一段／位置偏高先別追」燈號）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.6', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.7', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -141,7 +141,10 @@ function bounce(c,b,d,minDrop){
   function at(k){ if(k<=li) return {r:0,y:0}; return {r:(c[k]-low)/(high-low)*100, y:((c[k]/low)-(b[k]/b[li]))*100}; }
   var now=at(last), t5=at(Math.max(li,last-5));
   function ma(k){ var s=0,q=Math.max(0,n-k); for(i=q;i<n;i++) s+=c[i]; return s/(n-q); }
-  return {ok:true,hi:hi,li:li,high:high,low:low,drop:drop,retr:now.r,rel:now.y,retr5:t5.r,rel5:t5.y,days:last-li,above10:c[last]>ma(10),above20:c[last]>ma(20),at:at,cur:c[last],c:c,d:d,b:b,since:(c[last]/low-1)*100};
+  var ent=null, first=null, zd=0, gs=0, k2;
+  for(k2=li+1;k2<=last;k2++){ if(at(k2).y>=0){ first=k2; break; } }
+  if(now.y>=0){ k2=last; while(k2-1>li&&at(k2-1).y>=0) k2--; ent=k2; zd=last-ent+1; gs=(c[last]/c[ent]-1)*100; }
+  return {ok:true,ent:ent,first:first,zd:zd,gs:gs,retrEnt:(ent==null?null:at(ent).r),hi:hi,li:li,high:high,low:low,drop:drop,retr:now.r,rel:now.y,retr5:t5.r,rel5:t5.y,days:last-li,above10:c[last]>ma(10),above20:c[last]>ma(20),at:at,cur:c[last],c:c,d:d,b:b,since:(c[last]/low-1)*100};
 }
 async function run(){
   el('go').disabled=true; el('out').innerHTML='';
@@ -207,6 +210,17 @@ function vtConf(Ls){ var VT=getVT(); if(!VT) return ''; var bad=Ls.filter(functi
 function addJump(r){ var n=r.isSec?String(r.key).replace('SEC:',''):(DATA.sectors&&DATA.sectors[r.key]?r.key:(r.sec||null)); if(!n||!DATA.sectors[n]) return; var d=el('detail'); if(!d) return; var b=document.createElement('button'); b.className='chip'; b.style.margin='8px 0 0'; b.textContent='→ 到「反彈起點」看 '+n+' 裡的個股（要再按一次開始）';
   b.onclick=function(){ try{ var o=JSON.parse(localStorage.getItem('rbtime_scope_v1')||'{}')||{}; o.sec=[n]; localStorage.setItem('rbtime_scope_v1',JSON.stringify(o)); }catch(e){} location.href='rebound-timing.html'; }; var host=d.querySelector('.sub'); (host||d).appendChild(b); }
 var LASTXM=130;
+function chase(r){
+  if(r.ent==null) return {g:'N',ic:'⚪',t:'還沒領先（現在比大盤弱）',c:'#8d96b5'};
+  if(r.retr>=80||r.gs>=40||r.zd>30) return {g:'R',ic:'🔴',t:'位置偏高，先別追',c:'#ff6b6b'};
+  if(r.retr<50&&r.gs<15) return {g:'G',ic:'🟢',t:'位置還低，可以開始關注',c:'#3ddc97'};
+  return {g:'Y',ic:'🟡',t:'已走一段，不追高、等回檔再看',c:'#ffd166'};
+}
+function entLine(r){
+  var cz=chase(r);
+  if(r.ent==null) return '<div style="font-size:.68rem;color:'+cz.c+'">'+cz.ic+' '+cz.t+'</div>';
+  return '<div style="font-size:.68rem;color:'+cz.c+'"><b>'+cz.ic+' '+fmtD(r.d[r.ent])+' 進入領先（第 '+r.zd+' 天）</b>｜進入後 '+sg(r.gs)+'｜'+cz.t+(r.first!=null&&r.first!==r.ent?'<br><span class="dim">（中途掉出去過，這是重新進入；第一次是 '+fmtD(r.d[r.first])+'）</span>':'')+'</div>';
+}
 function stageCard(spyB){
   if(!spyB||!spyB.ok) return '';
   var sec=[]; Object.keys(DATA.sectors).forEach(function(n){ var q=DATA.sectors[n], r=bounce(q.c,q.b,q.d,SECMIN); if(r.ok){ r.name=n; sec.push(r); } });
@@ -229,6 +243,12 @@ function stageCard(spyB){
   h+='<div class="verdict">大盤（SPY）已收復前面跌幅的 <b>'+Math.round(rt)+'%</b>，屬於反彈的<b>「'+stage+'」</b>；'+(hit===0?'下面 4 項「可能到頂」的警訊今天<b>一項都沒觸發</b>。':'下面 4 項「可能到頂」的警訊今天觸發了 <b>'+hit+'</b> 項。')+'</div>';
   h+='<div class="sub" style="margin-top:6px">'+read+' SPY 低點在 '+lowD+'，到現在 '+spyB.days+' 個交易日、從低點漲了 '+spyB.since.toFixed(1)+'%；最近 5 個交易日收復比例'+(gain5>=0?'多了 ':'少了 ')+Math.abs(gain5).toFixed(0)+' 個百分點（'+(Math.abs(gain5)>=20?'漲得很快，短線容易先休息':'速度普通')+'）。'+(stage==='前段（初期）'&&rt>=30?' 距離「中段」的第一條線（38.2%）只差 '+(38.2-rt).toFixed(0)+' 個百分點。':'')+'</div>';
   h+='<div class="sub" style="margin-top:8px"><b>板塊的組成（'+N+' 個有先跌後彈的板塊）：</b><span style="color:'+ZC.B+'">剛起彈、已比大盤強 '+zc.B+' 個</span>（新兵，這一波剛擴散）、<span style="color:'+ZC.A+'">彈得最強 '+zc.A+' 個</span>（多半是早就彈過的老兵，後勁要小心）、<span style="color:'+ZC.C+'">收復多但沒贏大盤 '+zc.C+' 個</span>、<span style="color:'+ZC.D+'">還沒彈起來 '+zc.D+' 個</span>。白話：新兵越多＝反彈還在往外擴散；老兵占多數、新兵很少＝已經彈很久。</div>';
+  var gr={G:[],Y:[],R:[],N:[]}; sec.forEach(function(r){ var cz=chase(r); gr[cz.g].push(r.name+(r.ent==null?'':'（'+fmtD(r.d[r.ent])+' 進入，第 '+r.zd+' 天）')); });
+  h+='<div class="sub" style="margin-top:8px"><b>追不追速查（只看板塊；「領先」＝反彈以來一直比大盤強；門檻是我訂的、沒驗證過）：</b></div><ul class="sub" style="padding-left:18px;margin:4px 0">'
+   +'<li><b style="color:#3ddc97">🟢 位置還低，可以開始關注</b>（已收復 <50%、進入領先後漲幅 <15%）：'+(gr.G.join('、')||'目前沒有')+'</li>'
+   +'<li><b style="color:#ffd166">🟡 已走一段，不追高、等回檔再看</b>：'+(gr.Y.join('、')||'目前沒有')+'</li>'
+   +'<li><b style="color:#ff6b6b">🔴 位置偏高，先別追</b>（已收復 ≥80%、或進入領先後已漲 ≥40%、或領先超過 30 天）：'+(gr.R.join('、')||'目前沒有')+'</li>'
+   +'<li><b style="color:#8d96b5">⚪ 還沒領先</b>：'+(gr.N.join('、')||'目前沒有')+'</li></ul>';
   h+='<div class="sub" style="margin-top:8px"><b>「可能到頂」的 4 項警訊（門檻是我訂的、沒驗證過；61.8% 是常見的回撤比例慣例，不是證明過的預測）：</b></div><ul class="sub" style="padding-left:18px;margin:4px 0">'+chk.map(function(x){return '<li>'+(x[0]?'<b style="color:#ff6b6b">已觸發</b>':'<span style="color:#3ddc97">沒觸發</span>')+'：'+x[1]+'（'+x[2]+'）</li>';}).join('')+'</ul>';
   h+='<div class="sub" style="margin-top:6px"><b>反彈失敗線（我訂的）：</b>SPY 收盤跌到約 <b>'+fl.toFixed(2)+'</b> 以下（＝把這一波從低點漲上來的部分吐回 62%），這一波就算失敗；現在 SPY 收 '+spyB.cur.toFixed(2)+'。</div>';
   h+='<div class="sub dim" style="margin-top:6px">限制：這張圖只看價格，看不到資金有沒有跟上；而且「到頂」沒有人能預測。這裡只告訴你現在位置、有沒有出現過去常見的轉弱跡象、跌到哪一條線就算失敗。資金面請對照投資日記的水位。</div></div>';
@@ -256,12 +276,12 @@ function render(){
   var tailOn=TAIL===null?L.length<=40:TAIL;
   h+='<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示尾巴':'顯示尾巴')+'</button>'+[5,10,20].map(function(n){return '<button class="tl'+(TL===n?' on':'')+'" data-tl="'+n+'">'+n+' 個交易日</button>';}).join('')+'</div><div class="sub dim" style="margin:0 0 6px">尾巴怎麼看：像 RRG，每一天一個小點，用線一段一段連起來；空心圈＝尾巴最舊的那一天（旁邊標日期），實心大泡泡＝最新，箭頭指向「現在往哪走」。日期是美東交易日，沒有週末。點某一檔會把它的尾巴加粗，並每 5 個交易日標一次日期。'+(L.length>40&&!tailOn?'東西多（超過 40 個）時預設關掉尾巴，免得太亂。':'')+'</div>'+mapSvg(L,spyB,tailOn)+edgeNote(L)+vtLegend()+(I.skip.length?'<div class="sub" style="margin-top:6px"><b>沒畫在圖上的 '+I.skip.length+' 個：</b>'+I.skip.slice(0,40).map(function(x){return x.name+'（'+(x.drop!=null?'最近一段只跌 '+(-x.drop).toFixed(0)+'%':x.why)+'）';}).join('、')+'<br><span class="dim">這些是最近一段沒先跌夠深（板塊與選定板塊的個股 ≥ '+SECMIN+'%、全部個股 ≥ '+STKMIN+'%、自選 ≥ 3%，門檻是我訂的），沒有「先跌」就談不上反彈，所以不放進圖；它們的價格圖可以用自選個股加進來看。</span></div>':'')+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>';
   var S=L.slice(), R1=Ls.slice().sort(function(a,b){return b.retr-a.retr;}), R2=Ls.slice().sort(function(a,b){return b.rel-a.rel;}); Ls.forEach(function(r){ r.rk1=R1.indexOf(r)+1; r.rk2=R2.indexOf(r)+1; r.mix=(r.rk1+r.rk2)/2; });
-  S.sort(function(a,b){ if(a.isSec!==b.isSec) return a.isSec?-1:1; return SORT==='rel'?b.rel-a.rel:(SORT==='mix'?(a.mix-b.mix)||(b.retr-a.retr):b.retr-a.retr); });
-  var lim=viewStk()?60:S.length, SDESC={retr:'「已收復前面跌幅的多少」由多到少。收復越多＝越接近回到前高，但不代表比大盤強。',rel:'「從低點到現在比大盤多漲幾個百分點」由多到少。越上面＝同一段時間漲得比大盤多，但不代表已經收復很多。',mix:'兩個名次（收復多少的名次、比大盤強的名次）加起來平均，越小越前面。兩項都不錯的會排前面，只有一項突出的會被拉後。'};
-  h+='<div class="card"><div class="hd">③ 強弱排行（名次怎麼排：可切換）</div><div class="ctl" style="margin:0 0 6px">'+[['retr','按「收復多少」'],['rel','按「比大盤強多少」'],['mix','綜合（兩項名次平均）']].map(function(x){return '<button class="srt'+(SORT===x[0]?' on':'')+'" data-srt="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div class="sub" style="margin-bottom:6px"><b>目前排序：</b>'+SDESC[SORT]+'（板塊整體的白色大圈固定放最上面當參考；括號裡的名次＝這兩項各自在這群裡排第幾。）</div>'+S.slice(0,lim).map(function(r,ix){ var z=zone(r), no=r.isSec?'板':(ix+(S[0]&&S[0].isSec?0:1)); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><span class="dim" style="font-size:.7rem">'+no+'.</span> <b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+vtTag(r)+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'<div class="dim" style="font-size:.65rem">低點後第 '+r.days+' 天'+(r.isSec?'':'｜收復第'+r.rk1+'名、強弱第'+r.rk2+'名')+'</div></div></div>'; }).join('')+(viewStk()&&S.length>lim?'<div class="sub dim">只顯示前 '+lim+' 名；縮小範圍可以看到全部。</div>':'')+'</div>';
+  S.sort(function(a,b){ if(a.isSec!==b.isSec) return a.isSec?-1:1; if(SORT==='ent'){ var ea=a.ent==null?-1:a.ent, eb=b.ent==null?-1:b.ent; return (eb-ea)||(b.retr-a.retr); } return SORT==='rel'?b.rel-a.rel:(SORT==='mix'?(a.mix-b.mix)||(b.retr-a.retr):b.retr-a.retr); });
+  var lim=viewStk()?60:S.length, SDESC={retr:'「已收復前面跌幅的多少」由多到少。收復越多＝越接近回到前高，但不代表比大盤強。',rel:'「從低點到現在比大盤多漲幾個百分點」由多到少。越上面＝同一段時間漲得比大盤多，但不代表已經收復很多。',mix:'兩個名次（收復多少的名次、比大盤強的名次）加起來平均，越小越前面。兩項都不錯的會排前面，只有一項突出的會被拉後。',ent:'依「進入領先區（開始比大盤強）」的日期，最近進入的排最前面；還沒領先的排最後。越前面＝越新兵，越後面＝越老兵。'};
+  h+='<div class="card"><div class="hd">③ 強弱排行（名次怎麼排：可切換）</div><div class="ctl" style="margin:0 0 6px">'+[['retr','按「收復多少」'],['rel','按「比大盤強多少」'],['mix','綜合（兩項名次平均）'],['ent','按「進入領先的日期」']].map(function(x){return '<button class="srt'+(SORT===x[0]?' on':'')+'" data-srt="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div class="sub" style="margin-bottom:6px"><b>目前排序：</b>'+SDESC[SORT]+'（板塊整體的白色大圈固定放最上面當參考；括號裡的名次＝這兩項各自在這群裡排第幾。）</div>'+S.slice(0,lim).map(function(r,ix){ var z=zone(r), no=r.isSec?'板':(ix+(S[0]&&S[0].isSec?0:1)); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><span class="dim" style="font-size:.7rem">'+no+'.</span> <b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+vtTag(r)+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'<div class="dim" style="font-size:.65rem">低點後第 '+r.days+' 天'+(r.isSec?'':'｜收復第'+r.rk1+'名、強弱第'+r.rk2+'名')+'</div>'+entLine(r)+'</div></div>'; }).join('')+(viewStk()&&S.length>lim?'<div class="sub dim">只顯示前 '+lim+' 名；縮小範圍可以看到全部。</div>':'')+'</div>';
   h+='<div id="detail"></div>';
   var sk=I.skip; h+='<div class="card"><div class="hd">最近一段沒跌多少、不放在地圖上的（'+sk.length+'）</div><div class="sub dim">'+(sk.length?sk.slice(0,60).map(function(x){return x.name;}).join('、')+(sk.length>60?'…':''):'無')+'<br>白話：沒有先跌一段，就談不上「反彈」。門檻：板塊最近一段跌幅 ≥ '+SECMIN+'%、個股 ≥ '+STKMIN+'%（自選個股放寬到 3%）（我訂的，未驗證）。</div></div>';
-  h+='<div class="card warn"><div class="hd">⚠ 這張圖的限制</div><ul class="sub" style="padding-left:18px;margin:0"><li>「低點」＝最近 60 個交易日裡最低的收盤；「前高」＝低點之前 60 個交易日裡最高的收盤，只看最近一段，不拿更早的高點。這個定義是我訂的，沒有驗證過。</li><li>這張圖只告訴你「現在誰彈得強」，<b>不是買進訊號</b>。rebound.html 的歷史統計顯示：跌越深的股票反彈越大，但風險也越大，之後很少變成真正的領先股。</li><li>板塊＝名單內成分股的等權平均；名單是現在的，下市或被踢掉的不在裡面（倖存者偏差）。</li><li>圖上超出刻度的點會貼在邊緣，真正數字看下面的進度條或點進去看。</li><li>資料是 Yahoo 日線，日期是美東交易日。</li></ul></div>';
+  h+='<div class="card warn"><div class="hd">⚠ 這張圖的限制</div><ul class="sub" style="padding-left:18px;margin:0"><li>「低點」＝最近 60 個交易日裡最低的收盤；「前高」＝低點之前 60 個交易日裡最高的收盤，只看最近一段，不拿更早的高點。這個定義是我訂的，沒有驗證過。</li><li>這張圖只告訴你「現在誰彈得強」，<b>不是買進訊號</b>。rebound.html 的歷史統計顯示：跌越深的股票反彈越大，但風險也越大，之後很少變成真正的領先股。</li><li>板塊＝名單內成分股的等權平均；名單是現在的，下市或被踢掉的不在裡面（倖存者偏差）。</li><li>圖上超出刻度的點會貼在邊緣，真正數字看下面的進度條或點進去看。</li><li><b>「領先」的定義（v0.7）：</b>從低點算起，這個板塊（或個股）的累積漲幅一直比大盤多（縱軸 ≥ 0）。這和 RRG 的「領先象限」不是同一件事。「進入領先」的日期＝這段連續領先的第一天；中途掉出去又回來，會寫「重新進入」。</li><li><b>注意：</b>多數板塊在低點後幾天就開始比大盤強，所以「進入領先」的日期常常就在低點附近，這個日期本身分不出新舊，要搭配「已收復幾成、進入後漲了多少」一起看。🟢🟡🔴 的切點（收復 50%／80%、進入後漲 15%／40%、30 天）都是我訂的，沒驗證過，也還沒有用歷史資料校正；你跑完貼給我後我再調。參考：你 11/9 在 dwell.html 跑的真實結果，RRG 領先的股票新進者之後中位數約再待 9 天、已待 10 天以上的老兵只再待約 4～6 天，所以「能停十天」不是保證，越老越要小心；但那是 RRG 的定義，不能直接套在這裡。</li><li>資料是 Yahoo 日線，日期是美東交易日。</li></ul></div>';
   var keepY=window.pageYOffset; el('out').innerHTML=h; wire(L); try{ ensureVT(); }catch(e){}
   if(SEL){ var f=L.filter(function(r){return r.key===SEL;})[0]; if(f) detail(f); }
 }
@@ -332,6 +352,7 @@ function detail(r){
   s+='<circle cx="'+X(n-1)+'" cy="'+Y(r.cur)+'" r="7" fill="'+ZC[zone(r)]+'"/><text x="'+(X(n-1)-8)+'" y="'+(Y(r.cur)-12)+'" text-anchor="end" fill="'+ZC[zone(r)]+'" font-size="13" font-weight="700">現在 '+fmtD(d[n-1])+'</text>';
   s+='<text x="'+ml+'" y="'+(H-10)+'" fill="#8d96b5" font-size="12">'+fmtD(d[from])+'</text><text x="'+(ml+pw)+'" y="'+(H-10)+'" text-anchor="end" fill="#8d96b5" font-size="12">'+fmtD(d[n-1])+'</text><text x="'+(ml+pw/2)+'" y="'+(H-10)+'" text-anchor="middle" fill="#8d96b5" font-size="12"><tspan fill="#6ec6ff">━ 10 日線</tspan>　<tspan fill="#ffd166">━ 20 日線</tspan></text></svg>';
   var z=zone(r), txt='從前高（'+fmtD(d[r.hi])+'）跌到低點（'+fmtD(d[r.li])+'）共 <b>'+r.drop.toFixed(0)+'%</b>；低點之後過了 <b>'+r.days+'</b> 個交易日，已經彈回 <b>'+sg(r.since)+'</b>，也就是<b>收復前面跌幅的 '+Math.round(r.retr)+'%</b>；同一段時間，大盤的表現比它'+(r.rel>=0?'少':'多')+' '+Math.abs(r.rel).toFixed(1)+' 個百分點，所以它'+(r.rel>=0?'跑贏':'輸給')+'大盤。目前收盤'+(r.above10?'站上':'還在')+' 10 日線'+(r.above10?'':'下方')+'、'+(r.above20?'站上':'還在')+' 20 日線'+(r.above20?'':'下方')+'。'+(r.days<4?' <b>低點才過 '+r.days+' 天，還太新，容易再破低。</b>':'');
+  if(r.ent!=null){ var cz=chase(r); txt+='<br><b>領先紀錄：</b>它從 <b>'+fmtD(d[r.ent])+'</b> 起一直比大盤強（領先第 '+r.zd+' 天），進入那天已收復 '+Math.round(r.retrEnt)+'%，之後漲了 '+sg(r.gs)+'。<b style="color:'+cz.c+'">'+cz.ic+' '+cz.t+'</b>。'+(r.first!=null&&r.first!==r.ent?'（中途掉出去過，第一次進入是 '+fmtD(d[r.first])+'）':''); } else txt+='<br><b>領先紀錄：</b>它現在比大盤弱，還沒進入領先。';
   el('detail').innerHTML='<div class="card big"><div class="hd">④ '+r.name+(r.sec?'（'+r.sec+'）':'')+' · '+ZT[z]+'</div>'+s+'<div class="sub"><b>白話：</b>'+txt+'<br><span class="dim">圖上白線＝價格；淡綠色塊＝低點之後彈回的部分；三條虛線是把「前高到低點」這段跌幅分成 38%／50%／62% 收復的價位。這是看現況，不是買進訊號，買不買還是看 K 線和你的停損位。</span></div></div>';
   try{ addJump(r); }catch(e){}
 }
