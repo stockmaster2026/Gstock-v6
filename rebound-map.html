@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.10</title>
+<title>反彈力道地圖 v0.11</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,12 +19,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.10（新：最近一個月「哪天進、哪天出、哪天又進」的進出紀錄）</h1>
+<h1>🌄 反彈力道地圖 v0.11（新：固定在上方的操作列——看板塊／看個股、選板塊、輸入個股代號，往下捲也在；排行每列有「看個股」按鈕；列出各項數量限制）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.10', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.11', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -129,7 +129,7 @@ function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.get
 function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
 function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
 function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[]; for(i=0;i<px.dates.length;i++){ var v=m[dayKey(px.dates[i])]; if(v===undefined) continue; A.push(px.closes[i]); B.push(v); D.push(px.dates[i]); } return {c:A,b:B,d:D}; }
-var TL=10, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
+var TL=10, SELOPEN=false, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
 // 反彈計算：低點＝最近 60 根裡最低收盤；前高＝低點之前 60 根裡最高收盤（只看最近一段，不拿很早的舊高點）
 function bounce(c,b,d,minDrop){
   var n=c.length, last=n-1, lo=Math.max(0,n-60), li=lo, i;
@@ -185,6 +185,7 @@ async function addCustom(txt){
   for(i=0;i<list.length;i++){ var t=list[i]; if(CUST.indexOf(t)>=0) continue;
     if(!DATA.per[t]){ el('status').innerHTML='抓自選 '+t+'…'; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:DATA.spy.dates,closes:DATA.spy.closes}); if(al.c.length<80) throw new Error('short'); DATA.per[t]=al; }catch(e){ bad.push(t); continue; } }
     CUST.push(t); }
+  if(CUST.length) MODE='stk';
   saveScope(); el('status').innerHTML='完成 · '+Object.keys(DATA.per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''); render();
 }
 
@@ -329,15 +330,22 @@ function edgeNote(L){
   return '<div class="sub" style="margin-top:6px"><b>超出右邊界（'+xm+'%＋）的：</b>'+out.slice(0,12).map(function(r){ var n=r.tr?r.tr.filter(function(p){return p.x>xm;}).length:0; return r.name+'（現在收復 '+Math.round(r.retr)+'%'+(n?'；尾巴有 '+n+' 天超出':'')+'）'; }).join('、')+'。<br><span class="dim">白話：這些點不是漏畫，是被擠在圖最右邊的邊線上。它們前面跌得淺、彈得早，所以「收復比例」超過 100%（現在比前高還高）。尾巴最舊那天的空心圈也在邊上，日期標在圈的下方。</span></div>'; }
 function zone(r){ if(r.retr>=50) return r.rel>=0?'A':'C'; return r.rel>=0?'B':'D'; }
 var ZC={A:'#3ddc97',B:'#6ec6ff',C:'#ffd166',D:'#ff6b6b'}, ZT={A:'彈得最強',B:'剛起彈、已比大盤強',C:'收復多、但沒贏大盤',D:'還沒彈起來／偏弱'};
+function ctlBar(scope){
+  var secNames=Object.keys(DATA.sectors), nS=secNames.length, nK=Object.keys(DATA.per).length, nSel=Object.keys(SELSEC).length;
+  var h='<div id="ctlbar" style="position:sticky;top:0;z-index:30;background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:8px 10px;margin:8px 0;box-shadow:0 4px 14px rgba(0,0,0,.5)">';
+  h+='<div class="ctl" style="margin:0 0 6px"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button><button id="togSel" class="'+(SELOPEN||nSel?'on':'')+'">'+(SELOPEN?'收起板塊選單 ▲':'選板塊 ▼')+(nSel?'（已選 '+nSel+' 個）':'')+'</button>'+(nSel?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div>';
+  h+='<div class="ctl" style="margin:0 0 4px"><input id="cust" placeholder="輸入個股代號，例如 MU SNDK LITE（空格或逗號隔開）" autocapitalize="characters" style="flex:1;min-width:200px"><button id="addC">加入</button>'+(CUST.length?'<button class="chip clr" id="clrCust">清除自選</button>':'')+'</div>';
+  if(CUST.length) h+='<div class="chips" style="margin:2px 0">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'</div>';
+  h+='<div class="sub" style="margin:2px 0">目前看 → <b>'+scope+'</b></div>';
+  if(SELOPEN) h+='<div style="max-height:36vh;overflow:auto;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><div class="sub dim">點板塊名字開關，可多選；選了就展開成該板塊的所有個股；都不選＝全部。</div><div class="chips">'+secNames.map(function(n){return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'</button>';}).join('')+'</div></div>';
+  h+='<details style="margin-top:4px"><summary class="sub" style="cursor:pointer;color:var(--accent)">數量與限制（點開看）</summary><ul class="sub" style="padding-left:18px;margin:4px 0 0"><li>板塊：可以全選，共 '+nS+' 個，沒有上限。</li><li>個股：內建名單目前抓到 <b>'+nK+'</b> 檔；ETF 那一組不進個股排名。「開始」要把全部抓下來，約 2～3 分鐘。</li><li>個股排行榜只列前 60 名；選板塊縮小範圍就能看到全部。</li><li>地圖上超過 40 個時，尾巴預設關掉，免得太亂（可以手動打開）。</li><li>自選個股：程式沒設上限，但每加一檔要即時去抓一次價格，一次輸入太多會比較慢。自選的股票最近一段只要跌 ≥3% 就會畫；板塊成分股要跌 ≥'+SECMIN+'%、全部個股要跌 ≥'+STKMIN+'%（門檻是我訂的）。</li><li>回測：板塊約 10 秒，全部個股約 1～2 分鐘，iPad 請保持畫面亮著。</li></ul></details></div>';
+  return h; }
 function render(){
   if(!DATA) return;
   var I=items(), L=I.out, Ls=L.filter(function(r){return !r.isSec;}), spyB=bounce(DATA.spy.closes,DATA.spy.closes,DATA.spy.dates,5), h='', i;
   var secNames=Object.keys(DATA.sectors);
-  h+='<div class="ctl"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button></div>';
-  h+='<div class="card"><div class="hd">要看哪些？（點板塊名字開關，可多選；選了就展開成該板塊的所有個股；都不選＝全部）</div><div class="chips">'+secNames.map(function(n){return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'</button>';}).join('')+(hasSel()?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div>';
-  if(MODE==='stk'){ h+='<div class="ctl" style="margin-bottom:4px"><input id="cust" placeholder="自選個股，例如 MU SNDK LITE（空格或逗號隔開）" autocapitalize="characters"><button id="addC">加入</button></div>'+(CUST.length?'<div class="chips">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'<button class="chip clr" id="clrCust">清除自選</button></div>':'')+'<div class="sub dim">個股模式＝你點的板塊的成分股 ＋ 你加的自選個股（名單外的股票會即時去抓）。都沒選就是全部。</div>'; }
   var scope=(!viewStk()?'板塊':'個股')+'：'+(hasSel()?Object.keys(SELSEC).join('、'):(!viewStk()||!CUST.length?'全部':''))+(MODE==='stk'&&CUST.length?(hasSel()?' ＋ ':'')+'自選 '+CUST.join('、'):'')+'（地圖上 '+Ls.length+' 個'+(hasSel()&&MODE==='sec'?'，已展開成個股；白色大圈＝板塊整體':'')+'）';
-  h+='<div class="sub" style="margin-top:6px">目前看 → <b>'+scope+'</b></div></div>';
+  h+=ctlBar(scope);
   var A=Ls.filter(function(r){return zone(r)==='A';}).sort(function(a,b){return b.retr-a.retr;}), noD=Ls.filter(function(r){return zone(r)==='D';}).length;
   var v; if(!Ls.length) v='目前選的範圍裡，沒有符合「最近一段跌夠深」的'+(!viewStk()?'板塊':'個股')+'。'; else {
     v='範圍內共 <b>'+Ls.length+'</b> '+(!viewStk()?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的橘色虛線）。':''); }
@@ -349,7 +357,7 @@ function render(){
   var S=L.slice(), R1=Ls.slice().sort(function(a,b){return b.retr-a.retr;}), R2=Ls.slice().sort(function(a,b){return b.rel-a.rel;}); Ls.forEach(function(r){ r.rk1=R1.indexOf(r)+1; r.rk2=R2.indexOf(r)+1; r.mix=(r.rk1+r.rk2)/2; });
   S.sort(function(a,b){ if(a.isSec!==b.isSec) return a.isSec?-1:1; if(SORT==='prio') return prioCmp(a,b); if(SORT==='ent'){ var ea=a.ent==null?-1:a.ent, eb=b.ent==null?-1:b.ent; return (eb-ea)||(b.retr-a.retr); } return SORT==='rel'?b.rel-a.rel:(SORT==='mix'?(a.mix-b.mix)||(b.retr-a.retr):b.retr-a.retr); });
   var lim=viewStk()?60:S.length, SDESC={retr:'「已收復前面跌幅的多少」由多到少。收復越多＝越接近回到前高，但不代表比大盤強。',rel:'「從低點到現在比大盤多漲幾個百分點」由多到少。越上面＝同一段時間漲得比大盤多，但不代表已經收復很多。',mix:'兩個名次（收復多少的名次、比大盤強的名次）加起來平均，越小越前面。兩項都不錯的會排前面，只有一項突出的會被拉後。',prio:'「優先順序」：先看燈號（🟢>🟡>🔴>⚪）；同燈號時，🟢 看進入領先天數少的、其他看已收復比例低的。規則是我訂的，沒驗證，請看下面「回測」。',ent:'依「進入領先區（開始比大盤強）」的日期，最近進入的排最前面；還沒領先的排最後。越前面＝越新兵，越後面＝越老兵。'};
-  h+='<div class="card"><div class="hd">③ 強弱排行（名次怎麼排：可切換）</div><div class="ctl" style="margin:0 0 6px">'+[['retr','按「收復多少」'],['rel','按「比大盤強多少」'],['prio','優先順序（我訂的）'],['mix','綜合（兩項名次平均）'],['ent','按「進入領先的日期」']].map(function(x){return '<button class="srt'+(SORT===x[0]?' on':'')+'" data-srt="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div class="sub" style="margin-bottom:6px"><b>目前排序：</b>'+SDESC[SORT]+'（板塊整體的白色大圈固定放最上面當參考；括號裡的名次＝這兩項各自在這群裡排第幾。）</div>'+S.slice(0,lim).map(function(r,ix){ var z=zone(r), no=r.isSec?'板':(ix+(S[0]&&S[0].isSec?0:1)); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><span class="dim" style="font-size:.7rem">'+no+'.</span> <b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+vtTag(r)+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'<div class="dim" style="font-size:.65rem">低點後第 '+r.days+' 天'+(r.isSec?'':'｜收復第'+r.rk1+'名、強弱第'+r.rk2+'名')+'</div>'+entLine(r)+'</div></div>'; }).join('')+(viewStk()&&S.length>lim?'<div class="sub dim">只顯示前 '+lim+' 名；縮小範圍可以看到全部。</div>':'')+'</div>';
+  h+='<div class="card"><div class="hd">③ 強弱排行（名次怎麼排：可切換）</div><div class="ctl" style="margin:0 0 6px">'+[['retr','按「收復多少」'],['rel','按「比大盤強多少」'],['prio','優先順序（我訂的）'],['mix','綜合（兩項名次平均）'],['ent','按「進入領先的日期」']].map(function(x){return '<button class="srt'+(SORT===x[0]?' on':'')+'" data-srt="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div class="sub" style="margin-bottom:6px"><b>目前排序：</b>'+SDESC[SORT]+'（板塊整體的白色大圈固定放最上面當參考；括號裡的名次＝這兩項各自在這群裡排第幾。）</div>'+S.slice(0,lim).map(function(r,ix){ var z=zone(r), no=r.isSec?'板':(ix+(S[0]&&S[0].isSec?0:1)); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><span class="dim" style="font-size:.7rem">'+no+'.</span> <b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+vtTag(r)+(!r.isSec&&!viewStk()?'<div><button class="chip" style="padding:3px 9px;font-size:.68rem;margin-top:3px" data-gosec="'+r.name+'">看個股 ›</button></div>':'')+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'<div class="dim" style="font-size:.65rem">低點後第 '+r.days+' 天'+(r.isSec?'':'｜收復第'+r.rk1+'名、強弱第'+r.rk2+'名')+'</div>'+entLine(r)+'</div></div>'; }).join('')+(viewStk()&&S.length>lim?'<div class="sub dim">只顯示前 '+lim+' 名；縮小範圍可以看到全部。</div>':'')+'</div>';
   h+='<div id="detail"></div>';
   var sk=I.skip; h+='<div class="card"><div class="hd">最近一段沒跌多少、不放在地圖上的（'+sk.length+'）</div><div class="sub dim">'+(sk.length?sk.slice(0,60).map(function(x){return x.name;}).join('、')+(sk.length>60?'…':''):'無')+'<br>白話：沒有先跌一段，就談不上「反彈」。門檻：板塊最近一段跌幅 ≥ '+SECMIN+'%、個股 ≥ '+STKMIN+'%（自選個股放寬到 3%）（我訂的，未驗證）。</div></div>';
   h+=btCard();
@@ -403,6 +411,8 @@ function wire(L){
   var cc=el('clrCust'); if(cc) cc.onclick=function(){ CUST=[]; SEL=null; saveScope(); render(); };
   document.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ var t=this.getAttribute('data-del'); CUST=CUST.filter(function(x){return x!==t;}); if(SEL===t) SEL=null; saveScope(); render(); }; });
   var ab=el('addC'), ci=el('cust'); if(ab&&ci){ var go=function(){ if(ci.value.trim()) addCustom(ci.value); }; ab.onclick=go; ci.onkeydown=function(e){ if(e.key==='Enter') go(); }; }
+  var ts=el('togSel'); if(ts) ts.onclick=function(){ SELOPEN=!SELOPEN; render(); };
+  document.querySelectorAll('[data-gosec]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation(); var n=this.getAttribute('data-gosec'); SELSEC={}; SELSEC[n]=1; SEL=null; saveScope(); render(); window.scrollTo({top:0,behavior:'smooth'}); }; });
   var tb=el('tbAll'); if(tb) tb.onclick=function(){ TBALL=!TBALL; render(); };
   var b1=el('btSec'), b2=el('btStk'); if(b1) b1.onclick=function(){ runBT('sec'); }; if(b2) b2.onclick=function(){ runBT('stk'); };
   document.querySelectorAll('[data-srt]').forEach(function(b){ b.onclick=function(){ SORT=this.getAttribute('data-srt'); render(); }; });
