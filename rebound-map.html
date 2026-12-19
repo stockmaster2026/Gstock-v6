@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.12</title>
+<title>反彈力道地圖 v0.13</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,12 +19,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.12（板塊名字按鈕固定攤開在上面，不用再展開；固定操作列＋每列「看個股」按鈕）</h1>
+<h1>🌄 反彈力道地圖 v0.13（新：每個板塊／個股的「🟢 亮燈日」——過去 40 個交易日哪幾天亮綠燈、亮燈後漲了多少，可以拿去對照 K 線）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.12', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.13', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -256,6 +256,18 @@ function stageCard(spyB){
   h+='<div class="sub" style="margin-top:6px"><b>反彈失敗線（我訂的）：</b>SPY 收盤跌到約 <b>'+fl.toFixed(2)+'</b> 以下（＝把這一波從低點漲上來的部分吐回 62%），這一波就算失敗；現在 SPY 收 '+spyB.cur.toFixed(2)+'。</div>';
   h+='<div class="sub dim" style="margin-top:6px">限制：這張圖只看價格，看不到資金有沒有跟上；而且「到頂」沒有人能預測。這裡只告訴你現在位置、有沒有出現過去常見的轉弱跡象、跌到哪一條線就算失敗。資金面請對照投資日記的水位。</div></div>';
   return h; }
+function lightMin(r){ if(!viewStk()) return SECMIN; if(r.cust) return 3; return hasSel()?SECMIN:STKMIN; }
+function lightHist(r){
+  var N=40, n=r.c.length, mn=lightMin(r), k0=Math.max(70,n-N), g=[], t, q;
+  for(t=k0;t<n;t++){ q=bounce(r.c.slice(0,t+1),r.b.slice(0,t+1),null,mn); g.push(q.ok?chase(q).g:'x'); }
+  var COL={G:'#3ddc97',Y:'#ffd166',R:'#ff6b6b',N:'#8d96b5',x:'#232a44'}, NM={G:'🟢',Y:'🟡',R:'🔴',N:'⚪',x:'—'};
+  var st='<span style="display:inline-flex;gap:1px;vertical-align:middle">'+g.map(function(v,i){ return '<i title="'+fmtD(r.d[k0+i])+' '+NM[v]+'" style="display:inline-block;width:5px;height:12px;border-radius:1px;background:'+COL[v]+'"></i>'; }).join('')+'</span>';
+  var runs=[], i=0; while(i<g.length){ if(g[i]==='G'){ var j=i; while(j+1<g.length&&g[j+1]==='G') j++; runs.push([i,j]); i=j+1; } else i++; }
+  var last=g[g.length-1], lines=[];
+  runs.slice(-3).reverse().forEach(function(rn){ var a=k0+rn[0], b=k0+rn[1], gain=(r.c[n-1]/r.c[a]-1)*100, cont=(rn[1]===g.length-1);
+    lines.push('🟢 '+fmtD(r.d[a])+(cont?'～今天（現在還亮著，第 '+(rn[1]-rn[0]+1)+' 天）':(rn[1]===rn[0]?'':'～'+fmtD(r.d[b]))+'（亮了 '+(rn[1]-rn[0]+1)+' 天）')+'｜從亮燈第一天算到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b>'); });
+  var now=last==='G'?'':'現在是 '+NM[last]+(last==='Y'?'（已走一段）':(last==='R'?'（位置偏高）':(last==='N'?'（比大盤弱）':'（沒在反彈狀態）')))+(runs.length?'':'，最近 40 個交易日沒亮過 🟢');
+  return {strip:st, html:st+'<div style="font-size:.68rem;margin-top:3px;color:#cfd6f5;line-height:1.5">'+(now?now+'<br>':'')+lines.join('<br>')+'</div>', n:runs.length}; }
 function histEv(r){ var f=r.hfl||[], k0=r.hk0, ev=[], i, ex=0, lastOut=null, lastIn=null;
   if(!f.length) return {txt:'—',ex:0,strip:'',lastOut:null};
   if(f[0]) ev.push('一個月前就在領先中');
@@ -273,14 +285,14 @@ function leadTable(rows){
   var th='style="text-align:left;padding:6px 8px;color:#9aa3c4;font-weight:600;border-bottom:1px solid #2a3150;font-size:.72rem"', td='style="padding:7px 8px;border-bottom:1px solid #1d2440;font-size:.8rem;vertical-align:top"';
   var h='<div class="card big"><div class="hd">優先順序＋領先時間表：'+(stk?'每一檔':'每個')+nm.replace('個股','')+'「哪天進入領先、已經待幾天」</div>';
   h+='<div class="sub dim" style="margin:0 0 6px"><b>優先順序（我訂的、沒驗證過，下面的「回測」就是拿來檢驗它）：</b>先看燈號，🟢 排最前、🟡 其次、🔴 再來；同樣是 🟢，進入領先的天數少的優先（越像新兵），天數一樣就看已收復比例低的（位置較低）。「領先」＝從這個'+nm+'自己的低點算起，累積漲幅一直比大盤多；「第一天」＝這一段連續領先的第一個交易日。這張表和上面尾巴選 5 天或 10 天無關，是用整段資料算的。</div>';
-  h+='<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:880px"><tr><td '+th+'>優先</td><td '+th+'>'+nm+'</td><td '+th+'>進入領先的第一天</td><td '+th+'>已領先</td><td '+th+'>對照 10 天參考</td><td '+th+'>進入時 → 現在 已收復</td><td '+th+'>進入後漲幅</td><td '+th+'>燈號</td><td '+th+'>最近一個月進出紀錄（綠＝領先、灰＝沒領先，每格一個交易日）</td></tr>';
+  h+='<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:1100px"><tr><td '+th+'>優先</td><td '+th+'>'+nm+'</td><td '+th+'>進入領先的第一天</td><td '+th+'>已領先</td><td '+th+'>對照 10 天參考</td><td '+th+'>進入時 → 現在 已收復</td><td '+th+'>進入後漲幅</td><td '+th+'>燈號</td><td '+th+'>🟢 亮燈日（最近 40 個交易日，每格一天：綠＝可以開始關注、黃＝已走一段、紅＝偏高、灰白＝比大盤弱、深色＝不在反彈狀態）</td><td '+th+'>最近一個月進出紀錄（綠＝領先、灰＝沒領先，每格一個交易日）</td></tr>';
   show.forEach(function(r,ix){ var cz=chase(r), dc=r.zd>10?'#ff9f6b':(r.zd>=6?'#ffd166':'#3ddc97');
     var ref=r.zd<=10?'還有約 '+(10-r.zd)+' 天才到 10 天':'已超過 '+(r.zd-10)+' 天';
-    h+='<tr><td '+td+'><b>'+(ix+1)+'</b></td><td '+td+'><b>'+r.name+'</b>'+(stk&&r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+'</td><td '+td+'>'+fmtD(r.d[r.ent])+(r.first!=null&&r.first!==r.ent?'<div class="dim" style="font-size:.65rem">重新進入；第一次 '+fmtD(r.d[r.first])+'</div>':'')+'</td><td '+td+'><b style="color:'+dc+'">第 '+r.zd+' 天</b></td><td '+td+'><span style="color:'+dc+'">'+ref+'</span></td><td '+td+'>'+Math.round(r.retrEnt)+'% → <b>'+Math.round(r.retr)+'%</b></td><td '+td+'>'+sg(r.gs)+'</td><td '+td+'><span style="color:'+cz.c+'">'+cz.ic+' '+cz.t+'</span></td><td '+td+'>'+(function(){ var e=histEv(r); return e.strip+'<div style="font-size:.68rem;margin-top:3px;color:'+(e.ex>=1?'#ffb86b':'#9aa3c4')+'">'+(e.ex>=1?'⚠ 中途掉出去 '+e.ex+' 次：':'')+e.txt+'</div>'; })()+'</td></tr>'; });
-  if(off.length) h+='<tr><td '+td+'></td><td '+td+' colspan="8"><span style="color:#8d96b5">⚪ 還沒領先（現在比大盤弱，共 '+off.length+' 個）：'+off.slice(0,40).map(function(r){ var e=histEv(r); return r.name+'（收復 '+Math.round(r.retr)+'%'+(e.lastOut?'，'+fmtD(r.d[e.lastOut])+' 掉出領先':'')+'）'; }).join('、')+(off.length>40?'…':'')+'</span></td></tr>';
+    h+='<tr><td '+td+'><b>'+(ix+1)+'</b></td><td '+td+'><b>'+r.name+'</b>'+(stk&&r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+'</td><td '+td+'>'+fmtD(r.d[r.ent])+(r.first!=null&&r.first!==r.ent?'<div class="dim" style="font-size:.65rem">重新進入；第一次 '+fmtD(r.d[r.first])+'</div>':'')+'</td><td '+td+'><b style="color:'+dc+'">第 '+r.zd+' 天</b></td><td '+td+'><span style="color:'+dc+'">'+ref+'</span></td><td '+td+'>'+Math.round(r.retrEnt)+'% → <b>'+Math.round(r.retr)+'%</b></td><td '+td+'>'+sg(r.gs)+'</td><td '+td+'><span style="color:'+cz.c+'">'+cz.ic+' '+cz.t+'</span></td><td '+td+'>'+lightHist(r).html+'</td><td '+td+'>'+(function(){ var e=histEv(r); return e.strip+'<div style="font-size:.68rem;margin-top:3px;color:'+(e.ex>=1?'#ffb86b':'#9aa3c4')+'">'+(e.ex>=1?'⚠ 中途掉出去 '+e.ex+' 次：':'')+e.txt+'</div>'; })()+'</td></tr>'; });
+  if(off.length) h+='<tr><td '+td+'></td><td '+td+' colspan="9"><span style="color:#8d96b5">⚪ 還沒領先（現在比大盤弱，共 '+off.length+' 個）：'+off.slice(0,40).map(function(r){ var e=histEv(r); return r.name+'（收復 '+Math.round(r.retr)+'%'+(e.lastOut?'，'+fmtD(r.d[e.lastOut])+' 掉出領先':'')+'）'; }).join('、')+(off.length>40?'…':'')+'</span></td></tr>';
   h+='</table></div>';
   if(stk&&on.length>20) h+='<div class="ctl" style="margin:8px 0 0"><button id="tbAll">'+(TBALL?'只看前 20 檔':'看全部 '+on.length+' 檔')+'</button></div>';
-  h+='<div class="sub" style="margin-top:8px"><b>怎麼讀：</b>最右邊一欄是最近 22 個交易日（約一個月）的進出紀錄：一格＝一天，綠＝那天比大盤強、灰＝沒有。如果中間有灰格又變回綠，代表來回跳過，「已領先第幾天」只算最近這一段，實際上比表面更老、也更不穩（橘字會標出來）。我沒有去調整「領先」的門檻（仍是漲幅超過大盤就算），而是把進出日期攤開給你自己判斷。「已領先」天數越大＝越像老兵；越小＝越像新兵。「10 天參考」是我引用你 11/9 在 dwell.html 跑的真實結果：RRG 領先的股票，新進者之後中位數約再待 9 天，已經待了 10 天以上的老兵只再待約 4～6 天。那是 RRG 領先象限的算法，和這張表「比大盤強」的定義不同，所以只是參考。多數'+nm+'在低點之後沒幾天就開始比大盤強，所以日期常常離各自的低點不遠；天數長不代表一定會結束，只是離開的機率可能增加。</div></div>';
+  h+='<div class="sub" style="margin-top:8px"><b>「🟢 亮燈日」怎麼用：</b>回到過去每一天，只用那天以前的資料重算一次燈號（跟下面「回測」用的是同一套規則），所以你可以打開這檔的 K 線，對照「綠燈亮的那天，K 線長什麼樣、後來怎麼走」。亮 🟢 的意思是「位置還低、又剛開始比大盤強，可以開始關注或小倉位試」，<b>不是已經驗證過的買進訊號</b>；它準不準，要看下面「④ 回測」的結果。<br><b>怎麼讀進出紀錄：</b>最右邊一欄是最近 22 個交易日（約一個月）的進出紀錄：一格＝一天，綠＝那天比大盤強、灰＝沒有。如果中間有灰格又變回綠，代表來回跳過，「已領先第幾天」只算最近這一段，實際上比表面更老、也更不穩（橘字會標出來）。我沒有去調整「領先」的門檻（仍是漲幅超過大盤就算），而是把進出日期攤開給你自己判斷。「已領先」天數越大＝越像老兵；越小＝越像新兵。「10 天參考」是我引用你 11/9 在 dwell.html 跑的真實結果：RRG 領先的股票，新進者之後中位數約再待 9 天，已經待了 10 天以上的老兵只再待約 4～6 天。那是 RRG 領先象限的算法，和這張表「比大盤強」的定義不同，所以只是參考。多數'+nm+'在低點之後沒幾天就開始比大盤強，所以日期常常離各自的低點不遠；天數長不代表一定會結束，只是離開的機率可能增加。</div></div>';
   return h; }
 // ── v0.9：回測。只用「當天以前」的資料算燈號，再看之後 5／10 天的結果 ──
 async function runBT(mode){
