@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.15</title>
+<title>反彈力道地圖 v0.17</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -19,12 +19,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:6px}.legend span i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.chip{padding:8px 12px;border-radius:18px;font-size:.82rem}.chip.on{background:#2a2410}.chip.clr{color:var(--dim)}input{background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 14px;border-radius:10px;font-size:.9rem;font-family:inherit;flex:1;min-width:220px}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.15（新：每段綠燈都列出、★ 旁邊加「KD 金叉日、MACD 轉綠日」，一次比較三個進場時間點）</h1>
+<h1>🌄 反彈力道地圖 v0.17（新：「📋 複製今日資料」給反彈日記用，並且每次按「開始」自動存當天結果）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.15', WARMUP=60, DAYS_NEEDED=260;
+var VER='v0.17', WARMUP=60, DAYS_NEEDED=260;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -134,7 +134,7 @@ function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.get
 function sg(v,d){ d=d==null?1:d; return v==null?'—':(v>=0?'+':'')+v.toFixed(d)+'%'; }
 function sectorsOf(){ return getSectorList().filter(function(x){return !x.etf;}); }
 function alignPair(px,bp){ var m={},i; for(i=0;i<bp.dates.length;i++) m[dayKey(bp.dates[i])]=bp.closes[i]; var A=[],B=[],D=[],H=[],L=[]; for(i=0;i<px.dates.length;i++){ var v=m[dayKey(px.dates[i])]; if(v===undefined) continue; A.push(px.closes[i]); B.push(v); D.push(px.dates[i]); H.push(px.highs?px.highs[i]:px.closes[i]); L.push(px.lows?px.lows[i]:px.closes[i]); } return {c:A,b:B,d:D,h:H,l:L}; }
-var TL=10, SELOPEN=false, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
+var TL=10, EXPTXT=null, EXPSEL=null, CMPON=false, CMP=[], SELOPEN=false, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
 // 反彈計算：低點＝最近 60 根裡最低收盤；前高＝低點之前 60 根裡最高收盤（只看最近一段，不拿很早的舊高點）
 function bounce(c,b,d,minDrop){
   var n=c.length, last=n-1, lo=Math.max(0,n-60), li=lo, i;
@@ -169,7 +169,7 @@ async function run(){
     sectors[sc.name]={name:sc.name,c:idx,b:spy.closes,d:D,members:mem}; });
   DATA={spy:spy,per:per,tkSec:tkSec,sectors:sectors,failed:failed};
   el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
-  render(); el('go').disabled=false;
+  render(); try{ saveSnap(); }catch(e){} el('go').disabled=false;
 }
 var SELSEC={}, CUST=[], TAIL=null, SAVED={};
 try{ SAVED=JSON.parse(localStorage.getItem('rbmap_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||[]; }catch(e){}
@@ -179,7 +179,7 @@ function hasSel(){ return Object.keys(SELSEC).length>0; }
 function selTickers(){ var o={}; Object.keys(SELSEC).forEach(function(n){ var s=DATA.sectors[n]; if(s) s.members.forEach(function(t){ if(!o[t]) o[t]=n; }); }); return o; }
 function items(){
   var out=[], skip=[];
-  if(!viewStk()){ Object.keys(DATA.sectors).forEach(function(n){ if(hasSel()&&!SELSEC[n]) return; var s=DATA.sectors[n], r=bounce(s.c,s.b,s.d,SECMIN); if(r.ok){ r.name=n; r.key=n; out.push(r); } else skip.push({name:n,why:r.why}); }); }
+  if(!viewStk()){ Object.keys(DATA.sectors).forEach(function(n){ if(hasSel()&&!SELSEC[n]) return; if(CMPON&&CMP.length&&CMP.indexOf(n)<0) return; var s=DATA.sectors[n], r=bounce(s.c,s.b,s.d,SECMIN); if(r.ok){ r.name=n; r.key=n; out.push(r); } else skip.push({name:n,why:r.why}); }); }
   else { var st=selTickers(), hs=hasSel(), hc=MODE==='stk'&&CUST.length>0;
     if(hs) Object.keys(SELSEC).forEach(function(n){ var s=DATA.sectors[n]; if(!s) return; var r=bounce(s.c,s.b,s.d,1); if(r.ok){ r.name=n+'（板塊整體）'; r.key='SEC:'+n; r.isSec=true; out.push(r); } });
     Object.keys(DATA.per).forEach(function(t){ var inS=hs&&st[t], inC=CUST.indexOf(t)>=0; if((hs||hc)&&!inS&&!inC) return; var p=DATA.per[t], r=bounce(p.c,p.b,p.d,inC?3:(inS?SECMIN:STKMIN)); if(r.ok){ r.name=t; r.key=t; r.sec=inS?st[t]:(DATA.tkSec[t]||'自選'); r.cust=inC; out.push(r); } else skip.push({name:t,why:r.why}); }); }
@@ -281,7 +281,7 @@ function lightHist(r){
   function evTxt(nm,ev,a,isOn){ if(ev.k==='after'){ var i2=ev.i; return nm+' <b>'+fmtD(r.d[i2])+'</b>（'+(i2===a?'★ 當天':'★ 後第 '+(i2-a)+' 個交易日')+(stock?'，收 '+r.c[i2].toFixed(2):'')+'；價格比 ★ 當天 '+sg((r.c[i2]/r.c[a]-1)*100)+'）'; } if(ev.k==='before') return (nm.indexOf('KD')===0?'KD：★ 之前就已經金叉':'MACD：★ 之前柱子就已經是正的（綠）')+(ev.i!=null?'（'+fmtD(r.d[ev.i])+' 起）':'')+'，★ 當天沒有新的轉折'; return nm+'：★ 後 15 個交易日內沒出現'; }
   runs.slice(-6).reverse().forEach(function(rn){ var a=k0+rn[0], b=k0+rn[1], gain=(r.c[n-1]/r.c[a]-1)*100, cont=(rn[1]===g.length-1);
     function fw(h){ if(a+h>n-1) return '還沒滿 '+h+' 天'; var x=(r.c[a+h]/r.c[a]-1)*100, y=x-((r.b[a+h]/r.b[a]-1)*100); return h+' 天後 <b style="color:'+(x>=0?'#3ddc97':'#ff6b6b')+'">'+sg(x)+'</b>（比大盤 '+sg(y)+'）'; }
-    lines.push('<b style="color:#fff">★ '+fmtD(r.d[a])+'</b> 第一天｜'+fw(5)+'、'+fw(10)+'｜到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b><br><span class="dim">　綠燈共 '+(rn[1]-rn[0]+1)+' 天'+(cont?'，現在還亮著':'，到 '+fmtD(r.d[b])+' 結束')+'</span><br><span style="color:#b8c1e8">　'+(kU?evTxt('KD 金叉',evAfter(kU,a,n,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }),a):'KD 金叉：板塊指數沒有高低價，不算')+'<br>　'+evTxt('MACD 柱轉正（轉綠）',evAfter(mU,a,n,function(x){ return mh[x]!=null&&mh[x]>0; }),a)+'</span>'); });
+    lines.push('<b style="color:#fff">★ '+fmtD(r.d[a])+'</b> 第一天｜'+fw(5)+'、'+fw(10)+'｜到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b><br><span class="dim">　綠燈共 '+(rn[1]-rn[0]+1)+' 天'+(cont?'，現在還亮著':'，到 '+fmtD(r.d[b])+' 結束')+'</span><br><span style="color:#b8c1e8">　'+(kU?evTxt('KD 金叉（K 站上 D 的第一天）',evAfter(kU,a,n,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }),a):'KD 金叉：板塊指數沒有高低價，不算')+'<br>　'+evTxt('MACD 柱轉正（轉綠）',evAfter(mU,a,n,function(x){ return mh[x]!=null&&mh[x]>0; }),a)+'</span>'); });
   var now=last==='G'?'':'現在是 '+NM[last]+(last==='Y'?'（已走一段）':(last==='R'?'（位置偏高）':(last==='N'?'（比大盤弱）':'（沒在反彈狀態）')))+(runs.length?'':'，最近 40 個交易日沒亮過 🟢');
   return {strip:st, html:st+'<div style="font-size:.68rem;margin-top:3px;color:#cfd6f5;line-height:1.5">'+(now?now+'<br>':'')+lines.join('<br>')+'</div>', n:runs.length}; }
 function histEv(r){ var f=r.hfl||[], k0=r.hk0, ev=[], i, ex=0, lastOut=null, lastIn=null;
@@ -308,7 +308,7 @@ function leadTable(rows){
   if(off.length) h+='<tr><td '+td+'></td><td '+td+' colspan="9"><span style="color:#8d96b5">⚪ 還沒領先（現在比大盤弱，共 '+off.length+' 個）：'+off.slice(0,40).map(function(r){ var e=histEv(r); return r.name+'（收復 '+Math.round(r.retr)+'%'+(e.lastOut?'，'+fmtD(r.d[e.lastOut])+' 掉出領先':'')+'）'; }).join('、')+(off.length>40?'…':'')+'</span></td></tr>';
   h+='</table></div>';
   if(stk&&on.length>20) h+='<div class="ctl" style="margin:8px 0 0"><button id="tbAll">'+(TBALL?'只看前 20 檔':'看全部 '+on.length+' 檔')+'</button></div>';
-  h+='<div class="sub" style="margin-top:8px"><b>「🟢 亮燈日」怎麼用：</b>每一段綠燈的第一天標 ★（最近 40 天內每一段都列，最多 6 段）；每個 ★ 下面再列「KD 金叉日」「MACD 柱轉正日」和當天價格，讓你比較三個進場時間點（KD 是 14、1、3，MACD 是 12、26、9，跟 TradingView 預設一樣；個股用日高低價算，板塊指數沒有高低價所以不算 KD）。每一段綠燈的第一天標 ★，那天才是「剛轉強、位置還低」的起點，後面的綠格只代表還沒走太高；文字會列出那天之後 5 天、10 天的結果（也列出比大盤多或少）和到今天的結果。回到過去每一天，只用那天以前的資料重算一次燈號（跟下面「回測」用的是同一套規則），所以你可以打開這檔的 K 線，對照「綠燈亮的那天，K 線長什麼樣、後來怎麼走」。亮 🟢 的意思是「位置還低、又剛開始比大盤強，可以開始關注或小倉位試」，<b>不是已經驗證過的買進訊號</b>；它準不準，要看下面「④ 回測」的結果。<br><b>怎麼讀進出紀錄：</b>最右邊一欄是最近 22 個交易日（約一個月）的進出紀錄：一格＝一天，綠＝那天比大盤強、灰＝沒有。如果中間有灰格又變回綠，代表來回跳過，「已領先第幾天」只算最近這一段，實際上比表面更老、也更不穩（橘字會標出來）。我沒有去調整「領先」的門檻（仍是漲幅超過大盤就算），而是把進出日期攤開給你自己判斷。「已領先」天數越大＝越像老兵；越小＝越像新兵。「10 天參考」是我引用你 11/9 在 dwell.html 跑的真實結果：RRG 領先的股票，新進者之後中位數約再待 9 天，已經待了 10 天以上的老兵只再待約 4～6 天。那是 RRG 領先象限的算法，和這張表「比大盤強」的定義不同，所以只是參考。多數'+nm+'在低點之後沒幾天就開始比大盤強，所以日期常常離各自的低點不遠；天數長不代表一定會結束，只是離開的機率可能增加。</div></div>';
+  h+='<div class="sub" style="margin-top:8px"><b>「🟢 亮燈日」怎麼用：</b>每一段綠燈的第一天標 ★（最近 40 天內每一段都列，最多 6 段）；每個 ★ 下面再列「KD 金叉日」「MACD 柱轉正日」和當天價格，讓你比較三個進場時間點（KD 是 14、1、3，MACD 是 12、26、9，跟 TradingView 預設一樣；個股用日高低價算，板塊指數沒有高低價所以不算 KD）。每一段綠燈的第一天標 ★，那天才是「剛轉強、位置還低」的起點，後面的綠格只代表還沒走太高；文字會列出那天之後 5 天、10 天的結果（也列出比大盤多或少）和到今天的結果。回到過去每一天，只用那天以前的資料重算一次燈號（跟下面「回測」用的是同一套規則），所以你可以打開這檔的 K 線，對照「綠燈亮的那天，K 線長什麼樣、後來怎麼走」。亮 🟢 的意思是「位置還低、又剛開始比大盤強，可以開始關注或小倉位試」，<b>不是已經驗證過的買進訊號</b>；它準不準，要看下面「④ 回測」的結果。<br><b>KD 金叉的定義：</b>我算的是「K 線真正站到 D 線上面的第一天」；在 K 線圖上看起來兩條線剛碰在一起的那天，常常是前一天，所以對照時可能差一天，不是算錯。<br><b>怎麼讀進出紀錄：</b>最右邊一欄是最近 22 個交易日（約一個月）的進出紀錄：一格＝一天，綠＝那天比大盤強、灰＝沒有。如果中間有灰格又變回綠，代表來回跳過，「已領先第幾天」只算最近這一段，實際上比表面更老、也更不穩（橘字會標出來）。我沒有去調整「領先」的門檻（仍是漲幅超過大盤就算），而是把進出日期攤開給你自己判斷。「已領先」天數越大＝越像老兵；越小＝越像新兵。「10 天參考」是我引用你 11/9 在 dwell.html 跑的真實結果：RRG 領先的股票，新進者之後中位數約再待 9 天，已經待了 10 天以上的老兵只再待約 4～6 天。那是 RRG 領先象限的算法，和這張表「比大盤強」的定義不同，所以只是參考。多數'+nm+'在低點之後沒幾天就開始比大盤強，所以日期常常離各自的低點不遠；天數長不代表一定會結束，只是離開的機率可能增加。</div></div>';
   return h; }
 // ── v0.9：回測。只用「當天以前」的資料算燈號，再看之後 5／10 天的結果 ──
 async function runBT(mode){
@@ -358,13 +358,89 @@ function edgeNote(L){
   return '<div class="sub" style="margin-top:6px"><b>超出右邊界（'+xm+'%＋）的：</b>'+out.slice(0,12).map(function(r){ var n=r.tr?r.tr.filter(function(p){return p.x>xm;}).length:0; return r.name+'（現在收復 '+Math.round(r.retr)+'%'+(n?'；尾巴有 '+n+' 天超出':'')+'）'; }).join('、')+'。<br><span class="dim">白話：這些點不是漏畫，是被擠在圖最右邊的邊線上。它們前面跌得淺、彈得早，所以「收復比例」超過 100%（現在比前高還高）。尾巴最舊那天的空心圈也在邊上，日期標在圈的下方。</span></div>'; }
 function zone(r){ if(r.retr>=50) return r.rel>=0?'A':'C'; return r.rel>=0?'B':'D'; }
 var ZC={A:'#3ddc97',B:'#6ec6ff',C:'#ffd166',D:'#ff6b6b'}, ZT={A:'彈得最強',B:'剛起彈、已比大盤強',C:'收復多、但沒贏大盤',D:'還沒彈起來／偏弱'};
+function histData(r){
+  var N=40, n=r.c.length, mn=lightMin(r), k0=Math.max(70,n-N), g=[], t, q;
+  for(t=k0;t<n;t++){ q=bounce(r.c.slice(0,t+1),r.b.slice(0,t+1),null,mn); g.push(q.ok?chase(q).g:'x'); }
+  var runs=[], i=0; while(i<g.length){ if(g[i]==='G'){ var j=i; while(j+1<g.length&&g[j+1]==='G') j++; runs.push([i,j]); i=j+1; } else i++; }
+  var src=(DATA.per&&r.key&&DATA.per[r.key])||null, mh=macdHist(r.c), mU=histUps(mh), kd=(src&&src.h)?stochKD(src.h,src.l,r.c):null, kU=kd?kdUps(kd):null, stock=!!src, out=[];
+  runs.slice(-6).forEach(function(rn){ var a=k0+rn[0], b=k0+rn[1], o={a:a,len:rn[1]-rn[0]+1,end:(rn[1]===g.length-1)?'今天還亮':fmtD(r.d[b]),gain:(r.c[n-1]/r.c[a]-1)*100};
+    [5,10].forEach(function(h){ if(a+h>n-1){ o['f'+h]=null; return; } var x=(r.c[a+h]/r.c[a]-1)*100; o['f'+h]=[x,x-((r.b[a+h]/r.b[a]-1)*100)]; });
+    function ev(ups,on){ var e=evAfter(ups,a,n,on); if(e.k==='after') return fmtD(r.d[e.i])+'（★後'+(e.i-a)+'日'+(stock?'，收'+r.c[e.i].toFixed(2):'')+'，價差'+sg((r.c[e.i]/r.c[a]-1)*100)+'）'; if(e.k==='before') return '★前已'+(e.i!=null?'（'+fmtD(r.d[e.i])+'起）':''); return '15日內沒有'; }
+    o.kd=kU?ev(kU,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }):'n/a'; o.mac=ev(mU,function(x){ return mh[x]!=null&&mh[x]>0; });
+    out.push(o); });
+  return {k0:k0,g:g,runs:out,stock:stock}; }
+function runLine(r,o){ function f(a){ return a?(sg(a[0])+'(比大盤'+sg(a[1])+')'):'未滿'; }
+  return '    ★'+fmtD(r.d[o.a])+' 綠燈'+o.len+'天(到'+o.end+') 5日後'+f(o.f5)+' 10日後'+f(o.f10)+' 到今天'+sg(o.gain)+' | KD金叉(K站上D第一天):'+o.kd+' | MACD轉正:'+o.mac; }
+function exportText(){
+  var D=DATA.spy.dates, n=D.length, spyB=bounce(DATA.spy.closes,DATA.spy.closes,D,5), L=[], i;
+  L.push('【反彈日記資料】反彈地圖 '+VER+'｜最後交易日(美東) '+vtDate()+'｜名單內個股 '+Object.keys(DATA.per).length+' 檔');
+  L.push('說明：燈號 G=🟢位置還低可關注、Y=🟡已走一段、R=🔴位置偏高、N=⚪還沒領先、x=不在反彈狀態；門檻都是我(Claude)訂的、沒驗證過。KD=14,1,3，MACD=12,26,9。');
+  var dl=[]; for(i=Math.max(70,n-40);i<n;i++) dl.push(fmtD(D[i])); L.push('40日逐日燈號的日期（左→右）：'+dl.join(','));
+  if(spyB&&spyB.ok){ var sec=[]; Object.keys(DATA.sectors).forEach(function(nm){ var q=DATA.sectors[nm], r=bounce(q.c,q.b,q.d,SECMIN); if(r.ok){ r.name=nm; r.key=nm; sec.push(r); } });
+    var N=sec.length, rt=spyB.retr, stage=rt>=100?'已回到前高':rt>=61.8?'後段':rt>=38.2?'中段':'前段', late=sec.filter(function(r){return r.retr>=61.8;}).length, fading=sec.filter(function(r){return r.retr<r.retr5;}).length, fl=spyB.cur-0.62*(spyB.cur-spyB.low);
+    L.push('\n[大盤 SPY] 低點 '+fmtD(D[spyB.li])+'，低點後第'+spyB.days+'個交易日，收 '+spyB.cur.toFixed(2)+'，從低點漲 '+spyB.since.toFixed(1)+'%；已收復前跌幅 '+Math.round(rt)+'%（'+stage+'）；5日前為 '+Math.round(spyB.retr5)+'%；10日線'+(spyB.above10?'上':'下')+'，20日線'+(spyB.above20?'上':'下')+'；反彈失敗線(我訂的)'+fl.toFixed(2));
+    L.push('可能到頂4警訊：①大盤收復>=61.8% '+(rt>=61.8?'觸發':'沒')+'；②過半板塊收復>=61.8%（'+late+'/'+N+'）'+(N>0&&late*2>N?'觸發':'沒')+'；③過半板塊衝勁在退（'+fading+'/'+N+'）'+(N>0&&fading*2>N?'觸發':'沒')+'；④SPY跌破10日線 '+(!spyB.above10?'觸發':'沒'));
+    var ord=sec.slice().sort(prioCmp);
+    L.push('\n[板塊優先順序（我訂的規則）] '+ord.map(function(r,ix){ return (ix+1)+'.'+r.name+chase(r).ic; }).join(' '));
+    L.push('\n[各板塊明細]');
+    ord.forEach(function(r){ var h=histData(r), e=histEv(r), cz=chase(r), vt=''; try{ vt=(vtTag(r)||'').replace(/<[^>]+>/g,''); }catch(x){}
+      L.push('■'+r.name+' '+cz.ic+cz.t+'｜收復'+Math.round(r.retr)+'%｜比大盤'+sg(r.rel)+'｜低點後第'+r.days+'天｜'+(r.ent==null?'還沒領先':'領先第一天'+fmtD(r.d[r.ent])+'(第'+r.zd+'天,進入後'+sg(r.gs)+(r.first!=null&&r.first!==r.ent?'，重新進入，第一次'+fmtD(r.d[r.first]):'')+')')+(vt?'｜'+vt:''));
+      L.push('    22日進出：'+e.txt.replace(/\(.*?\)$/,'')+'（掉出去'+e.ex+'次）｜40日燈號：'+h.g.join(''));
+      h.runs.forEach(function(o){ L.push(runLine(r,o)); }); }); }
+  // 個股：目前綠燈、且最近一次★在5個交易日內
+  var picks=[]; Object.keys(DATA.per).forEach(function(tk){ var p=DATA.per[tk], r=bounce(p.c,p.b,p.d,(DATA.tkSec[tk]?SECMIN:STKMIN)); if(!r.ok||chase(r).g!=='G') return; r.name=tk; r.key=tk; r.sec=DATA.tkSec[tk]||''; var h=histData(r); var lr=h.runs[h.runs.length-1]; if(!lr||h.k0+0>=0&&(n-1-lr.a)>5) return; picks.push({r:r,o:lr}); });
+  picks.sort(function(a,b){ return prioCmp(a.r,b.r); });
+  L.push('\n[個股：現在亮🟢、且最近一次★在5個交易日內，共'+picks.length+'檔'+(picks.length>30?'（只列前30）':'')+']');
+  picks.slice(0,30).forEach(function(x){ L.push('■'+x.r.name+'('+x.r.sec+') 收復'+Math.round(x.r.retr)+'% 比大盤'+sg(x.r.rel)+'\n'+runLine(x.r,x.o)); });
+  if(BTRES){ var R=BTRES.rows, all=btStat(R); function bl(nm,fn){ var q=btStat(R.filter(fn)); return nm+':n='+q.n+',獨立波段'+q.ep+',10日命中率'+(q.n?q.hit.toFixed(0):'-')+'%,平均'+(q.n?sg(q.ex):'-'); }
+    L.push('\n[回測（'+(BTRES.mode==='sec'?'板塊':'個股')+'，命中＝10日後贏大盤）] 基準:n='+all.n+',獨立波段'+all.ep+',命中率'+all.hit.toFixed(0)+'% ｜ '+bl('🟢',function(x){return x.g==='G';})+' ｜ '+bl('🟡',function(x){return x.g==='Y';})+' ｜ '+bl('🔴',function(x){return x.g==='R';})+' ｜ '+bl('離低點<=5天',function(x){return x.days<=5;})); }
+  else L.push('\n[回測] 這次沒有跑');
+  return L.join('\n'); }
+function snapKey(){ return vtDate()||'unknown'; }
+function saveSnap(){ try{ var o=JSON.parse(localStorage.getItem('rbmap_snaps_v1')||'{}')||{}; o[snapKey()]=exportText(); var ks=Object.keys(o).sort(); while(ks.length>30){ delete o[ks.shift()]; } localStorage.setItem('rbmap_snaps_v1',JSON.stringify(o)); }catch(e){} }
+function getSnaps(){ try{ return JSON.parse(localStorage.getItem('rbmap_snaps_v1')||'{}')||{}; }catch(e){ return {}; } }
+function expCard(){
+  if(EXPTXT==null) return '';
+  var sn=getSnaps(), ks=Object.keys(sn).sort().reverse();
+  var h='<div class="card big" style="border-color:#7aa2ff"><div class="hd">📋 反彈日記資料</div><div class="sub">'+(EXPSEL?'這是 '+EXPSEL+' 存起來的版本。':'已經按「複製今日資料」複製好了，直接貼給我就可以。')+'如果貼不上，請在下面的框裡長按 → 全選 → 拷貝。（'+EXPTXT.length+' 字）</div><textarea readonly id="expTa" rows="9" style="width:100%;margin-top:6px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:.72rem">'+EXPTXT.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea>';
+  if(ks.length) h+='<div class="sub dim" style="margin-top:6px">以前自動存下的（每次按「開始」存一份，最多 30 天，存在這台 iPad 的這個瀏覽器裡）：</div><div class="chips">'+ks.map(function(k){ return '<button class="chip'+(EXPSEL===k?' on':'')+'" data-snap="'+k+'">'+k+'</button>'; }).join('')+'</div>';
+  return h+'</div>'; }
+var CPAL=['#6ec6ff','#ffb84d','#3ddc97','#ff7bd5'];
+function ratioChart(names){
+  var N=40, base=DATA.sectors[names[0]], n=base.c.length, k0=n-N, W=640, Hh=190, ml=10, mr=10, mt=14, mb=22, pw=W-ml-mr, ph=Hh-mt-mb, ser=[], mn=100, mx=100;
+  names.slice(1).forEach(function(nm,ix){ var q=DATA.sectors[nm], a=[], k; for(k=k0;k<n;k++) a.push((q.c[k]/base.c[k])/(q.c[k0]/base.c[k0])*100); a.forEach(function(v){ if(v<mn) mn=v; if(v>mx) mx=v; }); ser.push({nm:nm,a:a,col:CPAL[ix+1]}); });
+  var pad=Math.max(1,(mx-mn)*0.12); mn-=pad; mx+=pad;
+  function X(i){ return ml+pw*i/(N-1); } function Y(v){ return mt+ph*(1-(v-mn)/(mx-mn)); }
+  var d0=base.d, sv='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;max-width:'+W+'px;background:#0d1220;border-radius:10px"><line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+Y(100)+'" y2="'+Y(100)+'" stroke="#ffffff55" stroke-dasharray="5 5"/>';
+  ser.forEach(function(q){ sv+='<polyline fill="none" stroke="'+q.col+'" stroke-width="2.5" points="'+q.a.map(function(v,i){return X(i).toFixed(1)+','+Y(v).toFixed(1);}).join(' ')+'"/><circle cx="'+X(N-1)+'" cy="'+Y(q.a[N-1])+'" r="4" fill="'+q.col+'"/>'; });
+  sv+='<text x="'+ml+'" y="'+(Hh-6)+'" fill="#8d96b5" font-size="11">'+fmtD(d0[k0])+'</text><text x="'+(W-mr)+'" y="'+(Hh-6)+'" fill="#8d96b5" font-size="11" text-anchor="end">'+fmtD(d0[n-1])+'</text><text x="'+(ml+4)+'" y="'+(Y(100)-4)+'" fill="#8d96b5" font-size="11">一樣強（起點＝100）</text></svg>';
+  var tx=ser.map(function(q){ var last=q.a[N-1], r10=q.a[N-1]/q.a[N-11]*100-100; return '<span style="color:'+q.col+'">■ <b>'+q.nm+'</b></span> 比 <b>'+names[0]+'</b> '+(last>=100?'<b style="color:#3ddc97">強 '+(last-100).toFixed(1)+'%</b>':'<b style="color:#ff6b6b">弱 '+(100-last).toFixed(1)+'%</b>')+'（這 40 個交易日），最近 10 天 '+(r10>=0?'<b style="color:#3ddc97">又拉開 '+r10.toFixed(1)+'%</b>':'<b style="color:#ff6b6b">縮小／落後 '+(-r10).toFixed(1)+'%</b>'); }).join('<br>');
+  return sv+'<div class="sub" style="margin-top:6px">'+tx+'</div><div class="sub dim">白話：線往上＝這個板塊比「第一個選的板塊」（'+names[0]+'）漲得多；往下＝落後。數字是 40 個交易日以來兩者的相對差，不是各自漲了多少。</div>'; }
+function cmpCard(){
+  var secNames=Object.keys(DATA.sectors);
+  var h='<div class="card big" style="border-color:#7aa2ff"><div class="hd">⚖ 比較模式：選 2～4 個板塊互相比（點名字開關；第一個選的當基準）</div><div class="chips">'+secNames.map(function(n){ var ix=CMP.indexOf(n); return '<button class="chip'+(ix>=0?' on':'')+'" data-cmp="'+n+'">'+(ix>=0?(ix+1)+'. ':'')+n+'</button>'; }).join('')+(CMP.length?'<button class="chip clr" data-clrcmp="1">✕ 清除</button>':'')+'</div>';
+  if(CMP.length<2) return h+'<div class="sub dim">請至少選 2 個板塊，例如先點「記憶體與儲存」，再點「光通訊」。選好後，下面的地圖、排行都只剩你選的板塊。</div></div>';
+  var rows=CMP.map(function(nm){ var q=DATA.sectors[nm]; var r=bounce(q.c,q.b,q.d,1); if(!r.ok) return {name:nm,bad:true}; r.name=nm; r.key=nm; return r; });
+  var th='style="text-align:left;padding:6px 8px;color:#9aa3c4;font-weight:600;border-bottom:1px solid #2a3150;font-size:.72rem;vertical-align:top"', td='style="padding:7px 8px;border-bottom:1px solid #1d2440;font-size:.8rem;vertical-align:top"';
+  function row(lb,fn){ return '<tr><td '+th+'>'+lb+'</td>'+rows.map(function(r){ return '<td '+td+'>'+(r.bad?'<span class="dim">最近一段沒先跌，無法算</span>':fn(r))+'</td>'; }).join('')+'</tr>'; }
+  h+='<div style="overflow-x:auto;margin-top:8px"><table style="border-collapse:collapse;width:100%;min-width:'+(160+rows.length*260)+'px"><tr><td '+th+'></td>'+rows.map(function(r,i){ return '<td '+th+'><b style="color:'+CPAL[i]+';font-size:.9rem">'+(i+1)+'. '+r.name+'</b></td>'; }).join('')+'</tr>';
+  h+=row('已收復前面跌幅（越高越接近回到前高）',function(r){ return '<b>'+Math.round(r.retr)+'%</b>'; });
+  h+=row('從低點到現在比大盤多／少漲',function(r){ return '<b>'+sg(r.rel)+'</b>'; });
+  h+=row('低點後第幾天',function(r){ return '第 '+r.days+' 天'; });
+  h+=row('燈號（我訂的）',function(r){ var cz=chase(r); return '<span style="color:'+cz.c+'">'+cz.ic+' '+cz.t+'</span>'; });
+  h+=row('進入領先（開始比大盤強）',function(r){ return r.ent==null?'⚪ 還沒領先':fmtD(r.d[r.ent])+' 進入，第 '+r.zd+' 天，進入後 '+sg(r.gs); });
+  h+=row('時光機判決',function(r){ return vtTag(r)||'<span class="dim">沒有（要先讓時光機跑過）</span>'; });
+  h+=row('🟢 亮燈日、★ 與 KD／MACD',function(r){ return lightHist(r).html; });
+  h+=row('最近一個月進出紀錄',function(r){ var e=histEv(r); return e.strip+'<div style="font-size:.68rem;margin-top:3px;color:'+(e.ex>=1?'#ffb86b':'#9aa3c4')+'">'+(e.ex>=1?'⚠ 中途掉出去 '+e.ex+' 次：':'')+e.txt+'</div>'; });
+  h+='</table></div><div class="sub" style="margin:10px 0 4px"><b>兩個板塊互比（40 個交易日的相對強弱）：</b></div>'+ratioChart(CMP)+'</div>';
+  return h; }
 function secCard(){
   var secNames=Object.keys(DATA.sectors);
   return '<div class="card"><div class="hd">要看哪個板塊？（點板塊名字開關，可多選；選了就只看該板塊的個股；都不選＝全部板塊）</div><div class="chips">'+secNames.map(function(n){ var m=DATA.sectors[n].members.length; return '<button class="chip'+(SELSEC[n]?' on':'')+'" data-sec="'+n+'">'+n+'<span class="dim" style="font-size:.65rem"> '+m+'檔</span></button>'; }).join('')+(hasSel()?'<button class="chip clr" data-clrsec="1">✕ 清除選擇</button>':'')+'</div></div>'; }
 function ctlBar(scope){
   var secNames=Object.keys(DATA.sectors), nS=secNames.length, nK=Object.keys(DATA.per).length, nSel=Object.keys(SELSEC).length;
   var h='<div id="ctlbar" style="position:sticky;top:0;z-index:30;background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:8px 10px;margin:8px 0;box-shadow:0 4px 14px rgba(0,0,0,.5)">';
-  h+='<div class="ctl" style="margin:0 0 6px"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button><button id="togSel" class="'+(SELOPEN||nSel?'on':'')+'">'+(SELOPEN?'收起板塊選單 ▲':'選板塊 ▼')+(nSel?'（已選 '+nSel+' 個）':'')+'</button>'+(nSel?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div>';
+  h+='<div class="ctl" style="margin:0 0 6px"><button id="mSec" class="'+(MODE==='sec'?'on':'')+'">看板塊</button><button id="mStk" class="'+(MODE==='stk'?'on':'')+'">看個股</button><button id="expBtn">📋 複製今日資料</button><button id="togCmp" class="'+(CMPON?'on':'')+'">'+(CMPON?'✓ 比較模式（點一下離開）':'⚖ 比較板塊')+'</button><button id="togSel" class="'+(SELOPEN||nSel?'on':'')+'">'+(SELOPEN?'收起板塊選單 ▲':'選板塊 ▼')+(nSel?'（已選 '+nSel+' 個）':'')+'</button>'+(nSel?'<button class="chip clr" id="clrSec">✕ 清除選擇</button>':'')+'</div>';
   h+='<div class="ctl" style="margin:0 0 4px"><input id="cust" placeholder="輸入個股代號，例如 MU SNDK LITE（空格或逗號隔開）" autocapitalize="characters" style="flex:1;min-width:200px"><button id="addC">加入</button>'+(CUST.length?'<button class="chip clr" id="clrCust">清除自選</button>':'')+'</div>';
   if(CUST.length) h+='<div class="chips" style="margin:2px 0">'+CUST.map(function(t){return '<button class="chip on" data-del="'+t+'">'+t+' ✕</button>';}).join('')+'</div>';
   h+='<div class="sub" style="margin:2px 0">目前看 → <b>'+scope+'</b></div>';
@@ -376,7 +452,8 @@ function render(){
   var I=items(), L=I.out, Ls=L.filter(function(r){return !r.isSec;}), spyB=bounce(DATA.spy.closes,DATA.spy.closes,DATA.spy.dates,5), h='', i;
   var secNames=Object.keys(DATA.sectors);
   var scope=(!viewStk()?'板塊':'個股')+'：'+(hasSel()?Object.keys(SELSEC).join('、'):(!viewStk()||!CUST.length?'全部':''))+(MODE==='stk'&&CUST.length?(hasSel()?' ＋ ':'')+'自選 '+CUST.join('、'):'')+'（地圖上 '+Ls.length+' 個'+(hasSel()&&MODE==='sec'?'，已展開成個股；白色大圈＝板塊整體':'')+'）';
-  h+=ctlBar(scope)+secCard();
+  if(CMPON) scope='比較模式：'+(CMP.length?CMP.join(' vs '):'請在下方選 2～4 個板塊');
+  h+=ctlBar(scope)+(CMPON?cmpCard():secCard())+expCard();
   var A=Ls.filter(function(r){return zone(r)==='A';}).sort(function(a,b){return b.retr-a.retr;}), noD=Ls.filter(function(r){return zone(r)==='D';}).length;
   var v; if(!Ls.length) v='目前選的範圍裡，沒有符合「最近一段跌夠深」的'+(!viewStk()?'板塊':'個股')+'。'; else {
     v='範圍內共 <b>'+Ls.length+'</b> '+(!viewStk()?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的橘色虛線）。':''); }
@@ -436,15 +513,20 @@ function mapSvg(L,spyB,tailOn){
   return s+'</svg>';
 }
 function wire(L){
-  el('mSec').onclick=function(){ MODE='sec'; SEL=null; render(); }; el('mStk').onclick=function(){ MODE='stk'; SEL=null; render(); };
+  el('mSec').onclick=function(){ MODE='sec'; SEL=null; render(); }; el('mStk').onclick=function(){ MODE='stk'; CMPON=false; SEL=null; render(); };
   document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-sec'); if(SELSEC[n]) delete SELSEC[n]; else SELSEC[n]=1; SEL=null; saveScope(); render(); }; });
   var cs=el('clrSec'); if(cs) cs.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); };
   var cc=el('clrCust'); if(cc) cc.onclick=function(){ CUST=[]; SEL=null; saveScope(); render(); };
   document.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ var t=this.getAttribute('data-del'); CUST=CUST.filter(function(x){return x!==t;}); if(SEL===t) SEL=null; saveScope(); render(); }; });
   var ab=el('addC'), ci=el('cust'); if(ab&&ci){ var go=function(){ if(ci.value.trim()) addCustom(ci.value); }; ab.onclick=go; ci.onkeydown=function(e){ if(e.key==='Enter') go(); }; }
+  var eb=el('expBtn'); if(eb) eb.onclick=function(){ EXPSEL=null; EXPTXT=exportText(); saveSnap(); var done=function(ok){ el('status').innerHTML=ok?'✅ 已複製今天的資料（'+EXPTXT.length+' 字），可以貼給我了。':'已產生資料，但這台瀏覽器不讓自動複製，請在下面的框裡長按 → 全選 → 拷貝。'; render(); }; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(EXPTXT).then(function(){done(true);},function(){done(false);}); } else done(false); }catch(e){ done(false); } };
+  document.querySelectorAll('[data-snap]').forEach(function(b){ b.onclick=function(){ var k=this.getAttribute('data-snap'); EXPSEL=k; EXPTXT=getSnaps()[k]||''; render(); }; });
+  var tc=el('togCmp'); if(tc) tc.onclick=function(){ CMPON=!CMPON; if(CMPON){ MODE='sec'; SELSEC={}; saveScope(); } SEL=null; render(); };
+  document.querySelectorAll('[data-cmp]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-cmp'), ix=CMP.indexOf(n); if(ix>=0) CMP.splice(ix,1); else if(CMP.length<4) CMP.push(n); else { el('status').innerHTML='比較模式最多 4 個，請先取消一個。'; } SEL=null; render(); }; });
+  document.querySelectorAll('[data-clrcmp]').forEach(function(b){ b.onclick=function(){ CMP=[]; SEL=null; render(); }; });
   var ts=el('togSel'); if(ts) ts.onclick=function(){ SELOPEN=!SELOPEN; render(); };
   document.querySelectorAll('[data-clrsec]').forEach(function(b){ b.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); }; });
-  document.querySelectorAll('[data-gosec]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation(); var n=this.getAttribute('data-gosec'); SELSEC={}; SELSEC[n]=1; SEL=null; saveScope(); render(); window.scrollTo({top:0,behavior:'smooth'}); }; });
+  document.querySelectorAll('[data-gosec]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation(); var n=this.getAttribute('data-gosec'); CMPON=false; SELSEC={}; SELSEC[n]=1; SEL=null; saveScope(); render(); window.scrollTo({top:0,behavior:'smooth'}); }; });
   var tb=el('tbAll'); if(tb) tb.onclick=function(){ TBALL=!TBALL; render(); };
   var b1=el('btSec'), b2=el('btStk'); if(b1) b1.onclick=function(){ runBT('sec'); }; if(b2) b2.onclick=function(){ runBT('stk'); };
   document.querySelectorAll('[data-srt]').forEach(function(b){ b.onclick=function(){ SORT=this.getAttribute('data-srt'); render(); }; });
