@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反彈日記 v0.1</title>
+<style>
+:root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--bl:#4aa3ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+header{background:#f6e58d;color:#1a1a2e;padding:10px 14px;text-align:center;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:20px;font-weight:800}
+header .ver{color:#c0560a;margin-left:6px}
+.wrap{max-width:900px;margin:0 auto;padding:10px 12px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin:10px 0}
+.card h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.sub{color:var(--sc);font-size:12.5px}
+.tag{font-size:11px;padding:1px 7px;border-radius:5px;background:#3a2f12;color:var(--am);white-space:nowrap}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.days button{flex:1;min-width:70px;padding:9px 4px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:14px}
+.days button.on{border:2px solid var(--gold);color:var(--gold);font-weight:700}
+.days small{display:block;font-size:11px;color:var(--sc)}
+.nav{display:flex;gap:8px}.nav button{flex:1;padding:8px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:14px}
+.nav button:disabled{opacity:.35}
+.verdict{border:2px solid var(--gold);background:#1a1c2c}
+.big{font-size:21px;font-weight:800;line-height:1.4}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{color:var(--sc);font-weight:500;font-size:12px}
+.num{text-align:right;white-space:nowrap}
+.up{color:var(--gr)}.dn{color:var(--rd)}
+details{margin:6px 0}summary{cursor:pointer;color:var(--gold)}
+.hm{overflow-x:auto}
+.hm table{font-size:10px;width:auto}
+.hm td{padding:0;border:0}
+.sq{display:block;width:11px;height:11px;margin:1px;border-radius:2px}
+.G{background:#2fd4a0}.Y{background:#ffcc5c}.R{background:#ff5c7a}.N{background:#8a93ab}.x{background:#26335a}
+.sel .sq{outline:2px solid #fff}
+.hm .nm{font-size:11px;white-space:nowrap;padding-right:6px;color:var(--sc)}
+ul{margin:4px 0;padding-left:20px}li{margin:3px 0}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#243052;margin:1px}
+</style>
+</head>
+<body>
+<header><h1>反彈日記<span class="ver">v0.1</span></h1></header>
+<div class="wrap">
+<div class="card"><div class="sub">這本日記只看一件事：<b>大盤跌深之後的反彈，誰先站起來、站了多久、還有沒有位置</b>。它跟「交易日記」是不同角度（交易日記看 Stage 2 的突破買點），兩邊不互相覆蓋。所有門檻都是我（Claude）訂的、沒驗證過。</div>
+<div class="days" id="days"></div><div class="nav"><button id="prev">‹ 前一天</button><button id="next">後一天 ›</button></div></div>
+<div id="out"></div>
+</div>
+<script>
+const D={"dates": ["10/23", "10/26", "10/27", "10/28", "10/29", "10/30", "11/2", "11/3", "11/4", "11/5", "11/6", "11/9", "11/10", "11/11", "11/12", "11/13", "11/16", "11/17", "11/18", "11/19", "11/20", "11/23", "11/24", "11/25", "11/27", "11/30", "12/1", "12/2", "12/3", "12/4", "12/7", "12/8", "12/9", "12/10", "12/11", "12/14", "12/15", "12/16", "12/17", "12/18"], "secs": [{"name": "軟體 SaaS", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 18, "rel": 3.7, "days": 5, "lead": "領先第一天12/14(第5天,進入後+5.7%)", "tm": "位置偏深，只是反彈", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "RxxxxxxxxGGNNNGGGGGGGGGGGNGGNNNGGNGGGGGG", "stars": ["★11/5 綠燈2天(到11/6) 5日後+1.8%(比大盤-1.5%) 10日後-8.3%(比大盤-6.0%) 到今天-6.6% | KD金叉(K站上D第一天):n/a | MACD轉正:15日內沒有", "★11/12 綠燈11天(到11/27) 5日後-9.9%(比大盤-4.5%) 10日後-7.4%(比大盤-3.6%) 到今天-8.2% | KD金叉(K站上D第一天):n/a | MACD轉正:12/1（★後12日，價差-6.4%）", "★12/1 綠燈2天(到12/2) 5日後-0.8%(比大盤+1.2%) 10日後-6.5%(比大盤+0.3%) 到今天-1.9% | KD金叉(K站上D第一天):n/a | MACD轉正:12/1（★後0日，價差+0.0%）", "★12/8 綠燈2天(到12/9) 5日後-5.8%(比大盤-0.9%) 10日後未滿 到今天-1.2% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（12/1起）", "★12/11 綠燈6天(到今天還亮) 5日後+6.8%(比大盤+3.7%) 10日後未滿 到今天+6.8% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（12/1起）"]}, {"name": "AI 電力散熱（發電端）", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 28, "rel": 11.4, "days": 5, "lead": "領先第一天12/14(第5天,進入後+12.2%)", "tm": "上一波結束，等新一波", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "GNGGGGGGGGGGGGGGGGGGGGNNNGGGGGNNGGGGGGGG", "stars": ["★10/23 綠燈1天(到10/23) 5日後+1.2%(比大盤+1.8%) 10日後-5.2%(比大盤-1.9%) 到今天-6.4% | KD金叉(K站上D第一天):n/a | MACD轉正:11/10（★後12日，價差+0.6%）", "★10/27 綠燈20天(到11/23) 5日後-3.5%(比大盤-1.5%) 10日後-3.3%(比大盤-0.7%) 到今天-10.0% | KD金叉(K站上D第一天):n/a | MACD轉正:11/10（★後10日，價差-3.3%）", "★11/30 綠燈5天(到12/4) 5日後-5.0%(比大盤-3.4%) 10日後-8.7%(比大盤-3.8%) 到今天+2.5% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後0日，價差+0.0%）", "★12/9 綠燈8天(到今天還亮) 5日後-5.0%(比大盤-1.1%) 10日後未滿 到今天+5.9% | KD金叉(K站上D第一天):n/a | MACD轉正:12/17（★後6日，價差-0.5%）"]}, {"name": "半導體設備", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 20, "rel": 10.4, "days": 19, "lead": "領先第一天12/11(第6天,進入後+9.8%，重新進入，第一次11/23)", "tm": "往高點邁進（相對偏強）", "io": "一個月前就在領先中 → 出 11/25 → 進 11/27 → 出 12/10 → 進 12/11（現在在領先）（掉出去2次）", "str": "GGGGGGGGGGGGGYGGGGGGGGGNGGGGGGGGGNGGGGGG", "stars": ["★10/23 綠燈13天(到11/10) 5日後-0.2%(比大盤+0.4%) 10日後-10.8%(比大盤-7.6%) 到今天-6.4% | KD金叉(K站上D第一天):n/a | MACD轉正:11/11（★後13日，價差+4.2%）", "★11/12 綠燈9天(到11/24) 5日後-10.9%(比大盤-5.4%) 10日後-14.4%(比大盤-10.6%) 到今天-7.7% | KD金叉(K站上D第一天):n/a | MACD轉正:11/23（★後7日，價差-9.7%）", "★11/27 綠燈9天(到12/9) 5日後+5.2%(比大盤+5.2%) 10日後-1.8%(比大盤+1.4%) 到今天+7.9% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後1日，價差+4.7%）", "★12/11 綠燈6天(到今天還亮) 5日後+9.8%(比大盤+6.7%) 10日後未滿 到今天+9.8% | KD金叉(K站上D第一天):n/a | MACD轉正:12/16（★後3日，價差+2.5%）"]}, {"name": "七巨頭", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 40, "rel": 3.4, "days": 19, "lead": "領先第一天12/10(第7天,進入後+6.6%，重新進入，第一次11/23)", "tm": "深處反彈，還沒新一波", "io": "一個月前就在領先中 → 出 12/9 → 進 12/10（現在在領先）（掉出去1次）", "str": "xxxxxxxxxxxxxxxNGGGGGGGGGGYYGGGGNGGGGGGG", "stars": ["★11/16 綠燈10天(到11/30) 5日後-0.3%(比大盤+2.1%) 10日後+2.5%(比大盤+2.6%) 到今天-0.4% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後9日，價差+1.4%）", "★12/3 綠燈4天(到12/8) 5日後-7.0%(比大盤-2.2%) 10日後-3.2%(比大盤-0.5%) 到今天-0.9% | KD金叉(K站上D第一天):n/a | MACD轉正:12/18（★後11日，價差-0.9%）", "★12/10 綠燈7天(到今天還亮) 5日後+4.1%(比大盤+1.9%) 10日後未滿 到今天+6.6% | KD金叉(K站上D第一天):n/a | MACD轉正:12/18（★後6日，價差+6.6%）"]}, {"name": "光通訊", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 30, "rel": 25.2, "days": 19, "lead": "領先第一天11/23(第19天,進入後+12.5%)", "tm": "往高點邁進（相對偏強）", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "GGGGGGGGGGGGGYGGGGGGGGGGGGGGGGGGGGGGGGGG", "stars": ["★10/23 綠燈13天(到11/10) 5日後+0.9%(比大盤+1.5%) 10日後-16.5%(比大盤-13.3%) 到今天-4.8% | KD金叉(K站上D第一天):n/a | MACD轉正:11/12（★後14日，價差-4.1%）", "★11/12 綠燈26天(到今天還亮) 5日後-13.1%(比大盤-7.6%) 10日後-15.2%(比大盤-11.4%) 到今天-0.7% | KD金叉(K站上D第一天):n/a | MACD轉正:11/12（★後0日，價差+0.0%）"]}, {"name": "生技與醫材", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 45, "rel": 5.9, "days": 19, "lead": "領先第一天11/23(第19天,進入後+5.6%)", "tm": "位置偏深，橫著整理", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "RRRRRRRRRRRRRRGGGGGGGGGGGGGYYYGGYGGGGGGG", "stars": ["★11/12 綠燈13天(到12/1) 5日後-8.0%(比大盤-2.5%) 10日後-2.5%(比大盤+1.3%) 到今天-0.1% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後11日，價差-0.2%）", "★12/7 綠燈2天(到12/8) 5日後-4.9%(比大盤-1.7%) 10日後未滿 到今天-1.1% | KD金叉(K站上D第一天):n/a | MACD轉正:12/17（★後8日，價差-0.6%）", "★12/10 綠燈7天(到今天還亮) 5日後+2.7%(比大盤+0.5%) 10日後未滿 到今天+2.2% | KD金叉(K站上D第一天):n/a | MACD轉正:12/17（★後5日，價差+2.7%）"]}, {"name": "AI 晶片", "light": "🟢", "say": "位置還低，可以開始關注", "retr": 46, "rel": 22.2, "days": 19, "lead": "領先第一天11/23(第19天,進入後+10.6%)", "tm": "深處反彈，還沒新一波", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "GGGGGGGGNGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG", "stars": ["★10/23 綠燈8天(到11/3) 5日後-3.3%(比大盤-2.8%) 10日後-11.4%(比大盤-8.1%) 到今天+0.4% | KD金叉(K站上D第一天):n/a | MACD轉正:11/11（★後13日，價差+0.8%）", "★11/5 綠燈31天(到今天還亮) 5日後+20.3%(比大盤+17.1%) 10日後+6.5%(比大盤+8.8%) 到今天+20.8% | KD金叉(K站上D第一天):n/a | MACD轉正:11/11（★後4日，價差+21.2%）"]}, {"name": "記憶體與儲存", "light": "🟡", "say": "已走一段，不追高、等回檔再看", "retr": 34, "rel": 23.1, "days": 19, "lead": "領先第一天11/27(第16天,進入後+16.2%，重新進入，第一次11/23)", "tm": "往高點邁進（相對偏強）", "io": "一個月前就在領先中 → 出 11/24 → 進 11/27（現在在領先）（掉出去1次）", "str": "NGGGGGGGGGGGGGGGGGGGGGNNGGGGGGGGGGGGGGYY", "stars": ["★10/26 綠燈21天(到11/23) 5日後-9.3%(比大盤-7.6%) 10日後-17.5%(比大盤-15.9%) 到今天-12.2% | KD金叉(K站上D第一天):n/a | MACD轉正:15日內沒有", "★11/27 綠燈14天(到12/16) 5日後+7.8%(比大盤+7.8%) 10日後-0.1%(比大盤+3.0%) 到今天+16.2% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後1日，價差+5.2%）"]}, {"name": "太空與國防", "light": "🟡", "say": "已走一段，不追高、等回檔再看", "retr": 44, "rel": 18.6, "days": 19, "lead": "領先第一天11/25(第17天,進入後+18.0%，重新進入，第一次11/23)", "tm": "上一波結束，等新一波", "io": "一個月前就在領先中 → 出 11/24 → 進 11/25（現在在領先）（掉出去1次）", "str": "GGGGGGGGGGGGGGGGGGGGGGNGGGGGYGGGGGGGGGGY", "stars": ["★10/23 綠燈22天(到11/23) 5日後+4.4%(比大盤+4.9%) 10日後-3.7%(比大盤-0.5%) 到今天+0.0% | KD金叉(K站上D第一天):n/a | MACD轉正:10/26（★後1日，價差+2.0%）", "★11/25 綠燈5天(到12/2) 5日後+15.6%(比大盤+12.5%) 10日後+13.2%(比大盤+15.0%) 到今天+18.0% | KD金叉(K站上D第一天):n/a | MACD轉正:12/1（★後3日，價差+12.0%）", "★12/4 綠燈10天(到12/17) 5日後-0.5%(比大盤+2.7%) 10日後+5.6%(比大盤+5.7%) 到今天+5.6% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（12/1起）"]}, {"name": "AI 電力設備（含散熱）", "light": "🟡", "say": "已走一段，不追高、等回檔再看", "retr": 52, "rel": 33.1, "days": 30, "lead": "領先第一天11/6(第30天,進入後+26.5%)", "tm": "上一波結束，等新一波", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "GGGGGGGGGGGGGGGGGGGGGGGGGGYYYYGYYGGGGYYY", "stars": ["★10/23 綠燈26天(到11/30) 5日後+4.8%(比大盤+5.4%) 10日後-10.8%(比大盤-7.6%) 到今天+12.8% | KD金叉(K站上D第一天):n/a | MACD轉正:11/12（★後14日，價差-0.4%）", "★12/7 綠燈1天(到12/7) 5日後-0.2%(比大盤+3.1%) 10日後未滿 到今天+10.6% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（11/12起）", "★12/10 綠燈4天(到12/15) 5日後+11.0%(比大盤+8.7%) 10日後未滿 到今天+12.0% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（11/12起）"]}, {"name": "其他成長股", "light": "🟡", "say": "已走一段，不追高、等回檔再看", "retr": 53, "rel": 9.3, "days": 19, "lead": "領先第一天11/24(第18天,進入後+9.4%)", "tm": "位置偏深，只是反彈", "io": "一開始還沒領先 → 進 11/24（現在在領先）（掉出去0次）", "str": "GGNNGGGGGGGGGGGGGGGGGNGGGGGGGGGGYGGGGGGY", "stars": ["★10/23 綠燈2天(到10/26) 5日後-5.5%(比大盤-5.0%) 10日後-0.9%(比大盤+2.3%) 到今天-0.6% | KD金叉(K站上D第一天):n/a | MACD轉正:11/4（★後8日，價差+1.6%）", "★10/29 綠燈17天(到11/20) 5日後+0.6%(比大盤+5.4%) 10日後+0.6%(比大盤+2.2%) 到今天+1.2% | KD金叉(K站上D第一天):n/a | MACD轉正:11/4（★後4日，價差+3.5%）", "★11/24 綠燈10天(到12/8) 5日後+6.4%(比大盤+3.7%) 10日後+8.7%(比大盤+7.9%) 到今天+9.4% | KD金叉(K站上D第一天):n/a | MACD轉正:12/1（★後4日，價差+6.8%）", "★12/10 綠燈6天(到12/17) 5日後+1.9%(比大盤-0.3%) 10日後未滿 到今天+4.6% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（12/1起）"]}, {"name": "量子運算", "light": "🔴", "say": "位置偏高，先別追", "retr": 77, "rel": 93.0, "days": 19, "lead": "領先第一天11/25(第17天,進入後+83.8%，重新進入，第一次11/23)", "tm": "往高點邁進（相對偏強）", "io": "一個月前就在領先中 → 出 11/24 → 進 11/25（現在在領先）（掉出去1次）", "str": "GGGGGGGGGGGGGGGGGGGGGGNGGYYRRRRRRRRRRRRR", "stars": ["★10/23 綠燈22天(到11/23) 5日後-3.9%(比大盤-3.4%) 10日後-3.7%(比大盤-0.5%) 到今天+26.5% | KD金叉(K站上D第一天):n/a | MACD轉正:10/28（★後3日，價差+5.8%）", "★11/25 綠燈2天(到11/27) 5日後+84.9%(比大盤+81.8%) 10日後+58.4%(比大盤+60.3%) 到今天+83.8% | KD金叉(K站上D第一天):n/a | MACD轉正:11/30（★後2日，價差+26.1%）"]}, {"name": "防禦型個股", "light": "🔴", "say": "位置偏高，先別追", "retr": 113, "rel": 14.7, "days": 55, "lead": "領先第一天10/8(第51天,進入後+6.7%)", "tm": "在高點附近整理", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR", "stars": []}, {"name": "資安", "light": "🔴", "say": "位置偏高，先別追", "retr": 171, "rel": 36.0, "days": 22, "lead": "領先第一天11/18(第22天,進入後+25.4%)", "tm": "往高點邁進（相對偏強）", "io": "一個月前就在領先中（現在在領先）（掉出去0次）", "str": "xxRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR", "stars": []}, {"name": "金融", "light": "⚪", "say": "還沒領先（現在比大盤弱）", "retr": 28, "rel": -0.6, "days": 3, "lead": "還沒領先", "tm": "上一波結束，等新一波", "io": "這段期間都沒領先（現在沒領先）（掉出去0次）", "str": "GGGGGGGGYGGGGGGGGGGGGNNGNNNNNNNNNNNGGNNN", "stars": ["★10/23 綠燈8天(到11/3) 5日後+0.0%(比大盤+0.6%) 10日後-0.1%(比大盤+3.1%) 到今天-6.5% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（10/12起）", "★11/5 綠燈12天(到11/20) 5日後+0.1%(比大盤-3.2%) 10日後-5.4%(比大盤-3.1%) 到今天-6.9% | KD金叉(K站上D第一天):n/a | MACD轉正:★前已（10/12起）", "★11/25 綠燈1天(到11/25) 5日後+0.9%(比大盤-2.3%) 10日後-3.0%(比大盤-1.2%) 到今天-2.3% | KD金叉(K站上D第一天):n/a | MACD轉正:12/2（★後4日，價差+2.3%）", "★12/14 綠燈2天(到12/15) 5日後未滿 10日後未滿 到今天+2.6% | KD金叉(K站上D第一天):n/a | MACD轉正:15日內沒有"]}], "stocks": [{"t": "SMR", "sec": "AI 電力散熱（發電端）", "retr": 7, "rel": 12.5, "star": "12/18", "run": 1, "ret": 0.0, "kd": "前就已12/17", "macd": "前就已12/1"}, {"t": "ESTC", "sec": "軟體 SaaS", "retr": 15, "rel": 0.8, "star": "12/18", "run": 1, "ret": 0.0, "kd": "12/18（★後0日）", "macd": "12/18（★後0日）"}, {"t": "MSFT", "sec": "七巨頭", "retr": 22, "rel": 1.4, "star": "12/18", "run": 1, "ret": 0.0, "kd": "前就已12/16", "macd": "無"}, {"t": "AXP", "sec": "金融", "retr": 30, "rel": 0.1, "star": "12/18", "run": 1, "ret": 0.0, "kd": "前就已12/16", "macd": "無"}, {"t": "ASTS", "sec": "太空與國防", "retr": 13, "rel": 16.7, "star": "12/17", "run": 2, "ret": 8.3, "kd": "前就已12/16", "macd": "前就已11/27"}, {"t": "NTLA", "sec": "生技與醫材", "retr": 14, "rel": 1.1, "star": "12/17", "run": 2, "ret": -3.2, "kd": "前就已12/16", "macd": "無"}, {"t": "SOFI", "sec": "其他成長股", "retr": 20, "rel": 5.1, "star": "12/14", "run": 5, "ret": 5.5, "kd": "12/17（★後3日）", "macd": "12/18（★後4日）"}, {"t": "APO", "sec": "金融", "retr": 37, "rel": 2.1, "star": "12/17", "run": 2, "ret": 0.7, "kd": "前就已12/15", "macd": "無"}, {"t": "KKR", "sec": "金融", "retr": 44, "rel": 2.8, "star": "12/17", "run": 2, "ret": 3.1, "kd": "前就已12/16", "macd": "無"}, {"t": "AAOI", "sec": "光通訊", "retr": 4, "rel": 6.0, "star": "12/15", "run": 4, "ret": 11.6, "kd": "12/15（★後0日）", "macd": "前就已11/25"}, {"t": "NVDA", "sec": "AI 晶片", "retr": 18, "rel": 12.8, "star": "12/14", "run": 5, "ret": 14.2, "kd": "12/16（★後2日）", "macd": "12/17（★後3日）"}, {"t": "GOOGL", "sec": "七巨頭", "retr": 22, "rel": 1.9, "star": "12/15", "run": 4, "ret": 7.6, "kd": "12/16（★後1日）", "macd": "12/18（★後3日）"}, {"t": "TSM", "sec": "AI 晶片", "retr": 22, "rel": 6.2, "star": "12/11", "run": 6, "ret": 7.3, "kd": "12/16（★後3日）", "macd": "12/17（★後4日）"}, {"t": "GS", "sec": "金融", "retr": 26, "rel": 0.7, "star": "12/14", "run": 5, "ret": 5.7, "kd": "12/16（★後2日）", "macd": "12/17（★後3日）"}, {"t": "QCOM", "sec": "AI 晶片", "retr": 41, "rel": 10.0, "star": "12/11", "run": 6, "ret": 8.5, "kd": "12/16（★後3日）", "macd": "12/17（★後4日）"}, {"t": "GFS", "sec": "AI 晶片", "retr": 31, "rel": 7.4, "star": "12/15", "run": 4, "ret": 11.6, "kd": "12/16（★後1日）", "macd": "12/16（★後1日）"}, {"t": "KLIC", "sec": "半導體設備", "retr": 15, "rel": 7.3, "star": "12/11", "run": 6, "ret": 6.7, "kd": "12/11（★後0日）", "macd": "前就已11/30"}, {"t": "VEEV", "sec": "軟體 SaaS", "retr": 13, "rel": 1.3, "star": "12/16", "run": 3, "ret": 1.6, "kd": "12/16（★後0日）", "macd": "12/16（★後0日）"}, {"t": "VSAT", "sec": "太空與國防", "retr": 36, "rel": 8.7, "star": "12/11", "run": 6, "ret": -0.1, "kd": "12/15（★後2日）", "macd": "無"}, {"t": "CAVA", "sec": "其他成長股", "retr": 42, "rel": 10.1, "star": "12/15", "run": 4, "ret": 0.8, "kd": "12/18（★後3日）", "macd": "無"}], "spy": {"low": "12/15", "days": 3, "close": 727.39, "gain": 5.6, "retr": 43, "stage": "中段", "prev5": 0, "fail": 703.32, "warn": [["大盤收復≥61.8%", 0], ["過半板塊收復≥61.8%（3/15）", 0], ["過半板塊衝勁在退（1/15）", 0], ["SPY跌破10日線", 0]]}, "prio": ["軟體 SaaS", "AI 電力散熱（發電端）", "半導體設備", "七巨頭", "光通訊", "生技與醫材", "AI 晶片", "記憶體與儲存", "太空與國防", "AI 電力設備（含散熱）", "其他成長股", "量子運算", "防禦型個股", "資安", "金融"]};
+const EM={G:'🟢',Y:'🟡',R:'🔴',N:'⚪',x:'—'};
+const LET={'🟢':'G','🟡':'Y','🔴':'R','⚪':'N'};
+const NDAY=D.dates.length;
+const LAST=NDAY-1;
+const DAYS=[NDAY-4,NDAY-3,NDAY-2,NDAY-1]; // 12/15..12/18
+let cur=DAYS.length-1;
+function lightAt(s,i){return s.str[i]}
+function runLen(s,i){let n=0;while(i-n>=0&&s.str[i-n]==='G')n++;return n}
+function greens(i){return D.secs.filter(s=>s.str[i]==='G')}
+function tmTag(s){ // 時光機對照（只對🟢）
+  if(s.tm.startsWith('往高點邁進'))return '<span class="up">一致（時光機也偏強）</span>';
+  if(s.tm.startsWith('上一波結束'))return '<span class="dn">不一致（時光機說上一波結束）</span>';
+  return '<span class="sub">中性</span>';
+}
+function heat(sel){
+  let h='<div class="hm"><table><tr><td></td>';
+  for(let i=NDAY-20;i<NDAY;i++)h+='<td style="font-size:9px;color:#9aa6c4;writing-mode:vertical-rl;height:34px'+(i===sel?';color:#fff;font-weight:700':'')+'">'+D.dates[i]+'</td>';
+  h+='</tr>';
+  D.prio.forEach(n=>{const s=D.secs.find(x=>x.name===n);h+='<tr><td class="nm">'+n+'</td>';
+    for(let i=NDAY-20;i<NDAY;i++)h+='<td'+(i===sel?' class="sel"':'')+'><span class="sq '+s.str[i]+'"></span></td>';h+='</tr>'});
+  return h+'</table></div><div class="sub">🟢綠 🟡黃 🔴紅 ⚪灰（還沒領先） 深藍=不在反彈狀態。白框是你現在看的那天。最近 20 個交易日。</div>';
+}
+function dayLabel(i){return D.dates[i]}
+function renderBack(i){
+  const g=greens(i),gp=greens(i-1);
+  const nw=D.secs.filter(s=>s.str[i]==='G'&&s.str[i-1]!=='G').map(s=>s.name);
+  const left=D.secs.filter(s=>s.str[i]!=='G'&&s.str[i-1]==='G').map(s=>s.name+'→'+EM[s.str[i]]);
+  const isLow=D.dates[i]===D.spy.low;
+  let h='<div class="card verdict"><span class="tag">回補（用 12/18 的資料倒推，不是當天寫的）</span><div class="big">'+D.dates[i]+'：'+g.length+' 個板塊亮🟢（前一天 '+gp.length+' 個）'+(isLow?'，大盤剛到這一波的低點':'')+'</div>';
+  h+='<div class="sub" style="margin-top:6px">白話：'+(isLow?'低點當天大盤收盤是近 60 天最低，反彈才剛要開始；這時亮🟢的板塊，代表它們已經比大盤先站起來、但漲幅還不大。':'🟢的意思是「已經比大盤強、但離低點還沒漲太多」。數字變少，通常是有些板塊已經漲了一段、轉🟡。')+'</div>';
+  h+='<ul>'+(nw.length?'<li>這天新亮🟢（★）：'+nw.join('、')+'</li>':'<li>這天沒有新亮🟢的板塊</li>')+(left.length?'<li>這天離開🟢：'+left.join('、')+'</li>':'')+'</ul></div>';
+  h+='<div class="card"><h2>這天各板塊的燈號</h2><table><tr><th>板塊</th><th>燈</th><th class="num">連亮🟢</th><th>備註</th></tr>';
+  D.prio.forEach(n=>{const s=D.secs.find(x=>x.name===n);const l=s.str[i];
+    const note=(l==='G'&&s.str[i-1]!=='G')?'★ 新亮':(l!=='G'&&s.str[i-1]==='G'?'離開🟢':'');
+    h+='<tr><td>'+n+'</td><td>'+EM[l]+'</td><td class="num">'+(l==='G'?runLen(s,i)+' 天':'')+'</td><td>'+note+'</td></tr>'});
+  h+='</table></div>';
+  h+='<div class="card"><h2>這天大盤（SPY）</h2><div class="sub">'+(isLow?'12/15 是這一波的低點（收盤近 60 天最低），已收復 0%。':'這天大盤收了多少、已收復幾成：地圖沒有存每天的數字，這裡沒有紀錄。只知道 12/15 是低點、12/18 收 '+D.spy.close+'、已收復 '+D.spy.retr+'%。以後每天貼資料，這格就會有。')+'</div></div>';
+  h+='<div class="card"><h2>最近 20 天燈號</h2>'+heat(i)+'</div>';
+  return h;
+}
+function renderToday(i){
+  const S=D.spy;const g=greens(i);
+  const fl=((S.close-S.fail)/S.close*100).toFixed(1);
+  let h='<div class="card verdict"><div class="big">反彈在中段（大盤已收復 '+S.retr+'%）：可以小倉位關注綠燈板塊，不要重倉，因為燈號本身還沒被回測證明有用</div>';
+  h+='<div class="sub" style="margin-top:6px">這是我的判斷、門檻是我訂的、沒驗證過。</div><ul>'
+   +'<li><b>大盤</b>：低點 12/15，到 12/18 收 '+S.close+'，從低點漲 '+S.gain+'%，已收復前一段跌幅的 '+S.retr+'%（我把未滿 38.2% 叫前段、38.2–61.8% 中段、61.8% 以上後段）。5 天前還是 0%，5 天內衝到 43%，速度很快，短線容易先休息。10 日線、20 日線都在上面。</li>'
+   +'<li><b>停損線</b>：反彈失敗線 '+S.fail+'（比收盤低 '+fl+'%）。大盤收盤跌破，這一波反彈就算失敗，綠燈全部作廢重看。</li>'
+   +'<li><b>「可能到頂」4 個警訊</b>：全部沒有觸發（大盤還沒收復到 61.8%、過半板塊還沒收復那麼多、衝勁沒有普遍減弱、SPY 沒跌破 10 日線）。意思是目前沒看到「反彈快結束」的徵兆。</li>'
+   +'<li><b>綠燈板塊 '+g.length+' 個</b>，12/15 有 12 個、12/16 有 10 個、12/17 有 9 個，一路在減少：不是變壞，是有些板塊漲了一段，從🟢變🟡（記憶體、太空、AI 電力設備、其他成長股）。</li>'
+   +'<li><b>回測的警告</b>：我之前跑的回測（約一年資料）裡，🟢 之後 10 天贏大盤的比例是 46%，比不看燈號隨便抽的 50% 還低。所以🟢現在只能當「可以開始研究」，不是買進訊號。你這次貼的資料裡，30 段板塊 ★ 有 13 段（43%）10 天後贏大盤，結論一樣。</li></ul></div>';
+  // 優先順序
+  h+='<div class="card"><h2>板塊優先順序（我訂的規則）</h2><div class="sub">🟢 排最前面；同是🟢，領先天數少的在前（比較新）；其他看已收復比例（低的在前）。「時光機」是另一個獨立工具，一致代表兩個角度都說強。</div><table><tr><th>#</th><th>板塊</th><th>燈</th><th class="num">已收復</th><th class="num">比大盤</th><th class="num">領先</th><th>時光機對照</th></tr>';
+  D.prio.forEach((n,k)=>{const s=D.secs.find(x=>x.name===n);const l=s.str[i];const m=s.lead.match(/(\d+\/\d+)\((?:第)?(\d+)天/);
+    h+='<tr><td>'+(k+1)+'</td><td>'+n+'</td><td>'+s.light+'</td><td class="num">'+s.retr+'%</td><td class="num '+(s.rel>=0?'up':'dn')+'">'+(s.rel>=0?'+':'')+s.rel+'%</td><td class="num">'+(m?'第'+m[2]+'天':'還沒')+'</td><td>'+(l==='G'?tmTag(s):'<span class="sub">'+s.tm+'</span>')+'</td></tr>'});
+  h+='</table><div class="sub">「領先」＝從哪天起一直比大盤強（連續）。「已收復」超過 100% 代表已經漲回跌前的高點以上（這就是 🔴 位置偏高）。</div></div>';
+  // 各板塊細節
+  h+='<div class="card"><h2>各板塊細節（點開看）</h2>';
+  D.prio.forEach(n=>{const s=D.secs.find(x=>x.name===n);
+    h+='<details><summary>'+s.light+' '+n+'　已收復 '+s.retr+'%</summary><div class="sub">'+s.say+'<br>領先：'+s.lead+'<br>時光機：'+s.tm+'<br>進出紀錄：'+s.io+'</div>';
+    if(s.stars.length){h+='<ul>'+s.stars.map(t=>'<li style="font-size:12.5px">'+t.replace(/\| KD金叉\(K站上D第一天\):n\/a /,'').replace(/\| MACD轉正:/,'｜MACD 轉綠：')+'</li>').join('')+'</ul>'}
+    h+='</details>'});
+  h+='<div class="sub">★＝一段連續🟢的第一天。「5日後／10日後」是從★那天算，括號是比大盤多／少多少。板塊沒有最高最低價，所以不算 KD，只有 MACD。</div></div>';
+  // 個股
+  h+='<div class="card"><h2>個股：現在🟢、且最近 5 個交易日內才亮的（'+D.stocks.length+' 檔）</h2><div class="sub">只列剛亮的，不是推薦。KD 金叉＝K 線第一次站上 D 線；MACD 轉綠＝柱狀圖由負轉正。「前就已」＝★之前就已經在了。</div><table><tr><th>股票</th><th>板塊</th><th>★</th><th class="num">到今天</th><th>KD 金叉</th><th>MACD 轉綠</th></tr>';
+  D.stocks.forEach(s=>{h+='<tr><td><b>'+s.t+'</b></td><td style="font-size:12px">'+s.sec+'</td><td>'+s.star+'</td><td class="num '+(s.ret>=0?'up':'dn')+'">'+(s.ret>=0?'+':'')+s.ret+'%</td><td style="font-size:12px">'+s.kd+'</td><td style="font-size:12px">'+s.macd+'</td></tr>'});
+  h+='</table></div>';
+  h+='<div class="card"><h2>最近 20 天燈號</h2>'+heat(i)+'</div>';
+  h+='<div class="card"><h2>這本日記的限制</h2><ul class="sub"><li>燈號的門檻、大盤階段的分界、失敗線，全部是我訂的，沒驗證過。</li><li>回測：🟢 46%、🟡 43%、🔴 52%、⚪ 57%，基準 50%。燈號目前看不出優勢；資料約一年、獨立波段不多，不能下定論。</li><li>12/15–12/17 是用 12/18 的名單倒推的（只用當天以前的價格算燈號，沒有偷看後面），但名單是今天的成分股。</li><li>12/18 是四巫日（大盤 +1.5% 的衝高日），位置可能被一天的漲幅墊高。</li><li>板塊 KD 沒算（板塊指數沒有最高最低價）。</li></ul></div>';
+  return h;
+}
+function render(){
+  const i=DAYS[cur];
+  document.getElementById('days').innerHTML=DAYS.map((d,k)=>'<button data-k="'+k+'" class="'+(k===cur?'on':'')+'">'+D.dates[d]+'<small>'+(d===LAST?'完整':'回補')+'</small></button>').join('');
+  document.getElementById('out').innerHTML=(i===LAST?renderToday(i):renderBack(i));
+  document.getElementById('prev').disabled=cur===0;document.getElementById('next').disabled=cur===DAYS.length-1;
+  document.querySelectorAll('#days button').forEach(b=>b.onclick=()=>{cur=+b.dataset.k;render();window.scrollTo(0,0)});
+}
+document.getElementById('prev').onclick=()=>{if(cur>0){cur--;render()}};
+document.getElementById('next').onclick=()=>{if(cur<DAYS.length-1){cur++;render()}};
+render();
+</script>
+</body>
+</html>
