@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>RRG 板塊輪動圖 v2.16.0</title>
+<title>RRG 板塊輪動圖 v2.17.0</title>
 <style>
 :root {--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--leading:#00d4a8;--weakening:#f7c948;--lagging:#ef476f;--improving:#4ea5ff;--accent:#ffd166;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
@@ -196,7 +196,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 <body>
 <header>
 <h1>RRG 板塊輪動圖</h1>
-<div class="sub">v2.16.0（新：軌跡線標日期） · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）· 軌跡線上每個點＝一根 K 棒（日線＝一個美股交易日，不含週末與假日），日期是美東那天</div>
+<div class="sub">v2.17.0（新：領先進出紀錄） · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）· 軌跡線上每個點＝一根 K 棒（日線＝一個美股交易日，不含週末與假日），日期是美東那天</div>
 </header>
 <div id="js-check">⏳ 等待 JavaScript 初始化...</div>
 <div id="js-error"></div>
@@ -292,6 +292,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 <h3>💡 白話解讀</h3>
 <div id="narr-content"></div>
 </div>
+<div id="lead-log" style="display:none;"></div>
 <div class="sector-table" id="sector-table" style="display:none;">
 <div class="sector-row header">
 <div id="table-col1">板塊 / 組成</div>
@@ -301,7 +302,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 </div>
 </div>
 <div id="ranking-results" style="display:none;"></div>
-<footer>RRG v2.16.0 · Yahoo Finance API · 不構成投資建議</footer>
+<footer>RRG v2.17.0 · Yahoo Finance API · 不構成投資建議</footer>
 <script>
 window.onerror = function(msg, src, line, col, err) {
   var errDiv = document.getElementById('js-error');
@@ -1185,6 +1186,7 @@ window.onerror = function(msg, src, line, col, err) {
     document.getElementById('chart-wrap').style.display='none';
     document.getElementById('narrative').style.display='none';
     document.getElementById('sector-table').style.display='none';
+    var ll=document.getElementById('lead-log'); if(ll) ll.style.display='none';
     document.getElementById('btn-snap-overview').style.display='none';
     document.getElementById('btn-snap-deepscan').style.display='none';
     var rk=document.getElementById('ranking-results'); if(rk) rk.style.display='none';
@@ -1809,10 +1811,90 @@ window.onerror = function(msg, src, line, col, err) {
     }).catch(function(e){ setStatus('<div class="error">❌ 無法抓取 '+currentBenchmark+'：'+e.message+'</div>'); });
   }
 
+
+  // === v2.17.0 領先進出紀錄 ===
+  // 她的需求：圖上只看得到「現在在不在領先」，看不出是剛進來還是快走了。這裡把每個板塊
+  // 「哪天進入領先、哪天離開、哪天重新進入」逐段列成日期。
+  // 算法：每一天用 RS-Ratio≥100 且 RS-Momentum≥100 判「領先」（跟上面 ⏱️ 那一行、dwell.html 同一套，
+  //   不加死區、不做平滑），連續的領先日算一段。中間只掉出去 1～2 天又回來的標成「短暫掉出去」，
+  //   但日期照實列出、不合併，讓人自己判斷。
+  // 「停留天數」是這一段領先實際有幾根 K 棒。統計參考（約 10 個交易日）只在日線出現，來自 dwell.html。
+  // ⚠ 這裡的「領先」是 RRG 的象限，跟反彈地圖的「領先」（反彈後沒輸給大盤）不是同一件事。
+  function leadEpisodes(s){
+    var R=s.ratios, M=s.moms, n=R?R.length:0, eps=[], cur=null;
+    for(var i=0;i<n;i++){
+      var ok=(R[i]!=null&&M[i]!=null&&R[i]>=100&&M[i]>=100);
+      if(ok){ if(!cur){ cur={a:i,b:i}; eps.push(cur); } else cur.b=i; }
+      else cur=null;
+    }
+    var last=n-1; while(last>=0&&(R[last]==null||M[last]==null)) last--;
+    eps.forEach(function(e,k){ e.stay=e.b-e.a+1; e.ongoing=(e.b===last); e.gap=(k>0)?(e.a-eps[k-1].b-1):null; });
+    return {eps:eps,last:last};
+  }
+  function dMD(s,k){ var t=(s.dates&&s.dates[k]!=null)?s.dates[k]:null; if(t==null) return '?'; var d=new Date(t*1000); var ly=null; if(s.dates&&s.dates.length){ var lt=s.dates[s.dates.length-1]; if(lt!=null) ly=new Date(lt*1000).getUTCFullYear(); } return (ly!=null&&d.getUTCFullYear()!==ly?String(d.getUTCFullYear()).slice(2)+'/':'')+(d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+  function leadTag(days){
+    if (rrgInterval!=='1d') return '';
+    if (days<=3) return {t:'剛進入，還不穩',c:'#4ea5ff'};
+    if (days<=8) return {t:'中段（一般會待約 10 天）',c:'#00d4a8'};
+    if (days<=15) return {t:'接近或超過一般停留天數，可能進入尾聲',c:'#f7c948'};
+    return {t:'已超過常見範圍（常見 4～15 天），要看 K 線位置與停損',c:'#ef476f'};
+  }
+  function renderLeadLog(data, mode){
+    var box=document.getElementById('lead-log'); if(!box) return;
+    if (mode!=='overview'||!data||!data.sectors){ box.style.display='none'; return; }
+    var u=unitLabel(), rows=[];
+    data.sectors.forEach(function(s){
+      if(!s||s.error||!s.ratios||!s.moms) return;
+      var L=leadEpisodes(s), eps=L.eps, now=eps.length&&eps[eps.length-1].ongoing?eps[eps.length-1]:null;
+      var curQ=(L.last>=0)?getQuadrant(s.ratios[L.last], s.moms[L.last], s.buf):null;
+      rows.push({s:s,eps:eps,now:now,last:L.last,curQ:curQ});
+    });
+    rows.sort(function(x,y){
+      var a=x.now?0:(x.eps.length?1:2), b=y.now?0:(y.eps.length?1:2);
+      if(a!==b) return a-b;
+      if(a===0) return x.now.stay-y.now.stay;
+      if(a===1) return y.eps[y.eps.length-1].b-x.eps[x.eps.length-1].b;
+      return 0;
+    });
+    var h='<div class="narrative" style="margin-top:12px"><h3>📅 領先進出紀錄（每個板塊哪天進、哪天出、哪天又進）</h3>';
+    h+='<div style="font-size:0.78rem;color:var(--dim);line-height:1.6;margin-bottom:8px">圖上只看得到「現在在不在領先」，看不出是剛進來還是快走了。這裡把每一段領先的日期列出來。「領先」＝RS 在 100 以上、動能也在 100 以上（上面圖的右上格）。現在是<b>'+(rrgInterval==='1wk'?'週線':(rrgInterval==='1ds'?'短線':'日線'))+'</b>模式，換模式再載入會得到另一份日期。<br>排序：領先中的在前（剛進入的排最前），接著是已離開的（最近離開的在前）。⚠ 這裡的「領先」跟反彈地圖的「領先」不是同一件事。</div>';
+    h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78rem"><tr style="color:var(--dim);text-align:left"><th style="padding:5px 4px">板塊</th><th style="padding:5px 4px">現在</th><th style="padding:5px 4px">這一段</th><th style="padding:5px 4px">進出紀錄（舊 → 新）</th></tr>';
+    rows.forEach(function(r){
+      var s=r.s, nm=s.name||'';
+      var curTxt, segTxt='', edge='';
+      if (r.now){
+        curTxt='<span style="color:#00d4a8;font-weight:700">★ 領先中</span>';
+        var tg=leadTag(r.now.stay);
+        segTxt=dMD(s,r.now.a)+' 進入，已 <b>'+r.now.stay+'</b> '+u+(tg?'<br><span style="color:'+tg.c+'">'+tg.t+'</span>':'');
+        if (r.curQ&&r.curQ.onEdge) edge='<br><span style="color:#f7c948">⚠ 現在貼著邊界，容易翻出去</span>';
+      } else if (r.eps.length){
+        var le=r.eps[r.eps.length-1], since=r.last-le.b;
+        curTxt='<span style="color:'+(r.curQ?r.curQ.color:'#6b7290')+'">'+(r.curQ?r.curQ.name:'—')+'</span>';
+        segTxt='上一段 '+dMD(s,le.a)+'～'+dMD(s,le.b)+'（停 '+le.stay+' '+u+'），離開 '+since+' '+u+'了';
+        if (r.curQ&&r.curQ.onEdge) edge='<br><span style="color:#f7c948">⚠ 貼著邊界，可能很快回到領先</span>';
+      } else {
+        curTxt='<span style="color:'+(r.curQ?r.curQ.color:'#6b7290')+'">'+(r.curQ?r.curQ.name:'—')+'</span>';
+        segTxt='這段資料裡沒進過領先';
+      }
+      var shown=r.eps.slice(-6), cut=r.eps.length-shown.length, parts=[];
+      shown.forEach(function(e,k){
+        var g=(k>0||cut>0)&&e.gap!=null?e.gap:null;
+        var seg=dMD(s,e.a)+'～'+(e.ongoing?'今天':dMD(s,e.b))+'（'+e.stay+'）';
+        if (g!=null&&g>0&&g<=2) seg='<span style="color:#f7c948" title="中間只掉出去 '+g+' '+u+'">⇢短暫掉出去 '+g+' '+u+'⇢</span> '+seg;
+        parts.push(seg);
+      });
+      var logTxt=r.eps.length?((cut>0?'（更早還有 '+cut+' 段略）<br>':'')+parts.join('<br>')):'—';
+      h+='<tr style="border-top:1px solid var(--line);vertical-align:top"><td style="padding:6px 4px;font-weight:600;white-space:nowrap">'+nm+'</td><td style="padding:6px 4px;white-space:nowrap">'+curTxt+edge+'</td><td style="padding:6px 4px">'+segTxt+'</td><td style="padding:6px 4px;font-size:0.74rem;line-height:1.5">'+logTxt+'</td></tr>';
+    });
+    h+='</table></div>';
+    h+='<div style="font-size:0.74rem;color:var(--dim);line-height:1.6;margin-top:8px">括號裡的數字＝那一段領先實際有幾根 K 棒（'+u+'）。<br>'+(rrgInterval==='1d'?'📊 統計參考（來自 dwell.html，日線、約 18 個月、2255 次事件）：新進領先一般待約 10 個交易日（常見 4～15 天）；已待滿 8 天的通常還會再待約 5 天。這是歷史統計，不是保證，也不是買賣訊號；標籤的分界（3／8／15 天）是我訂的、沒驗證過。':'📊 統計參考只有日線版有；短線和週線沒有對應的統計，所以不標「尾聲／剛進入」。')+'<br>資料長度有限（日線大約兩年內），更早的進出看不到；日期是美東那天（不是今年的會在前面標年份，例如 25/9/9）；中間只掉出去 1～2 天又回來的，標成「短暫掉出去」，日期照實列出，沒有合併。</div></div>';
+    box.innerHTML=h; box.style.display='block';
+  }
   function renderResults(data, ts, mode) {
     renderChart(data, mode);
     renderNarrative(data, mode);
     renderTable(data, mode);
+    renderLeadLog(data, mode);
     document.getElementById('timestamp').textContent='更新於 '+new Date(ts).toLocaleString('zh-TW')+' · vs '+(data.benchmark||currentBenchmark)+(data.failed&&data.failed.length?' · ⚠ '+data.failed.length+' 檔抓不到已略過：'+data.failed.slice(0,8).join('、')+(data.failed.length>8?'…':''):'');
     var col1=mode==='deepscan'?'股票 / 板塊':mode==='quickquery'?'個股 / vs '+(data.benchmark||currentBenchmark):'板塊 / 組成';
     document.getElementById('table-col1').textContent=col1;
@@ -3271,7 +3353,7 @@ window.onerror = function(msg, src, line, col, err) {
   window.__rrgCompareLatest=compareLatestTwo;
 
   // === INIT ===
-  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.16.0 (數字有解讀)';
+  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.17.0 (數字有解讀)';
   document.getElementById('js-check').style.color='#00d4a8';
   var tabs=document.querySelectorAll('.mode-tab');
   for(var t=0;t<tabs.length;t++) tabs[t].addEventListener('click', function(){ switchMode(this.getAttribute('data-mode')); });
