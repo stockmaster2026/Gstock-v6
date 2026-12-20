@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.20</title>
+<title>反彈力道地圖 v0.22</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.20（新：🟢亮燈日條狀圖下方加 RRG 對照條）</h1>
+<h1>🌄 反彈力道地圖 v0.22（新：RRG 領先進出紀錄搬進來，跟地圖並排）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.20', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.22', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -181,7 +181,7 @@ function rrgStrip(r,k0,n){ var key=rrgKey(r); if(!key) return ''; var o=rrgArr(k
   if(!any) return '';
   return '<div style="margin-top:2px"><span style="display:inline-flex;gap:1px;vertical-align:top;align-items:flex-start">'+h+'</span><div class="dim" style="font-size:.62rem">↑ 同一時間的 RRG：<b style="color:#6ec6ff">藍</b>＝RRG 在領先、白框高格＝RRG 剛進入領先那天'+(secKeyOf(r)?'':'（個股沒有自己的 RRG，這是它所屬板塊「'+key+'」的）')+'。上面 ★ 是不是對到下面白框，一眼可比。</div></div>'; }
 
-var FOLD={}, FOLDIDS=['stage','lead','v1','map','rank','skip','bt','warn','track','cB','cC','cX','exp'], PSAVED=null, CANDC=null;
+var FOLD={}, FOLDIDS=['cmp','stage','lead','v1','map','rank','skip','bt','warn','track','cB','cC','cX','exp'], PSAVED=null, CANDC=null;
 var TL=10, EXPTXT=null, EXPSEL=null, CMPON=false, CMP=[], SELOPEN=false, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
 // 反彈計算：低點＝最近 60 根裡最低收盤；前高＝低點之前 60 根裡最高收盤（只看最近一段，不拿很早的舊高點）
 function bounce(c,b,d,minDrop){
@@ -607,10 +607,11 @@ function render(){
   var v; if(!Ls.length) v='目前選的範圍裡，沒有符合「最近一段跌夠深」的'+(!viewStk()?'板塊':'個股')+'。'; else {
     v='範圍內共 <b>'+Ls.length+'</b> '+(!viewStk()?'個板塊':'檔個股')+'有明顯的「先跌後彈」。'+(A.length?'在<b>右上角（收復一半以上、又跑贏大盤）</b>的有 <b>'+A.length+'</b> 個：'+A.slice(0,6).map(function(r){return r.name;}).join('、')+(A.length>6?'…':'')+'。':'<b>沒有任何一個</b>同時收復一半以上又跑贏大盤。')+' 還沒彈起來的（左下）有 '+noD+' 個。'+(spyB.ok?' 大盤 SPY 自己已經從低點收復了 <b>'+Math.round(spyB.retr)+'%</b> 的跌幅（圖上的橘色虛線）。':''); }
   h+=fold('stage','這一波反彈走到哪了？（詳細白話判讀、4 個到頂警訊）',stageCard(spyB),false);
-  h+=fold('lead','優先順序＋領先時間表（每個進入領先第一天、🟢 亮燈日、KD、MACD）',leadTable(Ls),false);
+  h+=fold('cmp','📅 RRG 領先進出紀錄＋跟地圖對照（哪天進、哪天出、誰先）',leadCmp(Ls),true);
+  h+=fold('lead','優先順序＋領先時間表（每個進入領先第一天、🟢 亮燈日、KD、MACD）',leadTable(Ls),true);
   h+=fo('v1','① 一句話結論（地圖上的分布）',false)+'<div class="card big"><div class="hd">① 一句話結論</div><div class="verdict">'+v+'</div>'+vtConf(Ls)+'</div>'+FC;
   var tailOn=TAIL===null?L.length<=40:TAIL;
-  h+=fo('map','② 反彈力道地圖（泡泡圖，可看尾巴）',true)+'<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示尾巴':'顯示尾巴')+'</button>'+[5,10,20].map(function(n){return '<button class="tl'+(TL===n?' on':'')+'" data-tl="'+n+'">'+n+' 個交易日</button>';}).join('')+'</div><div class="sub dim" style="margin:0 0 6px">尾巴怎麼看：<b style="color:#3ddc97">▲</b>＝地圖「進入領先」那天、<b style="color:#6ec6ff">◆</b>＝RRG 進入領先那天（只在尾巴範圍內才看得到；選 20 個交易日最容易看到，完整日期看下面對照表）。像 RRG，每一天一個小點，用線一段一段連起來；空心圈＝尾巴最舊的那一天（旁邊標日期），實心大泡泡＝最新，箭頭指向「現在往哪走」。日期是美東交易日，沒有週末。點某一檔會把它的尾巴加粗，並每 5 個交易日標一次日期。'+(L.length>40&&!tailOn?'東西多（超過 40 個）時預設關掉尾巴，免得太亂。':'')+'</div>'+mapSvg(L,spyB,tailOn)+edgeNote(L)+leadCmp(L)+vtLegend()+(I.skip.length?'<div class="sub" style="margin-top:6px"><b>沒畫在圖上的 '+I.skip.length+' 個：</b>'+I.skip.slice(0,40).map(function(x){return x.name+'（'+(x.drop!=null?'最近一段只跌 '+(-x.drop).toFixed(0)+'%':x.why)+'）';}).join('、')+'<br><span class="dim">這些是最近一段沒先跌夠深（板塊與選定板塊的個股 ≥ '+SECMIN+'%、全部個股 ≥ '+STKMIN+'%、自選 ≥ 3%，門檻是我訂的），沒有「先跌」就談不上反彈，所以不放進圖；它們的價格圖可以用自選個股加進來看。</span></div>':'')+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>'+FC;
+  h+=fo('map','② 反彈力道地圖（泡泡圖，可看尾巴）',true)+'<div class="card"><div class="hd">② 反彈力道地圖</div><div class="sub dim" style="margin:0 0 6px">橫軸＝已收復前面跌幅的多少（100%＝回到前高）；縱軸＝從低點到現在比大盤多漲（上）或少漲（下）；泡泡越大＝前面跌得越深。點泡泡看細節。範圍會跟著你選的東西自動放大，所以不同選法的刻度不一樣，請看軸上的數字。</div><div class="ctl" style="margin:0 0 6px"><button id="tailB" class="'+(tailOn?'on':'')+'">'+(tailOn?'✓ 顯示尾巴':'顯示尾巴')+'</button>'+[5,10,20].map(function(n){return '<button class="tl'+(TL===n?' on':'')+'" data-tl="'+n+'">'+n+' 個交易日</button>';}).join('')+'</div><div class="sub dim" style="margin:0 0 6px">尾巴怎麼看：<b style="color:#3ddc97">▲</b>＝地圖「進入領先」那天、<b style="color:#6ec6ff">◆</b>＝RRG 進入領先那天（只在尾巴範圍內才看得到；選 20 個交易日最容易看到，完整日期看下面對照表）。像 RRG，每一天一個小點，用線一段一段連起來；空心圈＝尾巴最舊的那一天（旁邊標日期），實心大泡泡＝最新，箭頭指向「現在往哪走」。日期是美東交易日，沒有週末。點某一檔會把它的尾巴加粗，並每 5 個交易日標一次日期。'+(L.length>40&&!tailOn?'東西多（超過 40 個）時預設關掉尾巴，免得太亂。':'')+'</div>'+mapSvg(L,spyB,tailOn)+edgeNote(L)+vtLegend()+(I.skip.length?'<div class="sub" style="margin-top:6px"><b>沒畫在圖上的 '+I.skip.length+' 個：</b>'+I.skip.slice(0,40).map(function(x){return x.name+'（'+(x.drop!=null?'最近一段只跌 '+(-x.drop).toFixed(0)+'%':x.why)+'）';}).join('、')+'<br><span class="dim">這些是最近一段沒先跌夠深（板塊與選定板塊的個股 ≥ '+SECMIN+'%、全部個股 ≥ '+STKMIN+'%、自選 ≥ 3%，門檻是我訂的），沒有「先跌」就談不上反彈，所以不放進圖；它們的價格圖可以用自選個股加進來看。</span></div>':'')+'<div class="legend">'+['A','B','C','D'].map(function(z){return '<span><i style="background:'+ZC[z]+'"></i>'+ZT[z]+'</span>';}).join('')+'</div></div>'+FC;
   var S=L.slice(), R1=Ls.slice().sort(function(a,b){return b.retr-a.retr;}), R2=Ls.slice().sort(function(a,b){return b.rel-a.rel;}); Ls.forEach(function(r){ r.rk1=R1.indexOf(r)+1; r.rk2=R2.indexOf(r)+1; r.mix=(r.rk1+r.rk2)/2; });
   S.sort(function(a,b){ if(a.isSec!==b.isSec) return a.isSec?-1:1; if(SORT==='prio') return prioCmp(a,b); if(SORT==='ent'){ var ea=a.ent==null?-1:a.ent, eb=b.ent==null?-1:b.ent; return (eb-ea)||(b.retr-a.retr); } return SORT==='rel'?b.rel-a.rel:(SORT==='mix'?(a.mix-b.mix)||(b.retr-a.retr):b.retr-a.retr); });
   var lim=viewStk()?60:S.length, SDESC={retr:'「已收復前面跌幅的多少」由多到少。收復越多＝越接近回到前高，但不代表比大盤強。',rel:'「從低點到現在比大盤多漲幾個百分點」由多到少。越上面＝同一段時間漲得比大盤多，但不代表已經收復很多。',mix:'兩個名次（收復多少的名次、比大盤強的名次）加起來平均，越小越前面。兩項都不錯的會排前面，只有一項突出的會被拉後。',prio:'「優先順序」：先看燈號（🟢>🟡>🔴>⚪）；同燈號時，🟢 看進入領先天數少的、其他看已收復比例低的。規則是我訂的，沒驗證，請看下面「回測」。',ent:'依「進入領先區（開始比大盤強）」的日期，最近進入的排最前面；還沒領先的排最後。越前面＝越新兵，越後面＝越老兵。'};
@@ -626,34 +627,35 @@ function render(){
 function trailPts(r,N){ var n=r.c.length,last=n-1,st=Math.max(r.li,last-N),P=[],k; for(k=st;k<=last;k++){ var a=r.at(k); P.push({k:k,x:a.r,y:a.y,d:r.d[k]}); } return P; }
 function q(a,p){ var s=a.slice().sort(function(x,y){return x-y;}); if(!s.length) return 0; var k=(s.length-1)*p, f=Math.floor(k), c=Math.min(s.length-1,f+1); return s[f]+(s[c]-s[f])*(k-f); }
 
+function rrgEps(o,d){ var eps=[],i=0,n=o.q.length; while(i<n){ if(o.q[i]==='L'){ var j=i; while(j+1<n&&o.q[j+1]==='L') j++; eps.push([i,j]); i=j+1; } else i++; } return eps; }
 function leadCmp(L){
   var rows=[]; var src=secRes();
   var selN=Object.keys(SELSEC||{}); if(selN.length) src=src.filter(function(r){return SELSEC[r.name];});
-  src.forEach(function(r){ var o=rrgArr(r.name); if(!o||r.ent==null) { rows.push({r:r,none:true}); return; }
+  Object.keys(DATA.sectors).forEach(function(nm){ if(selN.length&&!SELSEC[nm]) return; var r=src.filter(function(x){return x.name===nm;})[0]||{name:nm,ent:null,noB:true}; var o=rrgArr(nm); if(!o){ rows.push({r:r,none:true}); return; }
     var n=o.q.length, i=n-1; while(i>=0&&o.q[i]===null) i--; if(i<0){ rows.push({r:r,none:true}); return; }
-    var now=(o.q[i]==='L'), j=i; if(!now){ while(j>=0&&o.q[j]!=='L') j--; } 
-    var st=(j>=0)?(j-o.rl[j]+1):null;
-    rows.push({r:r,o:o,now:now,st:st,endj:j,i:i}); });
-  var good=rows.filter(function(x){return x.st!=null&&x.now&&x.r.ent!=null;});
+    var now=(o.q[i]==='L'), eps=rrgEps(o), st=now?(i-o.rl[i]+1):null, lastE=eps.length?eps[eps.length-1]:null;
+    rows.push({r:r,o:o,now:now,st:st,eps:eps,lastE:lastE,i:i,d:DATA.sectors[nm].d}); });
+  var good=rows.filter(function(x){return x.now&&x.r.ent!=null&&!x.r.noB;});
   var first=0,late=0,same=0,gaps=[]; good.forEach(function(x){ var g=x.st-x.r.ent; gaps.push(g); if(g>0) first++; else if(g<0) late++; else same++; });
   gaps.sort(function(a,b){return a-b;}); var med=gaps.length?gaps[Math.floor(gaps.length/2)]:null;
-  var h='<div class="card" style="margin-top:8px"><div class="hd">🔍 地圖「領先」vs RRG「領先」：誰先動？</div>';
-  h+='<div class="sub dim" style="margin:0 0 6px">兩個「領先」意思不同：地圖＝從板塊自己的低點算起一直沒輸給大盤；RRG＝比大盤強、而且還在加速（比較嚴）。下表把兩個的「進入日」放在一起，差幾個交易日一眼看。</div>';
-  if(!rows.length) return h+'<div class="sub">沒有可比的板塊。</div></div>';
-  h+='<table class="tp"><tr><th>板塊</th><th>低點</th><th>地圖：進入領先</th><th>RRG：進入領先</th><th>誰先？</th></tr>';
-  rows.sort(function(a,b){ return (a.r.ent==null?1e9:a.r.ent)-(b.r.ent==null?1e9:b.r.ent); });
-  rows.forEach(function(x){ var r=x.r, mapT=(r.ent==null)?'<span class="dim">還沒領先</span>':fmtD(r.d[r.ent])+'（第'+r.zd+'天）';
-    var rrgT, who;
-    if(x.none||x.st==null){ rrgT='<span class="dim">'+(x.none?'資料不足':'這段沒進過')+'</span>'; who=(r.ent==null?'<span class="dim">兩邊都還沒領先</span>':'<span style="color:#ffd166">地圖有領先、RRG 沒有</span>'); }
-    else { var dd=DATA.sectors[r.name].d, sd=fmtD(dd[x.st]);
-      if(x.now){ rrgT=sd+'（第'+(x.i-x.st+1)+'天）'; }
-      else { rrgT='<span class="dim">曾 '+sd+' 進入，'+fmtD(dd[x.endj])+' 結束，現在不在領先</span>'; }
-      if(r.ent==null) who='<span style="color:#6ec6ff">RRG 有、地圖沒有</span>';
-      else if(!x.now&&x.st<r.li) who='<span style="color:#ffd166">地圖有領先、RRG 現在沒有</span><br><span class="dim">（RRG 較嚴；它上次領先在這波低點之前）</span>'; else { var g=x.st-r.ent; who=(g>0?'<span style="color:#3ddc97"><b>地圖先</b> '+g+' 個交易日</span>（RRG 晚確認）':(g<0?'<span style="color:#6ec6ff"><b>RRG 先</b> '+(-g)+' 個交易日</span>':'<b>同一天</b>')); if(!x.now) who+='<br><span class="dim">（RRG 已不在領先）</span>'; }
-      if(x.now&&x.st<r.li) rrgT+='<br><span class="dim">（比板塊低點還早就在領先）</span>'; }
-    h+='<tr><td><b>'+r.name+'</b></td><td>'+fmtD(r.d[r.li])+'</td><td>'+mapT+'</td><td>'+rrgT+'</td><td>'+who+'</td></tr>'; });
-  h+='</table>';
-  if(good.length){ h+='<div class="sub" style="margin-top:6px"><b>白話：</b>兩邊現在都在領先的 '+good.length+' 個板塊裡，<b>地圖先、RRG 後</b> '+first+' 個，<b>RRG 先</b> '+late+' 個，<b>同一天</b> '+same+' 個；中位數差 '+(med>0?'RRG 晚 '+med+' 個交易日':(med<0?'RRG 早 '+(-med)+' 個交易日':'0 天'))+'。'+(good.length<8?'<span class="dim">（個數不多，只能參考。）</span>':'')+'<br><span class="dim">怎麼用：「進入日」只代表兩個尺在哪天翻成領先，不保證之後會漲。要驗證兩者誰準，看下面回測的「RRG × 反彈燈號 對照」。日期是美東交易日。</span></div>'; }
+  var h='<div class="card"><div class="hd">RRG 領先進出紀錄</div>';
+  h+='<div class="sub dim" style="margin:0 0 6px">這是 RRG 頁面「領先進出紀錄」同一份資料（「領先」＝RS 在 100 以上、動能也在 100 以上），搬到地圖裡，右邊多一欄「地圖」自己的進入領先日，直接對照。⚠ 兩個「領先」不是同一件事：地圖＝從板塊自己的低點算起一直沒輸給大盤；RRG＝比大盤強、而且還在加速（比較嚴）。排序：RRG 領先中的在前（剛進入的排最前），接著是已離開的（最近離開的在前）。日期是美東交易日。</div>';
+  rows.sort(function(a,b){ var A=a.now?0:1, B=b.now?0:1; if(A!==B) return A-B; if(a.now) return (b.st||0)-(a.st||0); return ((b.lastE&&b.lastE[1])||-1)-((a.lastE&&a.lastE[1])||-1); });
+  h+='<div style="overflow-x:auto"><table class="tp" style="min-width:900px"><tr><th>板塊</th><th>RRG 現在</th><th>RRG 這一段</th><th>地圖：進入領先</th><th>誰先？</th><th>RRG 進出紀錄（舊→新）</th></tr>';
+  rows.forEach(function(x){ var r=x.r, nm=r.name;
+    if(x.none){ h+='<tr><td><b>'+nm+'</b></td><td colspan="5" class="dim">RRG 資料不足</td></tr>'; return; }
+    var dd=x.d, cur=x.now?'<b style="color:#3ddc97">★ 領先中</b>':'<span class="dim">'+(rrgNow(nm)?rrgNow(nm).nm:'—')+'</span>';
+    var thisRun=x.now?(fmtD(dd[x.st])+' 進入，已 <b>'+(x.i-x.st+1)+'</b> 天'):(x.lastE?'<span class="dim">上一段 '+fmtD(dd[x.lastE[0]])+'～'+fmtD(dd[x.lastE[1]])+'（停 '+(x.lastE[1]-x.lastE[0]+1)+' 天），離開 '+(x.i-x.lastE[1])+' 天了</span>':'<span class="dim">這段資料裡沒進過</span>');
+    var mapT=r.noB?'<span class="dim">不在地圖上（這波沒先跌夠深）</span>':(r.ent==null?'<span class="dim">還沒領先</span>':fmtD(r.d[r.ent])+'（第'+r.zd+'天）'), who;
+    if(r.noB||r.ent==null) who=x.now?'<span style="color:#6ec6ff">RRG 領先、地圖還沒（或不在圖上）</span>':'<span class="dim">兩邊都沒領先</span>';
+    else if(!x.now) who='<span style="color:#ffd166">地圖有領先、RRG 現在沒有</span>';
+    else { var g=x.st-r.ent; who=(g>0?'<span style="color:#3ddc97"><b>地圖先</b> '+g+' 個交易日</span>（RRG 晚確認）':(g<0?'<span style="color:#6ec6ff"><b>RRG 先</b> '+(-g)+' 個交易日</span>':'<b>同一天</b>')); }
+    var E=x.eps, shown=E.slice(-6), ls=[]; if(E.length>shown.length) ls.push('<span class="dim">（更早還有 '+(E.length-shown.length)+' 段略）</span>');
+    shown.forEach(function(e,ix){ var prev=(ix>0?shown[ix-1]:(E.length>shown.length?E[E.length-shown.length-1]:null)); if(prev&&e[0]-prev[1]-1>0&&e[0]-prev[1]-1<=2) ls.push('<span style="color:#ffd166">┈短暫掉出去 '+(e[0]-prev[1]-1)+' 天┈</span>');
+      ls.push(fmtD(dd[e[0]])+'～'+(e[1]===x.i&&x.now?'今天':fmtD(dd[e[1]]))+'（'+(e[1]-e[0]+1)+'）'); });
+    h+='<tr><td><b>'+nm+'</b></td><td>'+cur+'</td><td>'+thisRun+'</td><td>'+mapT+'</td><td>'+who+'</td><td style="font-size:.7rem;line-height:1.5">'+ls.join('<br>')+'</td></tr>'; });
+  h+='</table></div>';
+  if(good.length){ h+='<div class="sub" style="margin-top:6px"><b>白話：</b>兩邊現在都在領先的 '+good.length+' 個板塊裡，<b>地圖先、RRG 後</b> '+first+' 個，<b>RRG 先</b> '+late+' 個，<b>同一天</b> '+same+' 個；中位數差 '+(med>0?'RRG 晚 '+med+' 個交易日':(med<0?'RRG 早 '+(-med)+' 個交易日':'0 天'))+'。'+(good.length<8?'<span class="dim">（個數不多，只能參考。）</span>':'')+'<br><span class="dim">進入日只代表兩個尺在哪天翻成領先，不保證之後會漲；誰比較準，看回測的「RRG × 反彈燈號 對照」。括號裡的數字是那一段停了幾天。</span></div>'; }
   return h+'</div>'; }
 function mapSvg(L,spyB,tailOn){
   var W=1000,H=620,ml=64,mr=24,mt=24,mb=52, pw=W-ml-mr, ph=H-mt-mb, many=L.filter(function(r){return !r.isSec;}).length>60;
