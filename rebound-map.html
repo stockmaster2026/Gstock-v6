@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.22</title>
+<title>反彈力道地圖 v0.23</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.22（新：RRG 領先進出紀錄搬進來，跟地圖並排）</h1>
+<h1>🌄 反彈力道地圖 v0.23（新：條狀圖改標日期：🔴偏高第一天＋RRG 進出日期）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.22', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.23', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -175,11 +175,10 @@ function rrgEv(nm,a){ var o=rrgArr(nm); if(!o) return 'n/a'; var d=DATA.sectors[
 function rrgKey(r){ var k=secKeyOf(r); if(k) return k; var sc=r.sec||(DATA.tkSec&&DATA.tkSec[r.key]); return (sc&&DATA.sectors&&DATA.sectors[sc])?sc:null; }
 function rrgIdx(key,t){ var s=DATA.sectors[key]; if(!s._dm){ s._dm={}; s.d.forEach(function(x,i){ s._dm[x]=i; }); } var j=s._dm[t]; return j===undefined?null:j; }
 function rrgFor(r,a){ var k=rrgKey(r); if(!k) return ''; var j=rrgIdx(k,r.d[a]); if(j===null) return ''; return (secKeyOf(r)?'':'（用它的板塊「'+k+'」的 RRG）')+rrgEv(k,j); }
-function rrgStrip(r,k0,n){ var key=rrgKey(r); if(!key) return ''; var o=rrgArr(key); if(!o) return ''; var h='', k, any=false;
-  for(k=k0;k<n;k++){ var j=rrgIdx(key,r.d[k]); var v=(j!==null&&o.q[j]!==undefined)?o.q[j]:null, en=(v==='L'&&o.rl[j]===1); if(v!==null) any=true;
-    h+='<i title="'+fmtD(r.d[k])+(v==='L'?' RRG 領先'+(en?'（這天剛進入）':'（第'+o.rl[j]+'天）'):(v===null?' RRG 資料不足':' RRG 沒在領先'))+'" style="display:inline-block;width:5px;height:'+(en?12:6)+'px;border-radius:1px;background:'+(v==='L'?'#6ec6ff':'#232a44')+(en?';box-shadow:0 0 0 1.5px #fff':'')+'"></i>'; }
-  if(!any) return '';
-  return '<div style="margin-top:2px"><span style="display:inline-flex;gap:1px;vertical-align:top;align-items:flex-start">'+h+'</span><div class="dim" style="font-size:.62rem">↑ 同一時間的 RRG：<b style="color:#6ec6ff">藍</b>＝RRG 在領先、白框高格＝RRG 剛進入領先那天'+(secKeyOf(r)?'':'（個股沒有自己的 RRG，這是它所屬板塊「'+key+'」的）')+'。上面 ★ 是不是對到下面白框，一眼可比。</div></div>'; }
+function rrgStrip(r,k0,n){ var key=rrgKey(r); if(!key) return ''; var o=rrgArr(key); if(!o) return ''; var sd=DATA.sectors[key].d, eps=rrgEps(o), lastI=o.q.length-1; while(lastI>=0&&o.q[lastI]===null) lastI--; if(lastI<0) return '';
+  var t0=r.d[k0], lines=[];
+  eps.forEach(function(e){ if(sd[e[1]]<t0) return; var on=(e[1]===lastI&&o.q[lastI]==='L'); lines.push('<b style="color:#6ec6ff">'+fmtD(sd[e[0]])+'</b> 進入'+(on?'，<b>現在還在領先</b>，共 <b>'+(e[1]-e[0]+1)+'</b> 天':' → <b>'+fmtD(sd[e[1]])+'</b> 離開，共 '+(e[1]-e[0]+1)+' 天')); });
+  return '<div style="margin-top:3px;font-size:.68rem;line-height:1.5"><span style="color:#6ec6ff"><b>RRG</b></span>'+(secKeyOf(r)?'':'<span class="dim">（用它的板塊「'+key+'」，個股沒有自己的 RRG）</span>')+'：'+(lines.length?lines.join('<br>　　'):'<span class="dim">這 40 個交易日內沒有領先</span>')+'</div>'; }
 
 var FOLD={}, FOLDIDS=['cmp','stage','lead','v1','map','rank','skip','bt','warn','track','cB','cC','cX','exp'], PSAVED=null, CANDC=null;
 var TL=10, EXPTXT=null, EXPSEL=null, CMPON=false, CMP=[], SELOPEN=false, TBALL=false, BTRES=null, BTBUSY=false, SORT='prio', MODE='sec', SEL=null, DATA=null, SECMIN=8, STKMIN=15;
@@ -323,7 +322,8 @@ function lightHist(r){
   var COL={G:'#3ddc97',Y:'#ffd166',R:'#ff6b6b',N:'#8d96b5',x:'#232a44'}, NM={G:'🟢',Y:'🟡',R:'🔴',N:'⚪',x:'—'};
   var runs=[], i=0; while(i<g.length){ if(g[i]==='G'){ var j=i; while(j+1<g.length&&g[j+1]==='G') j++; runs.push([i,j]); i=j+1; } else i++; }
   var starts={}; runs.forEach(function(rn){ starts[rn[0]]=1; });
-  var st='<span style="display:inline-flex;gap:1px;vertical-align:bottom">'+g.map(function(v,i){ var sd=starts[i]; return '<i title="'+(sd?'★ 這段綠燈的第一天 ':'')+fmtD(r.d[k0+i])+' '+NM[v]+'" style="display:inline-block;width:5px;height:'+(sd?18:12)+'px;border-radius:1px;background:'+COL[v]+(sd?';box-shadow:0 0 0 1.5px #fff;position:relative;z-index:1':'')+'"></i>'; }).join('')+'</span>';
+  var rruns=[], ri=0; while(ri<g.length){ if(g[ri]==='R'){ var rj=ri; while(rj+1<g.length&&g[rj+1]==='R') rj++; rruns.push([ri,rj]); ri=rj+1; } else ri++; } var rstart={}; rruns.forEach(function(rn){ rstart[rn[0]]=1; });
+  var st='<span style="display:inline-flex;gap:1px;vertical-align:bottom">'+g.map(function(v,i){ var sd=starts[i], rs=rstart[i]; return '<i title="'+(sd?'★ 這段綠燈的第一天 ':'')+(rs?'🔴 這段位置偏高的第一天 ':'')+fmtD(r.d[k0+i])+' '+NM[v]+'" style="display:inline-block;width:5px;height:'+((sd||rs)?18:12)+'px;border-radius:1px;background:'+COL[v]+(sd?';box-shadow:0 0 0 1.5px #fff;position:relative;z-index:1':(rs?';box-shadow:0 0 0 1.5px #ff9a9a;position:relative;z-index:1':''))+'"></i>'; }).join('')+'</span>';
   var last=g[g.length-1], lines=[];
   var src=(DATA.per&&r.key&&DATA.per[r.key])||null, mh=macdHist(r.c), mU=histUps(mh), kd=(src&&src.h)?stochKD(src.h,src.l,r.c):null, kU=kd?kdUps(kd):null, stock=!!src;
   function evTxt(nm,ev,a,isOn){ if(ev.k==='after'){ var i2=ev.i; return nm+' <b>'+fmtD(r.d[i2])+'</b>（'+(i2===a?'★ 當天':'★ 後第 '+(i2-a)+' 個交易日')+(stock?'，收 '+r.c[i2].toFixed(2):'')+'；價格比 ★ 當天 '+sg((r.c[i2]/r.c[a]-1)*100)+'）'; } if(ev.k==='before') return (nm.indexOf('KD')===0?'KD：★ 之前就已經金叉':'MACD：★ 之前柱子就已經是正的（綠）')+(ev.i!=null?'（'+fmtD(r.d[ev.i])+' 起）':'')+'，★ 當天沒有新的轉折'; return nm+'：★ 後 15 個交易日內沒出現'; }
@@ -331,7 +331,8 @@ function lightHist(r){
     function fw(h){ if(a+h>n-1) return '還沒滿 '+h+' 天'; var x=(r.c[a+h]/r.c[a]-1)*100, y=x-((r.b[a+h]/r.b[a]-1)*100); return h+' 天後 <b style="color:'+(x>=0?'#3ddc97':'#ff6b6b')+'">'+sg(x)+'</b>（比大盤 '+sg(y)+'）'; }
     lines.push('<b style="color:#fff">★ '+fmtD(r.d[a])+'</b> 第一天｜'+fw(5)+'、'+fw(10)+'｜到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b><br><span class="dim">　綠燈共 '+(rn[1]-rn[0]+1)+' 天'+(cont?'，現在還亮著':'，到 '+fmtD(r.d[b])+' 結束')+'</span><br><span style="color:#b8c1e8">　'+(kU?evTxt('KD 金叉（K 站上 D 的第一天）',evAfter(kU,a,n,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }),a):'KD 金叉：板塊指數沒有高低價，不算')+'<br>　'+evTxt('MACD 柱轉正（轉綠）',evAfter(mU,a,n,function(x){ return mh[x]!=null&&mh[x]>0; }),a)+(function(){ var tt=rrgFor(r,a); return tt?'<br>　RRG：'+tt:''; })()+'</span>'); });
   var now=last==='G'?'':'現在是 '+NM[last]+(last==='Y'?'（已走一段）':(last==='R'?'（位置偏高）':(last==='N'?'（比大盤弱）':'（沒在反彈狀態）')))+(runs.length?'':'，最近 40 個交易日沒亮過 🟢');
-  return {strip:st, html:st+rrgStrip(r,k0,n)+'<div style="font-size:.68rem;margin-top:3px;color:#cfd6f5;line-height:1.5">'+(now?now+'<br>':'')+lines.join('<br>')+'</div>', n:runs.length}; }
+  var redTx=rruns.length?'<div style="margin-top:3px;font-size:.68rem;line-height:1.5"><span style="color:#ff6b6b"><b>🔴 位置偏高</b></span>：'+rruns.slice(-4).map(function(rn){ return '<b style="color:#ff9a9a">'+fmtD(r.d[k0+rn[0]])+'</b> 起'+(rn[1]===g.length-1?'，<b>現在還是</b>，共 <b>'+(rn[1]-rn[0]+1)+'</b> 天':'，到 '+fmtD(r.d[k0+rn[1]])+' 結束，共 '+(rn[1]-rn[0]+1)+' 天'); }).join('<br>　　')+'</div>':'';
+  return {strip:st, html:st+redTx+rrgStrip(r,k0,n)+'<div style="font-size:.68rem;margin-top:3px;color:#cfd6f5;line-height:1.5">'+(now?now+'<br>':'')+lines.join('<br>')+'</div>', n:runs.length}; }
 function histEv(r){ var f=r.hfl||[], k0=r.hk0, ev=[], i, ex=0, lastOut=null, lastIn=null;
   if(!f.length) return {txt:'—',ex:0,strip:'',lastOut:null};
   if(f[0]) ev.push('一個月前就在領先中');
