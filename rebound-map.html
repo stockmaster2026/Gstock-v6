@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.23</title>
+<title>反彈力道地圖 v0.24</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.23（新：條狀圖改標日期：🔴偏高第一天＋RRG 進出日期）</h1>
+<h1>🌄 反彈力道地圖 v0.24（新：條狀圖加寬、日期直接標在條上）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.23', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.24', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -316,6 +316,31 @@ function kdUps(kd){ var u=[],i; for(i=1;i<kd.K.length;i++){ if(kd.K[i]!=null&&kd
 function histUps(h){ var u=[],i; for(i=1;i<h.length;i++){ if(h[i]!=null&&h[i-1]!=null&&h[i]>0&&h[i-1]<=0) u.push(i); } return u; }
 function evAfter(ups,a,n,isOn){ var w=ups.filter(function(x){return x>=a&&x<=Math.min(n-1,a+15);}); if(w.length) return {k:'after',i:w[0]}; if(isOn(a)){ var b=ups.filter(function(x){return x<a;}); return {k:'before',i:b.length?b[b.length-1]:null}; } return {k:'none'}; }
 function lightMin(r){ if(!viewStk()) return SECMIN; if(r.cust) return 3; return hasSel()?SECMIN:STKMIN; }
+
+function wideStrip(r,k0,n,g,starts,rstart,COL,NM){
+  var P=11, CW=10, GAP=5, m=g.length; function X(i){ return i*P+Math.floor(i/5)*GAP; } var W=X(m-1)+CW;
+  function tw(t){ var w=0; for(var c=0;c<t.length;c++) w+=t.charCodeAt(c)>255?10:5.8; return w+4; }
+  function lanes(items,maxL){ var ends=[]; items.sort(function(a,b){return a.x-b.x;}); items.forEach(function(it){ var w=tw(it.t), x0=Math.max(0,Math.min(W-w,it.x+CW/2-w/2)); var L=0; while(L<maxL-1&&ends[L]!==undefined&&ends[L]>x0-2) L++; ends[L]=x0+w; it.l=L; it.x0=x0; it.w=w; }); return ends.length; }
+  var top=[], i, wi={}; for(i=0;i<m;i++) wi[r.d[k0+i]]=i;
+  for(i=0;i<m;i++){ if(starts[i]) top.push({x:X(i),t:'★'+fmtD(r.d[k0+i]),c:'#ffffff'}); if(rstart[i]) top.push({x:X(i),t:'🔴'+fmtD(r.d[k0+i]),c:'#ff9a9a'}); }
+  var nl=lanes(top,3), LH=12, topH=nl*LH;
+  var cells=''; for(i=0;i<m;i++){ var sd=starts[i], rs=rstart[i]; cells+='<i title="'+(sd?'★ 這段綠燈的第一天 ':'')+(rs?'🔴 這段位置偏高的第一天 ':'')+fmtD(r.d[k0+i])+' '+NM[g[i]]+'" style="position:absolute;left:'+X(i)+'px;bottom:0;width:'+CW+'px;height:'+((sd||rs)?20:13)+'px;border-radius:2px;background:'+COL[g[i]]+(sd?';box-shadow:0 0 0 1.5px #fff;z-index:2':(rs?';box-shadow:0 0 0 1.5px #ff9a9a;z-index:2':''))+'"></i>'; }
+  var key=rrgKey(r), o=key?rrgArr(key):null, rr='', bot=[], rrH=0, lastI=-1;
+  if(o){ var sdd=DATA.sectors[key].d, eps=rrgEps(o); lastI=o.q.length-1; while(lastI>=0&&o.q[lastI]===null) lastI--;
+    eps.forEach(function(e){ var tS=sdd[e[0]], tE=sdd[e[1]], t0=r.d[k0], tL=r.d[n-1]; if(tE<t0) return; var on=(e[1]===lastI&&o.q[lastI]==='L'), sIn=wi[tS], eIn=wi[tE], xs=(sIn!==undefined)?X(sIn):0, xe=(eIn!==undefined)?X(eIn)+CW:W;
+      rr+='<i title="RRG 領先 '+fmtD(tS)+'～'+(on?'今天':fmtD(tE))+'" style="position:absolute;left:'+xs+'px;top:0;width:'+(xe-xs)+'px;height:5px;border-radius:2px;background:#6ec6ff"></i>';
+      if(sIn!==undefined) bot.push({x:X(sIn),t:'▲進'+fmtD(tS),c:'#6ec6ff'}); else bot.push({x:0,t:'◀'+fmtD(tS)+'進',c:'#6ec6ff'});
+      if(on) bot.push({x:W-CW,t:'今天仍在·共'+(e[1]-e[0]+1)+'天',c:'#9fe0ff'}); else if(eIn!==undefined) bot.push({x:X(eIn),t:'▼出'+fmtD(tE),c:'#ffd166'}); }); }
+  var nb=bot.length?lanes(bot,3):0; var rulerY=0;
+  var rul=[]; [0,10,20,30,m-1].forEach(function(ix,j,arr){ if(ix>=m) return; if(j===arr.length-1&&m-1-30<5) return; rul.push({x:X(ix),t:fmtD(r.d[k0+ix]),c:'#7d86a6'}); });
+  var botH=bot.length?nb*LH:0, rrBlock=o?(5+3+botH):0, H=topH+20+4+rrBlock+4+LH;
+  var h='<div style="position:relative;width:'+W+'px;height:'+H+'px;margin:2px 0 4px;font-size:10px;line-height:12px">';
+  top.forEach(function(it){ h+='<span style="position:absolute;left:'+it.x0+'px;top:'+(it.l*LH)+'px;color:'+it.c+';font-weight:700;white-space:nowrap">'+it.t+'</span>'; });
+  h+='<div style="position:absolute;left:0;top:'+topH+'px;width:'+W+'px;height:20px">'+cells+'</div>';
+  if(o){ var ry=topH+20+4; h+='<div style="position:absolute;left:0;top:'+ry+'px;width:'+W+'px;height:5px">'+rr+'</div><span style="position:absolute;left:'+(W+6)+'px;top:'+(ry-4)+'px;color:#6ec6ff;font-size:10px;white-space:nowrap">RRG</span>';
+    bot.forEach(function(it){ h+='<span style="position:absolute;left:'+it.x0+'px;top:'+(ry+8+it.l*LH)+'px;color:'+it.c+';font-weight:700;white-space:nowrap">'+it.t+'</span>'; }); }
+  var rY=H-LH; rul.forEach(function(it){ var w=tw(it.t), x0=Math.max(0,Math.min(W-w,it.x+CW/2-w/2)); h+='<span style="position:absolute;left:'+x0+'px;top:'+rY+'px;color:'+it.c+';white-space:nowrap">'+it.t+'</span>'; });
+  return h+'</div>'; }
 function lightHist(r){
   var N=40, n=r.c.length, mn=lightMin(r), k0=Math.max(70,n-N), g=[], t, q;
   for(t=k0;t<n;t++){ q=bounce(r.c.slice(0,t+1),r.b.slice(0,t+1),null,mn); g.push(q.ok?chase(q).g:'x'); }
@@ -323,7 +348,7 @@ function lightHist(r){
   var runs=[], i=0; while(i<g.length){ if(g[i]==='G'){ var j=i; while(j+1<g.length&&g[j+1]==='G') j++; runs.push([i,j]); i=j+1; } else i++; }
   var starts={}; runs.forEach(function(rn){ starts[rn[0]]=1; });
   var rruns=[], ri=0; while(ri<g.length){ if(g[ri]==='R'){ var rj=ri; while(rj+1<g.length&&g[rj+1]==='R') rj++; rruns.push([ri,rj]); ri=rj+1; } else ri++; } var rstart={}; rruns.forEach(function(rn){ rstart[rn[0]]=1; });
-  var st='<span style="display:inline-flex;gap:1px;vertical-align:bottom">'+g.map(function(v,i){ var sd=starts[i], rs=rstart[i]; return '<i title="'+(sd?'★ 這段綠燈的第一天 ':'')+(rs?'🔴 這段位置偏高的第一天 ':'')+fmtD(r.d[k0+i])+' '+NM[v]+'" style="display:inline-block;width:5px;height:'+((sd||rs)?18:12)+'px;border-radius:1px;background:'+COL[v]+(sd?';box-shadow:0 0 0 1.5px #fff;position:relative;z-index:1':(rs?';box-shadow:0 0 0 1.5px #ff9a9a;position:relative;z-index:1':''))+'"></i>'; }).join('')+'</span>';
+  var st=wideStrip(r,k0,n,g,starts,rstart,COL,NM);
   var last=g[g.length-1], lines=[];
   var src=(DATA.per&&r.key&&DATA.per[r.key])||null, mh=macdHist(r.c), mU=histUps(mh), kd=(src&&src.h)?stochKD(src.h,src.l,r.c):null, kU=kd?kdUps(kd):null, stock=!!src;
   function evTxt(nm,ev,a,isOn){ if(ev.k==='after'){ var i2=ev.i; return nm+' <b>'+fmtD(r.d[i2])+'</b>（'+(i2===a?'★ 當天':'★ 後第 '+(i2-a)+' 個交易日')+(stock?'，收 '+r.c[i2].toFixed(2):'')+'；價格比 ★ 當天 '+sg((r.c[i2]/r.c[a]-1)*100)+'）'; } if(ev.k==='before') return (nm.indexOf('KD')===0?'KD：★ 之前就已經金叉':'MACD：★ 之前柱子就已經是正的（綠）')+(ev.i!=null?'（'+fmtD(r.d[ev.i])+' 起）':'')+'，★ 當天沒有新的轉折'; return nm+'：★ 後 15 個交易日內沒出現'; }
