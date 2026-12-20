@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.26</title>
+<title>反彈力道地圖 v0.27</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.26（上一版 v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；這版：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
+<h1>🌄 反彈力道地圖 v0.27（新：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
 <div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.26', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.27', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -786,8 +786,8 @@ function mapSvg(L,spyB,tailOn){
   return s+'</svg>';
 }
 function wire(L){
-  el('mSec').onclick=function(){ MODE='sec'; SEL=null; render(); }; el('mStk').onclick=function(){ MODE='stk'; CMPON=false; SEL=null; render(); };
-  document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-sec'); if(SELSEC[n]) delete SELSEC[n]; else SELSEC[n]=1; SEL=null; saveScope(); render(); }; });
+  el('mSec').onclick=function(){ MODE='sec'; SEL=null; FOLD.cmp=true; FOLD.lead=true; FOLD.ev=true; render(); }; el('mStk').onclick=function(){ MODE='stk'; CMPON=false; SEL=null; FOLD.cmp=true; FOLD.lead=true; FOLD.ev=true; render(); };
+  document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ var n=this.getAttribute('data-sec'); if(SELSEC[n]) delete SELSEC[n]; else SELSEC[n]=1; SEL=null; FOLD.cmp=true; FOLD.lead=true; FOLD.ev=true; saveScope(); render(); }; });
   var cs=el('clrSec'); if(cs) cs.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); };
   var cc=el('clrCust'); if(cc) cc.onclick=function(){ CUST=[]; SEL=null; saveScope(); render(); };
   document.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ var t=this.getAttribute('data-del'); CUST=CUST.filter(function(x){return x!==t;}); if(SEL===t) SEL=null; saveScope(); render(); }; });
@@ -799,7 +799,7 @@ function wire(L){
   document.querySelectorAll('[data-clrcmp]').forEach(function(b){ b.onclick=function(){ CMP=[]; SEL=null; render(); }; });
   var ts=el('togSel'); if(ts) ts.onclick=function(){ SELOPEN=!SELOPEN; render(); };
   document.querySelectorAll('[data-clrsec]').forEach(function(b){ b.onclick=function(){ SELSEC={}; SEL=null; saveScope(); render(); }; });
-  document.querySelectorAll('[data-gosec]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation(); var n=this.getAttribute('data-gosec'); CMPON=false; SELSEC={}; SELSEC[n]=1; SEL=null; saveScope(); render(); window.scrollTo({top:0,behavior:'smooth'}); }; });
+  document.querySelectorAll('[data-gosec]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation(); var n=this.getAttribute('data-gosec'); CMPON=false; SELSEC={}; SELSEC[n]=1; SEL=null; FOLD.cmp=true; FOLD.lead=true; FOLD.ev=true; saveScope(); render(); window.scrollTo({top:0,behavior:'smooth'}); }; });
   document.querySelectorAll('details.fold').forEach(function(d){ d.addEventListener('toggle',function(){ FOLD[this.getAttribute('data-f')]=this.open; }); });
   document.querySelectorAll('[data-foldall]').forEach(function(b){ b.onclick=function(){ var v=this.getAttribute('data-foldall')==='1'; FOLDIDS.forEach(function(id){ FOLD[id]=v; }); render(); }; });
   var tb=el('tbAll'); if(tb) tb.onclick=function(){ TBALL=!TBALL; render(); };
