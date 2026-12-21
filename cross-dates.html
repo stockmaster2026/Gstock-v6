@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>日期對照 v0.1</title>
+<title>日期對照 v0.2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1020;color:#e8ecf8;font:15px/1.65 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
@@ -19,25 +19,28 @@ button:disabled{opacity:.5}
 select{font:inherit;padding:8px;border-radius:8px;background:#1d2750;color:#fff;border:1px solid #3a4a86}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid #27325a;padding:5px 6px;text-align:left;vertical-align:top}
-th{color:#9aa6cc;font-weight:600;position:sticky;top:50px;background:#141b34}
+th{color:#9aa6cc;font-weight:600;background:#141b34;white-space:nowrap}
+td.w{min-width:150px}
+.chip{display:inline-block;border-radius:6px;padding:0 6px;margin:1px 3px 1px 0;font-size:12px;background:#222c55;white-space:nowrap}
+.chip.hi{background:#5a1f2a;color:#ffd0d6}.chip.mid{background:#5a4311;color:#ffe2a0}.chip.lo{background:#16452f}
 .up{color:#3ddc97}.dn{color:#ff6b6b}.dim{color:#8d96b5}.warn{color:#ffb84d}
 .tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;margin:1px 2px 1px 0}
 .tC{background:#3b2d6b}.tT{background:#1f5b4a}.tR{background:#6b3d1f}.tE{background:#2b4a7a}
 .ok{background:#16452f;border:1px solid #2f9e6b;border-radius:8px;padding:6px 8px;margin:6px 0}
 .bad{background:#4a1f26;border:1px solid #c24d5b;border-radius:8px;padding:6px 8px;margin:6px 0}
 .note{background:#1b2347;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:13px;color:#c9d2f2}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 progress{width:100%;height:10px}
 </style></head><body>
-<header><h1>日期對照<span class="ver">v0.1</span></h1></header>
+<header><h1>日期對照<span class="ver">v0.2</span></h1></header>
 <main>
-<div class="card verdict" id="top"><div class="big" id="topbig">還沒收集。按下面「開始收集」，約 5～10 分鐘。</div>
+<div class="card verdict" id="top"><div class="big" id="topbig">還沒收集。按下面「開始收集」，約 4～8 分鐘。</div>
 <div class="sub" id="topsub">這一頁不改任何工具：它在背景把資金脈絡、時光機、反彈地圖各開一次，直接拿它們自己算出來的「每一天的訊號」，放在同一條時間軸上，再對照後來的實際走勢。所有門檻都是我訂的、沒驗證，只是紀錄，不是買賣建議。</div></div>
 
 <div class="card"><h2>① 收集</h2>
 <div>看最近 <select id="selN"><option value="60">60</option><option value="120" selected>120</option><option value="250">250</option></select> 個交易日
 <button id="go">開始收集</button></div>
-<div class="sub">天數越多越久（時光機最慢）。iPad 請停在這一頁、不要切到別的 App，切走可能會中斷。<b>注意：</b>每個工具各自要抓一次價格，所以會比單開一個工具慢。</div>
+<div class="sub">天數越多越久（時光機最慢）。iPad 請停在這一頁、不要切到別的 App，切走可能會中斷。<b>注意：</b>每個工具各自要抓一次價格，另外還要抓各板塊代表個股算成本區，所以會比單開一個工具慢。</div>
 <div id="prog" class="note" style="display:none"></div>
 <progress id="bar" value="0" max="100" style="display:none"></progress>
 <div id="engs" class="sub"></div></div>
@@ -51,6 +54,7 @@ progress{width:100%;height:10px}
 <b>對照組（隨便挑一天）</b>＝同一時期、同一批板塊，每一天都當成買點的平均結果。工具亮燈後如果沒有比對照組好，就沒有證明它有用。<br>
 <b>最痛的一段</b>＝亮燈後 10 天內，收盤價最低跌到比買進價低多少（你能不能忍的那一段）。<br>
 <b>多個工具一起亮</b>＝兩個以上工具在 5 個交易日內都亮；我用較晚亮的那一天當日期（因為那天你才看得到兩個都亮）。<br>
+<b>成本區</b>＝用幾種專業算法（錨定成交量加權均價、成交量分布）推估「大家平均買在哪」；各板塊只看前 6 檔代表個股，不是全部。「高於成本 +N%」＝現價比成本範圍中間高 N%，越高代表離成本越遠、回檔時越容易吐回；「算不出」＝幾種算法差太多，沒有可靠成本。這是推估，不是事實。<br>
 <b>樣本太少</b>＝事件少於 30 個，數字只能當線索。這一頁看的日子最多只有最近一兩百天，而且資金脈絡、時光機、反彈地圖用的是同一批價量，三個同時亮不等於三個獨立證據。
 </div></div>
 <div class="sub" id="foot" style="margin:10px 0 40px"></div>
@@ -58,7 +62,7 @@ progress{width:100%;height:10px}
 
 <script src="etf-flows.js"></script>
 <script>
-var APP_VERSION="v0.1";
+var APP_VERSION="v0.2";
 document.title="日期對照 "+APP_VERSION;
 var $=function(i){return document.getElementById(i)};
 var WD=["日","一","二","三","四","五","六"];
@@ -157,8 +161,46 @@ async function getRB(N){
   }finally{killFrame(f)}
 }
 
+
+/* 成本區：借 cost-test.html 自己的算法（錨定成交量加權均價＋成交量分布），每個板塊只取名單前 6 檔當代表個股（我訂的；不是全部成分股） */
+var COST_PER=6;
+async function getCost(){
+  say("④ 成本區：載入成本區工具…",88);
+  var f=mkFrame("cost-test.html");
+  try{
+    await waitFor(function(){var w=f.contentWindow;return w&&typeof w.sectorsOf==="function"&&typeof w.fetchOHLC==="function"&&typeof w.costs==="function"&&typeof w.prep==="function"},60000,"成本區（載入）");
+    var w=f.contentWindow;ENGVER.cost=(w.document.title||"成本區研究");
+    var secs=w.sectorsOf(),jobs=[],out={};
+    secs.forEach(function(x){out[x.name]=[];x.stocks.slice(0,COST_PER).forEach(function(tk){jobs.push({sec:x.name,tk:tk})})});
+    var done=0,q=jobs.slice(),OKD=0.30;
+    async function worker(){
+      while(q.length){
+        var j=q.shift(),r={tk:j.tk,state:"na",why:""};
+        try{
+          var X=await w.fetchOHLC(j.tk);w.prep(X);
+          if(X.noVol){r.why="沒有成交量"}
+          else{
+            var t=X.c.length-1,o=w.costs(X,t),px=X.c[t],pr=[];
+            ["A","B","C","D","E"].forEach(function(k){if(o[k]&&o[k].p!=null)pr.push(o[k].p)});pr.sort(function(a,b){return a-b});
+            r.px=px;r.date=iso(X.d[t]);
+            if(pr.length>=3&&o.disp!=null&&o.disp<=OKD){
+              var lo=pr[0],hi=pr[pr.length-1],mid=(o.Z&&o.Z.p!=null)?o.Z.p:(o.E&&o.E.p!=null?o.E.p:null);
+              r.lo=lo;r.hi=hi;r.mid=mid;r.gm=mid?px/mid-1:null;
+              r.state=px<lo?"below":(px<=hi?"in":(r.gm<0.10?"near":(r.gm<0.20?"mid":"high")));
+            }else r.why="算不出可靠成本";
+          }
+        }catch(e){r.why="抓不到價格"}
+        out[j.sec].push(r);done++;
+        say("④ 成本區：代表個股 "+done+"／"+jobs.length,88+Math.round(7*done/jobs.length));
+      }
+    }
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    return out;
+  }finally{killFrame(f)}
+}
+
 /* ───────── 分析 ───────── */
-var RAW={tm:null,chain:null,rb:null},ERR=[];
+var RAW={tm:null,chain:null,rb:null,cost:null},ERR=[];
 function firstDays(flags){var out=[];for(var i=0;i<flags.length;i++){if(flags[i]&&(i===0?false:!flags[i-1]))out.push(i)}return out}
 
 function buildModel(){
@@ -200,6 +242,8 @@ function buildModel(){
     firstDays(o.g.map(function(x){return x==="G"})).forEach(function(i){addEv(n,"R","R★","反彈地圖綠燈第一天（★）",o.dates[i])});
     var L=o.g.length-1;S.now.R={g:o.g[L],date:o.dates[L]};
   });
+  /* 成本區（代表個股） */
+  if(RAW.cost)Object.keys(RAW.cost).forEach(function(n){if(M.sectors[n])M.sectors[n].cost=RAW.cost[n]});
   /* ETF 對應（資料檔） */
   M.etf={};
   if(window.ETF_FLOWS){
@@ -259,6 +303,29 @@ function tag(t,c){return'<span class="tag '+c+'">'+t+'</span>'}
 function toolTag(e){var c=e.tool==="C"?"tC":(e.tool==="T"?"tT":"tR");return tag(e.type.replace(/^[CTR]/,function(x){return{C:"資金脈絡 ",T:"時光機 ",R:"反彈地圖 "}[x]}),c)}
 function px2(v){return v==null?"—":(v>=100?v.toFixed(1):v.toFixed(2))}
 
+
+var CST={below:["成本下方","lo"],in:["在成本區內","lo"],near:["高於成本 <10%","lo"],mid:["高於成本 10–20%","mid"],high:["高於成本 >20%（追高風險）","hi"]};
+function costCell(S){
+  var c=S.cost;if(!c)return'<span class="dim">—</span>';
+  if(!c.length)return'<span class="dim">沒有代表個股</span>';
+  var h="",na=0;
+  c.slice().sort(function(a,b){return(b.gm==null?-9:b.gm)-(a.gm==null?-9:a.gm)}).forEach(function(r){
+    if(r.state==="na"){na++;return}
+    var m=CST[r.state];
+    h+='<span class="chip '+m[1]+'" title="'+m[0]+'：成本範圍 '+px2(r.lo)+'～'+px2(r.hi)+'，現價 '+px2(r.px)+'">'+r.tk+' '+(r.state==="below"?"↓成本下":(r.state==="in"?"區內":"+"+Math.round(r.gm*100)+"%"))+'</span>';
+  });
+  if(na)h+='<span class="chip dim">'+na+' 檔算不出</span>';
+  return h||'<span class="dim">都算不出</span>';
+}
+/* 各種燈過去的成績（5／10 天，比隨便挑一天買好多少），用在「今天亮了什麼」下方的提醒 */
+function perf(M,allSec,evAll,type){
+  var ev=evAll.filter(function(e){return e.type===type}),tool=type.charAt(0);
+  var ts=allSec.filter(function(n){return M.sectors[n].ev.some(function(e){return e.tool===tool})||M.sectors[n].now[tool]});
+  var r={n:ev.length};
+  [5,10].forEach(function(h){var s=stats(M,ev,h),b=baseline(M,ts.length?ts:allSec,h);r["d"+h]=(s.mean!=null&&b.mean!=null)?s.mean-b.mean:null;r["n"+h]=s.n});
+  return r;
+}
+
 function render(M,N){
   var allSec=Object.keys(M.sectors);
   var evAll=[];allSec.forEach(function(n){evAll=evAll.concat(M.sectors[n].ev)});
@@ -286,15 +353,21 @@ function render(M,N){
   var done=cl2.filter(function(c){return c.i+10<c.S.px.length});
   var cs=stats(M,done.map(function(c){return{sec:c.sec,i:c.i}}),10);
   var bAll=baseline(M,allSec,10);
-  var big="";
-  if(!evAll.length)big="這段期間三個工具都沒有亮出事件（或資料不夠），無法對照。";
-  else{
-    big="先講結論：<b>目前還不能說哪個工具的日期比較可靠</b>——看了最近 "+N+" 個交易日（"+dw(startISO)+" 到 "+dw(lastISO)+"），"+evAll.length+" 個事件，樣本太少。";
-    if(done.length>=3&&cs.mean!=null&&bAll.mean!=null)big+="<br>兩個以上工具一起亮的有 "+cl2.length+" 次（有滿 10 天結果的 "+done.length+" 次）：往後 10 天平均 <b class='"+cls(cs.mean)+"'>"+pct(cs.mean)+"</b>，隨便挑一天平均 "+pct(bAll.mean)+"，"+(cs.mean>bAll.mean?"比較好":"沒有比較好")+"，但次數很少，只能當線索。";
-    else big+="<br>兩個以上工具一起亮的只有 "+cl2.length+" 次，滿 10 天的 "+done.length+" 次，太少，不下結論。";
-  }
+  /* 最近亮燈（最近 10 個交易日） */
+  var WIN=10,recent=[];
+  allSec.forEach(function(n){
+    var S=M.sectors[n],E=S.ev.filter(function(e){return e.i>=S.px.length-WIN}).sort(function(x,y){return x.i-y.i});
+    if(!E.length)return;
+    var tl={};E.forEach(function(e){tl[e.tool]=1});
+    recent.push({sec:n,S:S,E:E,tools:Object.keys(tl).length,last:E[E.length-1].i,first:E[0].i});
+  });
+  recent.sort(function(a,b){return b.tools-a.tools||b.last-a.last});
+  var multi=recent.filter(function(r){return r.tools>=2}),lastSeen=recent.filter(function(r){return r.last>=r.S.px.length-2});
+  var big="今天（資料到 "+dw(lastISO)+"）：最近 "+WIN+" 個交易日有 <b>"+recent.length+"</b> 個板塊亮過燈，其中 <b>"+multi.length+"</b> 個有兩個以上工具亮過"+(multi.length?"（"+multi.map(function(r){return r.sec}).join("、")+"）":"")+"。";
+  if(lastSeen.length)big+="<br>最新兩天才剛亮的：<b>"+lastSeen.map(function(r){return r.sec}).join("、")+"</b>。";
+  big+="<br><span class='sub' style='font-size:14px'>這些全部只是「標出來讓你每天對照盤勢」，不論回測好壞都標；不是買賣建議。回測的趨勢看下面第 ⑤ 張表（成績單）。</span>";
   $("topbig").innerHTML=big;
-  $("topsub").innerHTML="這一頁不改任何工具，只借它們各自算好的每日訊號；門檻都是我訂的、沒驗證；這不是買賣建議。ETF 資金流目前只有 12/18 一天，還不能統計，只能放在日期旁邊對照。";
+  $("topsub").innerHTML="這一頁不改任何工具，只借它們各自算好的每日訊號；門檻都是我訂的、沒驗證。三個工具用的是同一批價量，不是獨立證據；成本區是我們自己推估的。ETF 資金流目前只有 12/18 一天，還不能統計，只能放在日期旁邊對照。";
 
   /* B. 多工具一起亮 */
   var recentCut=Math.max(0,0);
@@ -302,9 +375,9 @@ function render(M,N){
   cl.slice().sort(function(a,b){return a.date<b.date?1:-1}).forEach(function(c){
     var S=c.S,o5=outcome(M,S,c.i,5),o10=outcome(M,S,c.i,10),o20=outcome(M,S,c.i,20),d=dip(S,c.i,10),nowP=S.px[S.px.length-1],p0=S.px[c.i];
     var isRecent=c.i>=S.px.length-6,etf=etfOn(M,c.sec,c.date);
-    rowsB+='<tr><td><b>'+dw(c.date)+'</b>'+(isRecent?'<br><span class="tag" style="background:#7a5a00">最近</span>':'')+'</td><td><b>'+c.sec+'</b></td><td>'+c.ev.map(toolTag).join("")+'<br><span class="sub">'+c.tools+' 個工具</span></td><td>'+px2(p0)+'<br><span class="sub">板塊指數（基準日＝100 起算）</span></td>'
+    rowsB+='<tr><td><b>'+dw(c.date)+'</b>'+(isRecent?'<br><span class="tag" style="background:#7a5a00">最近</span>':'')+'</td><td><b>'+c.sec+'</b></td><td>'+c.ev.map(toolTag).join("")+'<br><span class="sub">'+c.tools+' 個工具</span></td><td>'+px2(p0)+'</td>'
       +'<td class="'+cls(o5&&o5.r)+'">'+(o5?pct(o5.r):"<span class='dim'>未滿</span>")+'</td><td class="'+cls(o10&&o10.r)+'">'+(o10?pct(o10.r):"<span class='dim'>未滿</span>")+'</td><td class="'+cls(o20&&o20.r)+'">'+(o20?pct(o20.r):"<span class='dim'>未滿</span>")+'</td>'
-      +'<td class="dn">'+(d==null?"—":pct(d))+'</td><td class="'+cls(nowP/p0-1)+'">'+px2(nowP)+'<br>'+pct(nowP/p0-1)+'</td><td>'+(etf||'<span class="dim">—</span>')+'</td></tr>';
+      +'<td class="dn">'+(d==null?"—":pct(d))+'</td><td class="'+cls(o10&&o10.x)+'">'+(o10&&o10.x!=null?pct(o10.x):"<span class='dim'>—</span>")+'</td><td class="'+cls(nowP/p0-1)+'">'+px2(nowP)+'<br>'+pct(nowP/p0-1)+'</td><td>'+(etf||'<span class="dim">—</span>')+'</td></tr>';
   });
 
   /* C. 現在各板塊並排 */
@@ -318,16 +391,28 @@ function render(M,N){
     var etf=null;Object.keys(M.etf).sort().reverse().some(function(d){var x=etfOn(M,n,d);if(x){etf=dw(d)+" "+x;return true}return false});
     rowsC+='<tr><td><b>'+n+'</b></td><td>'+(c?(Ls[c.light]||"—")+'<br><span class="sub">'+(Ms[c.mark]||"—")+'・水位 '+(c.water==null?"—":Math.round(c.water))+'</span>':'<span class="dim">沒資料</span>')+'</td>'
      +'<td>'+(t&&t.pos!=null?(t.pos/10).toFixed(1)+' / 10<br><span class="sub">'+(t.prev!=null?(t.pos>=t.prev?"▲":"▼")+Math.abs((t.pos-t.prev)/10).toFixed(1)+" 比昨天":"")+'</span>':'<span class="dim">沒資料</span>')+'</td>'
-     +'<td>'+(r?(Gs[r.g]||"—"):'<span class="dim">沒資料</span>')+'</td><td>'+(rec||'<span class="dim">最近 5 天沒有事件</span>')+'</td><td>'+(etf||'<span class="dim">—</span>')+'</td></tr>';
+     +'<td>'+(r?(Gs[r.g]||"—"):'<span class="dim">沒資料</span>')+'</td><td>'+costCell(S)+'</td><td>'+(rec||'<span class="dim">最近 5 天沒有事件</span>')+'</td><td>'+(etf||'<span class="dim">—</span>')+'</td></tr>';
   });
 
-  H+='<div class="card"><h2>② 成績單：各工具亮燈後，實際怎麼走</h2><div class="sub">只看「每次亮燈的第一天」。對照組＝同一時期隨便哪一天買。「比對照好」是事件平均減對照平均，<b>正數才代表比隨便挑一天好</b>。</div>'
+
+  var rowsT="";
+  recent.forEach(function(r){
+    var S=r.S,p0=S.px[r.first],nowP=S.px[S.px.length-1],etf=null;
+    Object.keys(M.etf).sort().reverse().some(function(d){var x=etfOn(M,r.sec,d);if(x){etf=dw(d)+" "+x;return true}return false});
+    var lines=r.E.map(function(e){return'<div>'+dw(e.date)+' '+toolTag(e)+(e.extra?'<span class="sub"> '+e.extra+'</span>':'')+' <span class="sub">價位 '+px2(S.px[e.i])+'</span></div>'}).join("");
+    rowsT+='<tr><td><b>'+r.sec+'</b>'+(r.tools>=2?'<br>'+tag(r.tools+" 個工具","tE"):'')+'</td><td class="w">'+lines+'</td><td>'+px2(p0)+'<br><span class="sub">'+dw(S.dates[r.first])+'</span></td><td class="'+cls(nowP/p0-1)+'">'+px2(nowP)+'<br>'+pct(nowP/p0-1)+'</td><td>'+costCell(S)+'</td><td>'+(etf||'<span class="dim">—</span>')+'</td></tr>';
+  });
+  var pf=["C試買","T上跳","R★","C啟","C密"].map(function(t){var x=perf(M,allSec,evAll,t);var nm={"C試買":"資金脈絡「試／買」","T上跳":"時光機一天跳升","R★":"反彈地圖 ★","C啟":"水位「啟」","C密":"水位「密」"}[t];return nm+"：5 天 "+(x.d5==null?"—":pct(x.d5))+"、10 天 "+(x.d10==null?"—":pct(x.d10))+"（"+x.n+" 次）"}).join("<br>");
+  H+='<div class="card"><h2>② 今天亮了什麼（最近 '+WIN+' 個交易日，每次亮燈的日期和當天價位）</h2><div class="sub">不管回測好壞，亮過的都標出來，讓你拿來對照當天盤勢。「至今」＝從第一次亮燈那天的價位到現在的漲跌（板塊平均價）。成本區欄是各板塊前 '+COST_PER+' 檔代表個股：<span class="chip lo">區內／下方／高 <10%</span><span class="chip mid">高 10–20%</span><span class="chip hi">高 >20% 追高風險</span>（10%、20% 兩條線是我訂的、沒驗證）。</div>'
+   +(rowsT?'<div class="scroll"><table><thead><tr><th>板塊</th><th>亮了什麼（日期、工具、當天價位）</th><th>第一次亮燈價位</th><th>現在／至今</th><th>成本區</th><th>ETF 資金流</th></tr></thead><tbody>'+rowsT+'</tbody></table></div>':'<div class="note">最近 '+WIN+' 個交易日沒有任何板塊亮燈。</div>')
+   +'<div class="note"><b>這些燈過去的成績（比「隨便挑一天買」好多少，正數才算有用；僅供提醒你每種燈該信到什麼程度）：</b><br>'+pf+'</div></div>';
+  H+='<div class="card"><h2>③ 現在（最新一天）各板塊並排</h2><div class="sub">三個工具各看各的、不合成總分。最右邊是對應 ETF 最近一次的資金流（來自 etf-flows.js，目前只有 12/18）。</div>'
+   +'<div class="scroll"><table><thead><tr><th>板塊</th><th>資金脈絡（燈號・水位）</th><th>時光機位置分</th><th>反彈地圖</th><th>成本區（代表個股）</th><th>最近 5 天的事件</th><th>ETF 資金流</th></tr></thead><tbody>'+rowsC+'</tbody></table></div></div>';
+  H+='<div class="card"><h2>④ 兩個以上工具一起亮的日期（過去的紀錄）（我標出來的「比較值得看」）</h2><div class="sub">規則（我訂的、沒驗證）：同一板塊、5 個交易日內，資金脈絡「試／買」、時光機「一天跳升 3 分」、反彈地圖「★」至少兩個都亮。日期＝較晚亮的那一天。<b>只是「多個工具同意」，不是買點。</b></div>'
+   +(rowsB?'<div class="scroll"><table><thead><tr><th>日期</th><th>板塊</th><th>哪些工具</th><th>當天價位（板塊指數）</th><th>往後 5 天</th><th>往後 10 天</th><th>往後 20 天</th><th>10天內最痛</th><th>10天比大盤</th><th>現在價位／距當天</th><th>ETF 當天資金流</th></tr></thead><tbody>'+rowsB+'</tbody></table></div>':'<div class="note">這段期間沒有任何板塊同時有兩個工具亮。</div>')+'</div>';
+  H+='<div class="card"><h2>⑤ 回測成績單：各工具亮燈後，實際怎麼走</h2><div class="sub">只看「每次亮燈的第一天」。對照組＝同一時期隨便哪一天買。「比對照好」是事件平均減對照平均，<b>正數才代表比隨便挑一天好</b>。</div>'
    +'<div class="scroll"><table><thead><tr><th>工具／事件</th><th>看多久</th><th>有結果的次數</th><th>平均漲跌</th><th>中位數</th><th>賺錢比例</th><th>對照組平均</th><th>比對照好</th><th>最痛的一段（10天內，中位數）</th></tr></thead><tbody>'+rowsA+'</tbody></table></div>'
    +'<div class="note">白話：「中位數」比「平均」更不容易被一兩次大漲拉高；「賺錢比例」＝有幾成的事件後來是漲的。事件互相重疊（同一波行情可能有好幾個板塊同時亮），所以實際獨立的次數比表上的更少。</div></div>';
-  H+='<div class="card"><h2>③ 兩個以上工具一起亮的日期（我標出來的「比較值得看」）</h2><div class="sub">規則（我訂的、沒驗證）：同一板塊、5 個交易日內，資金脈絡「試／買」、時光機「一天跳升 3 分」、反彈地圖「★」至少兩個都亮。日期＝較晚亮的那一天。<b>只是「多個工具同意」，不是買點。</b></div>'
-   +(rowsB?'<div class="scroll"><table><thead><tr><th>日期</th><th>板塊</th><th>哪些工具</th><th>當天價位</th><th>往後 5 天</th><th>往後 10 天</th><th>往後 20 天</th><th>10天內最痛</th><th>現在價位／距當天</th><th>ETF 當天資金流</th></tr></thead><tbody>'+rowsB+'</tbody></table></div>':'<div class="note">這段期間沒有任何板塊同時有兩個工具亮。</div>')+'</div>';
-  H+='<div class="card"><h2>④ 現在（最新一天）各板塊並排</h2><div class="sub">三個工具各看各的、不合成總分。最右邊是對應 ETF 最近一次的資金流（來自 etf-flows.js，目前只有 12/18）。</div>'
-   +'<div class="scroll"><table><thead><tr><th>板塊</th><th>資金脈絡（燈號・水位）</th><th>時光機位置分</th><th>反彈地圖</th><th>最近 5 天的事件</th><th>ETF 資金流</th></tr></thead><tbody>'+rowsC+'</tbody></table></div></div>';
   /* E. ETF */
   var et=window.ETF_FLOWS,rowsE="";
   if(et){
@@ -335,21 +420,22 @@ function render(M,N){
       var sec=et.map[r.etf]||null,S=sec&&M.sectors[sec],c=S&&S.now.C,t=S&&S.now.T;
       rowsE+='<tr><td><b>'+r.etf+'</b><br><span class="sub">'+dw(r.d)+'</span></td><td>'+(sec||'<span class="dim">未對應</span>')+'</td><td class="'+cls(r.flow)+'">'+(r.flow>=0?"+":"")+r.flow+'M</td><td class="'+cls(r.chg)+'">'+(r.chg>=0?"+":"")+r.chg+'%</td><td>'+(c?"水位 "+Math.round(c.water):"—")+'</td><td>'+(t&&t.pos!=null?(t.pos/10).toFixed(1)+"/10":"—")+'</td></tr>';
     });
-    H+='<div class="card"><h2>⑤ ETF 資金流（只有 '+dw(et.ver)+' 一天）</h2><div class="sub">'+et.note+'</div><div class="scroll"><table><thead><tr><th>ETF</th><th>對應板塊（我配的）</th><th>當天資金流</th><th>ETF 當天漲跌</th><th>板塊水位</th><th>時光機位置分</th></tr></thead><tbody>'+rowsE+'</tbody></table></div>'
+    H+='<div class="card"><h2>⑥ ETF 資金流（只有 '+dw(et.ver)+' 一天）</h2><div class="sub">'+et.note+'</div><div class="scroll"><table><thead><tr><th>ETF</th><th>對應板塊（我配的）</th><th>當天資金流</th><th>ETF 當天漲跌</th><th>板塊水位</th><th>時光機位置分</th></tr></thead><tbody>'+rowsE+'</tbody></table></div>'
      +'<div class="note"><b>怎麼追蹤（先講好，之後不改規則）：</b>你每週五把 10 個 ETF 最近一週的資金流加進 etf-flows.js。累積到約 20 週以前，不下結論。<b>兩個方向都記</b>：「流入大→之後更強」和「流入大→之後更弱」。目前我查到的一份研究（Brown、Davies、Ringgenberg 2021，月頻、全市場 ETF）是後者（流入大的後來報酬較低），但那不等於你的板塊短線。目前這一天的資料，流入的都是當天漲的、流出的都是當天跌的，所以現在看不出是「流入帶動」還是「漲了才流入」。</div></div>';
   }
   $("res").innerHTML=H;
-  $("foot").innerHTML="引擎版本：時光機＝"+(ENGVER.tm||"沒抓到")+"｜資金脈絡＝"+(ENGVER.chain||"沒抓到")+"｜反彈地圖＝"+(ENGVER.rb||"沒抓到")+(ERR.length?'<br><span class="warn">⚠ '+ERR.join("；")+'</span>':"")
+  $("foot").innerHTML="引擎版本：時光機＝"+(ENGVER.tm||"沒抓到")+"｜資金脈絡＝"+(ENGVER.chain||"沒抓到")+"｜反彈地圖＝"+(ENGVER.rb||"沒抓到")+"｜成本區＝"+(ENGVER.cost||"沒抓到")+(ERR.length?'<br><span class="warn">⚠ '+ERR.join("；")+'</span>':"")
    +"<br>板塊對應（時光機↔資金脈絡）是我配的，只配概念幾乎相同的 6 組："+Object.keys(TM2C).map(function(k){return k+"→"+TM2C[k]}).join("、")+"；其他時光機板塊用它自己的價格，不能和別的工具交叉。三個工具的籃子成分不完全一樣。";
 }
 
 $("go").onclick=async function(){
-  var btn=$("go");btn.disabled=true;ERR=[];RAW={tm:null,chain:null,rb:null};ENGVER={};
+  var btn=$("go");btn.disabled=true;ERR=[];RAW={tm:null,chain:null,rb:null,cost:null};ENGVER={};
   var N=parseInt($("selN").value,10)||120;
   try{RAW.tm=await getTM(N)}catch(e){ERR.push("時光機失敗："+e.message)}
   try{RAW.chain=await getChain(N)}catch(e){ERR.push("資金脈絡失敗："+e.message)}
   try{RAW.rb=await getRB(N)}catch(e){ERR.push("反彈地圖失敗："+e.message)}
-  say("整理中…",95);
+  try{RAW.cost=await getCost()}catch(e){ERR.push("成本區失敗："+e.message)}
+  say("整理中…",97);
   try{var M=buildModel();render(M,N);say("完成"+(ERR.length?"（有 "+ERR.length+" 個工具失敗，見最下面）":""),100)}catch(e){say("整理失敗："+e.message,100);ERR.push(e.stack||e.message)}
   btn.disabled=false;
 };
