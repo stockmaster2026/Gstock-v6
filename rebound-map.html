@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.29</title>
+<title>反彈力道地圖 v0.30</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.29（新：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
+<h1>🌄 反彈力道地圖 v0.30（新：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
-<div class="ctl"><button id="go">開始（約 2–3 分鐘）</button></div>
+<div class="ctl"><button id="go">開始（約 2–3 分鐘）</button> <span class="dim" style="font-size:.78rem">資料長度：</span><select id="histSel" style="background:#161c33;color:#e6e9f5;border:1px solid #2a3150;border-radius:8px;padding:6px 8px;font-size:.8rem"><option value="2y">2 年（日常用）</option><option value="5y">5 年（研究用，較慢）</option></select></div>
 <div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.29', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.30', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -82,13 +82,15 @@ var STORAGE_KEY_RADAR='rrg_sectors_v2';
   }
 
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
-function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range=2y&interval=1d'; }
-  function tryProxy(proxyIndex, ticker, errs) {
+var HIST=(function(){ try{ return localStorage.getItem('rbmap_hist_v1')==='5y'?'5y':'2y'; }catch(e){ return '2y'; } })();
+function histDays(r){ return r==='5y'?1300:460; }
+function buildYahooURL(t,range){ return 'https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?range='+(range||HIST)+'&interval=1d'; }
+  function tryProxy(proxyIndex, ticker, errs, range) {
     errs = errs || [];
     if (proxyIndex>=PROXIES.length) {
       return Promise.reject(new Error('all_proxies_failed ｜ ' + errs.join('  /  ')));
     }
-    var yahooUrl=buildYahooURL(ticker);
+    var yahooUrl=buildYahooURL(ticker,range);
     var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
     return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
       .then(function(j){
@@ -124,18 +126,18 @@ function buildYahooURL(t){ return 'https://query1.finance.yahoo.com/v8/finance/c
           vv.push((vol===null||vol===undefined||isNaN(vol))?null:vol);
         }
         if(vc.length<WARMUP+2) throw new Error('bars_'+vc.length+'_need_'+(WARMUP+2));
-        return { dates: noStamp ? null : vd.slice(-DAYS_NEEDED),
-                 closes: vc.slice(-DAYS_NEEDED),
-                 vols:   vv.slice(-DAYS_NEEDED),
-                 highs:  vh.slice(-DAYS_NEEDED),
-                 lows:   vl.slice(-DAYS_NEEDED),
-                 opens:  vo.slice(-DAYS_NEEDED) };
+        return { dates: noStamp ? null : vd.slice(-histDays(range)),
+                 closes: vc.slice(-histDays(range)),
+                 vols:   vv.slice(-histDays(range)),
+                 highs:  vh.slice(-histDays(range)),
+                 lows:   vl.slice(-histDays(range)),
+                 opens:  vo.slice(-histDays(range)) };
       }).catch(function(e){
         errs.push('P'+(proxyIndex+1)+'='+((e&&e.message)||e));
-        return tryProxy(proxyIndex+1, ticker, errs);
+        return tryProxy(proxyIndex+1, ticker, errs, range);
       });
   }
-  function fetchPrice(ticker) { return tryProxy(0, ticker, []); }function el(id){return document.getElementById(id);}
+  function fetchPrice(ticker,range) { return tryProxy(0, ticker, [], range||HIST); }function el(id){return document.getElementById(id);}
 function dayKey(ts){return Math.floor(ts/86400);}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function fmtD(ts){ var d=new Date(ts*1000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
@@ -218,8 +220,10 @@ var COSTPOS={below:['在成本區<b>下方</b>（這批人現在是虧的）','#
 function costTx(r,t){ var ci=costInfo(r,t); if(!ci) return ''; if(ci.cls==='bad') return '<span style="color:#8d96b5">成本區：算不出來（幾種算法差太多，沒有一個大家都在買的價位）</span>';
   var P=COSTPOS[ci.pos]; return '<span style="color:'+P[1]+'">成本區 '+ci.lo.toFixed(2)+'～'+ci.hi.toFixed(2)+(ci.cls==='part'?'（部分可算）':'')+'（中間 '+ci.mid.toFixed(2)+'）：收盤 '+ci.px.toFixed(2)+' 比中間'+(ci.gm>=0?'高 ':'低 ')+Math.abs(ci.gm*100).toFixed(1)+'% → '+P[0]+'</span>'; }
 // ── v0.28：停損與大跌日。停損＝★ 之後第一個「收盤」≤ ★ 當天收盤 −7% 的日子（−7% 取自 O'Neil／Minervini 常講的 7～8% 停損；這裡用收盤價判斷，沒看盤中；實際遇到跳空會比 −7% 更慘）。
-var STOP=7;
+var STOP=7, ATRK=2;
 function stopIdx(r,a,n){ var lim=r.c[a]*(1-STOP/100), i; for(i=a+1;i<n;i++) if(r.c[i]<=lim) return i; return -1; }
+function atrPct(r,a){ var p=(DATA&&DATA.per&&r.key)?DATA.per[r.key]:null; if(!p||!p.h) return null; if(!p.F) facPrep(p); var v=p.F.atr[a]; return v?v/p.c[a]*100:null; }
+function stopAIdx(r,a,n){ var pa=atrPct(r,a); if(pa==null) return -2; var lim=r.c[a]*(1-ATRK*pa/100), i; for(i=a+1;i<n;i++) if(r.c[i]<=lim) return i; return -1; }
 function bigDrop(r,a,b,pct){ var out=null,i; for(i=Math.max(1,a);i<=b;i++){ var x=(r.c[i]/r.c[i-1]-1)*100; if(x<=-pct&&(!out||x<out.x)) out={i:i,x:x}; } return out; }
 function dropTx(r,k0,n){ var L=[],i,stk=isStk(r); for(i=Math.max(1,k0);i<n;i++){ var x=(r.c[i]/r.c[i-1]-1)*100; if(x<=-12){ var P=r.c[i-1], Q=r.c[i], Z=r.c[n-1], rec=(Z-Q)/(P-Q)*100;
     L.push('<b>'+fmtD(r.d[i])+'</b> 單日 <b style="color:#ff6b6b">'+sg(x)+'</b>（'+(stk?'跌前收 '+P.toFixed(2)+' → 當天收 '+Q.toFixed(2)+'；':'')+'今天'+(stk?' '+Z.toFixed(2):'')+'：<b>已回補 '+rec.toFixed(0)+'%</b> 的跌幅'+(rec>=100?'，已經收復甚至超過跌前':'')+'）'); } }
@@ -260,10 +264,10 @@ async function run(){
   el('go').disabled=true; el('out').innerHTML='';
   var secs=sectorsOf(), tkSec={}, uniq=[];
   secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(!t) return; if(!tkSec[t]){ tkSec[t]=s.name; uniq.push(t); } }); });
-  el('status').innerHTML='抓大盤 SPY…'; var spy; try{ spy=await fetchPrice('SPY'); }catch(e){ el('status').innerHTML='❌ 抓不到 SPY：'+e.message; el('go').disabled=false; return; }
+  var EFF=HIST; el('status').innerHTML='抓大盤 SPY（'+(EFF==='5y'?'5 年':'2 年')+'）…'; var spy; try{ spy=await fetchPrice('SPY',EFF); }catch(e){ if(EFF==='5y'){ EFF='2y'; el('status').innerHTML='5 年資料抓不到，改用 2 年…'; try{ spy=await fetchPrice('SPY','2y'); }catch(e2){ el('status').innerHTML='❌ 抓不到 SPY：'+e2.message; el('go').disabled=false; return; } } else { el('status').innerHTML='❌ 抓不到 SPY：'+e.message; el('go').disabled=false; return; } }
   if(!spy.dates){ el('status').innerHTML='❌ 大盤沒有日期資料'; el('go').disabled=false; return; }
   var per={}, failed=[], done=0, next=0, t0=Date.now();
-  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:spy.dates,closes:spy.closes}); if(al.c.length<80) throw new Error('short'); per[t]=al; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); el('status').innerHTML='抓價格 '+done+'/'+uniq.length+'（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'; await sleep(150); } }
+  async function worker(){ while(next<uniq.length){ var t=uniq[next++]; try{ var px; try{ px=await fetchPrice(t,EFF); }catch(e0){ if(EFF==='5y') px=await fetchPrice(t,'2y'); else throw e0; } if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:spy.dates,closes:spy.closes}); if(al.c.length<80) throw new Error('short'); per[t]=al; }catch(e){ failed.push(t); } done++; var eta=Math.round((Date.now()-t0)/done*(uniq.length-done)/1000); el('status').innerHTML='抓價格 '+done+'/'+uniq.length+'（還要約 '+Math.floor(eta/60)+' 分 '+(eta%60)+' 秒）'; await sleep(150); } }
   await Promise.all([worker(),worker(),worker()]);
   // 板塊＝成分股等權平均
   var D=spy.dates, sectors={};
@@ -271,9 +275,9 @@ async function run(){
     var maps=mem.map(function(t){ var m={}; for(var i=0;i<per[t].d.length;i++) m[dayKey(per[t].d[i])]=per[t].c[i]; return m; });
     var idx=[100], k, q; for(k=1;k<D.length;k++){ var kc=dayKey(D[k]), kp=dayKey(D[k-1]), sum=0, cnt=0; for(q=0;q<maps.length;q++){ var x=maps[q][kc], y=maps[q][kp]; if(x>0&&y>0){ sum+=x/y-1; cnt++; } } idx.push(idx[k-1]*(1+(cnt>=3?sum/cnt:0))); }
     sectors[sc.name]={name:sc.name,c:idx,b:spy.closes,d:D,members:mem}; });
-  DATA={spy:spy,per:per,tkSec:tkSec,sectors:sectors,failed:failed};
-  el('status').innerHTML='完成 · '+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
-  render(); try{ saveSnap(); }catch(e){} el('go').disabled=false;
+  DATA={spy:spy,per:per,tkSec:tkSec,sectors:sectors,failed:failed,hist:EFF};
+  el('status').innerHTML='完成 · '+(EFF==='5y'?'5 年資料 · ':'2 年資料 · ')+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
+  render(); try{ saveSnap(); }catch(e){} try{ fwdSave().then(fwdLoad).catch(function(e){ FWD.err=String(e&&e.message||e); render(); }); }catch(e){} el('go').disabled=false;
 }
 var SELSEC={}, CUST=[], TAIL=null, SAVED={};
 try{ SAVED=JSON.parse(localStorage.getItem('rbmap_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||[]; }catch(e){}
@@ -292,7 +296,7 @@ function items(){
 async function addCustom(txt){
   var list=String(txt||'').toUpperCase().split(/[^A-Z0-9.\-]+/).filter(function(x){return x;}), bad=[], i;
   for(i=0;i<list.length;i++){ var t=list[i]; if(CUST.indexOf(t)>=0) continue;
-    if(!DATA.per[t]){ el('status').innerHTML='抓自選 '+t+'…'; try{ var px=await fetchPrice(t); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:DATA.spy.dates,closes:DATA.spy.closes}); if(al.c.length<80) throw new Error('short'); DATA.per[t]=al; }catch(e){ bad.push(t); continue; } }
+    if(!DATA.per[t]){ el('status').innerHTML='抓自選 '+t+'…'; try{ var px=await fetchPrice(t,DATA.hist||'2y'); if(!px.dates) throw new Error('nd'); var al=alignPair(px,{dates:DATA.spy.dates,closes:DATA.spy.closes}); if(al.c.length<80) throw new Error('short'); DATA.per[t]=al; }catch(e){ bad.push(t); continue; } }
     CUST.push(t); }
   if(CUST.length) MODE='stk';
   saveScope(); el('status').innerHTML='完成 · '+Object.keys(DATA.per).length+' 檔'+(bad.length?' · ⚠ 抓不到：'+bad.join('、'):''); render();
@@ -424,7 +428,7 @@ function lightHist(r){
     function fw(h){ if(a+h>n-1) return '還沒滿 '+h+' 天'; var x=(r.c[a+h]/r.c[a]-1)*100, y=x-((r.b[a+h]/r.b[a]-1)*100); return h+' 天後 <b style="color:'+(x>=0?'#3ddc97':'#ff6b6b')+'">'+sg(x)+'</b>（比大盤 '+sg(y)+'）'; }
     var bd=isPre?null:bigDrop(r,a-5,a,15), retry=''; if(!isPre){ for(var pj=0;pj<ix0;pj++){ if(pj===0&&C.pre) continue; var pa=k0+runs[pj][0], ps=stopIdx(r,pa,n); if(ps>=0&&ps<a){ retry=' <b style="color:#ffb347">［第二次嘗試：前一個 ★ '+fmtD(r.d[pa])+' 已在 '+fmtD(r.d[ps])+' 觸及停損］</b>'; break; } } }
     var head=isPre?'<b style="color:#9aa3c4">窗口之前就亮的那一段（'+fmtD(r.d[a])+' 是窗口第一天，不是這段的第一天，所以不標 ★）</b>':'<b style="color:#fff">★ '+fmtD(r.d[a])+'</b>'+pxT(r,a)+' 第一天'+qTx(r,a)+retry+(bd?' <b style="color:#ff6b6b">⚠ ★ 前 5 天內有單日大跌 '+sg(bd.x)+'（'+fmtD(r.d[bd.i])+'）：先查是什麼消息，這不是一般回檔</b>':'');
-    lines.push(head+'｜'+fw(5)+'、'+fw(10)+'｜到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b><br><span class="dim">　綠燈共 '+(rn[1]-rn[0]+1)+' 天'+(isPre?'以上（窗口之前就亮）':'')+(cont?'，現在還亮著':'，到 '+fmtD(r.d[b])+' 結束')+'</span>'+(isPre?'':waveTx(r,a,n)+(function(){ var si=stopIdx(r,a,n); return '<br>　'+(si>=0?'<b style="color:#ff6b6b">❌ 若設 −'+STOP+'% 停損：'+fmtD(r.d[si])+' 收盤跌破'+(isStk(r)?'（收 '+r.c[si].toFixed(2)+'）':'')+'，這一檔就出場了（之後再漲，也不算這次的）</b>':'<span style="color:#3ddc97">✅ 到今天收盤都沒碰到 −'+STOP+'% 停損線</span>'); })())+'<br><span style="color:#b8c1e8">　均線（'+(isPre?'窗口第一天':'★ 當天')+'）：'+maTx(maInfo(r,a))+'<br>　'+(kU?evTxt('KD 金叉（K 站上 D 的第一天）',evAfter(kU,a,n,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }),a):'KD 金叉：板塊指數沒有高低價，不算')+'<br>　'+evTxt('MACD 柱轉正（轉綠）',evAfter(mU,a,n,function(x){ return mh[x]!=null&&mh[x]>0; }),a)+(function(){ var tt=rrgFor(r,a); return tt?'<br>　RRG：'+tt:''; })()+(function(){ var ct=costTx(r,a); return ct?'<br>　'+ct:''; })()+'</span>'); });
+    lines.push(head+'｜'+fw(5)+'、'+fw(10)+'｜到今天 <b style="color:'+(gain>=0?'#3ddc97':'#ff6b6b')+'">'+sg(gain)+'</b><br><span class="dim">　綠燈共 '+(rn[1]-rn[0]+1)+' 天'+(isPre?'以上（窗口之前就亮）':'')+(cont?'，現在還亮著':'，到 '+fmtD(r.d[b])+' 結束')+'</span>'+(isPre?'':waveTx(r,a,n)+(function(){ var si=stopIdx(r,a,n); return '<br>　'+(si>=0?'<b style="color:#ff6b6b">❌ 若設 −'+STOP+'% 停損：'+fmtD(r.d[si])+' 收盤跌破'+(isStk(r)?'（收 '+r.c[si].toFixed(2)+'）':'')+'，這一檔就出場了（之後再漲，也不算這次的）</b>':'<span style="color:#3ddc97">✅ 到今天收盤都沒碰到 −'+STOP+'% 停損線</span>'); })())+(function(){ var pa=atrPct(r,a); if(pa==null) return ''; var sa=stopAIdx(r,a,n); return '<br><span style="color:#b8c1e8">　依波動停損（'+ATRK+'×ATR(14)＝−'+(ATRK*pa).toFixed(1)+'%，這檔平常一天上下約 '+pa.toFixed(1)+'%）：</span>'+(sa>=0?'<b style="color:#ff9a9a">❌ '+fmtD(r.d[sa])+' 收盤跌破（收 '+r.c[sa].toFixed(2)+'）</b>':'<span style="color:#3ddc97">✅ 到今天收盤都沒碰到</span>'); })()+'<br><span style="color:#b8c1e8">　均線（'+(isPre?'窗口第一天':'★ 當天')+'）：'+maTx(maInfo(r,a))+'<br>　'+(kU?evTxt('KD 金叉（K 站上 D 的第一天）',evAfter(kU,a,n,function(x){ return kd.K[x]!=null&&kd.D[x]!=null&&kd.K[x]>kd.D[x]; }),a):'KD 金叉：板塊指數沒有高低價，不算')+'<br>　'+evTxt('MACD 柱轉正（轉綠）',evAfter(mU,a,n,function(x){ return mh[x]!=null&&mh[x]>0; }),a)+(function(){ var tt=rrgFor(r,a); return tt?'<br>　RRG：'+tt:''; })()+(function(){ var ct=costTx(r,a); return ct?'<br>　'+ct:''; })()+'</span>'); });
   var now=last==='G'?'':'現在是 '+NM[last]+(last==='Y'?'（已走一段）':(last==='R'?'（位置偏高）':(last==='N'?'（比大盤弱）':'（沒在反彈狀態）')))+(runs.length?'':'，最近 40 個交易日沒亮過 🟢');
   var maNow='<span style="color:#b8c1e8">今天均線：'+maTx(maInfo(r,n-1))+'</span>'+(function(){ var ct=costTx(r,n-1); return ct?'<br>今天'+ct:''; })();
   var redTx=rruns.length?'<div style="margin-top:3px;font-size:.68rem;line-height:1.5"><span style="color:#ff6b6b"><b>🔴 位置偏高</b></span>：'+rruns.slice(-4).map(function(rn){ var pre=(rn[0]===0), len=rn[1]-rn[0]+1, cont=(rn[1]===g.length-1), a=k0+rn[0];
@@ -446,7 +450,7 @@ function evCard(rows){
     function f(a,h){ return (a+h<=n-1)?(r.c[a+h]/r.c[a]-1)*100:null; }
     C.runs.forEach(function(rn,ix){ if(ix===0&&C.pre) return; var a=C.k0+rn[0], e={r:r,a:a,dk:r.d[a],gain:(r.c[n-1]/r.c[a]-1)*100,d5:f(a,5),dd:0,grp:'X',eg:null,up:null,age:null,cb:'X',dh:null}, i, mi=maInfo(r,a);
       for(i=a+1;i<n;i++){ var x=(r.c[i]/r.c[a]-1)*100; if(x<e.dd) e.dd=x; } e.up=mi?mi.up:null;
-      e.si=stopIdx(r,a,n); e.stop=e.si>=0; e.gs=e.stop?-STOP:e.gain; e.re=stoppedAt.some(function(sx){return sx<a;}); if(e.stop) stoppedAt.push(e.si);
+      e.si=stopIdx(r,a,n); e.stop=e.si>=0; e.gs=e.stop?-STOP:e.gain; e.pa=atrPct(r,a); e.sia=stopAIdx(r,a,n); e.stopA=e.sia>=0; e.gsa=(e.sia===-2)?null:(e.stopA?-ATRK*e.pa:e.gain); e.re=stoppedAt.some(function(sx){return sx<a;}); if(e.stop) stoppedAt.push(e.si);
       var ci=costInfo(r,a); e.cb=!ci?'X':(ci.cls==='bad'?'N':ci.pos);
       var h20=a, k; for(k=Math.max(0,a-20);k<=a;k++) if(r.c[k]>r.c[h20]) h20=k; e.dh=(r.c[a]/r.c[h20]-1)*100;
       if(o){ var j=rrgIdx(key,r.d[a]); if(j!==null&&o.q[j]!==null&&o.q[j]!==undefined){ var sd=DATA.sectors[key].d, L=o.q.length-1;
@@ -455,19 +459,19 @@ function evCard(rows){
       E.push(e); });
     if(o){ var sdd=DATA.sectors[key].d; rrgEps(o).forEach(function(ep){ var ai=di[sdd[ep[0]]]; if(ai===undefined||ai<C.k0||ai>=n-1) return; var h20=ai, k; for(k=Math.max(0,ai-20);k<=ai;k++) if(r.c[k]>r.c[h20]) h20=k;
       var ent={r:r,a:ai,dk:r.d[ai],col:C.g[ai-C.k0],gain:(r.c[n-1]/r.c[ai]-1)*100,d5:f(ai,5),dd:0,dh:(r.c[ai]/r.c[h20]-1)*100}, i; for(i=ai+1;i<n;i++){ var x=(r.c[i]/r.c[ai]-1)*100; if(x<ent.dd) ent.dd=x; }
-      ent.si=stopIdx(r,ai,n); ent.stop=ent.si>=0; ent.gs=ent.stop?-STOP:ent.gain; RE.push(ent); }); }
+      ent.si=stopIdx(r,ai,n); ent.stop=ent.si>=0; ent.gs=ent.stop?-STOP:ent.gain; ent.pa=atrPct(r,ai); ent.sia=stopAIdx(r,ai,n); ent.stopA=ent.sia>=0; ent.gsa=(ent.sia===-2)?null:(ent.stopA?-ATRK*ent.pa:ent.gain); RE.push(ent); }); }
   });
   if(!E.length&&!RE.length) return '';
   var GN={A:'★ 當天，板塊 RRG 已經在領先',B:'★ 當天沒領先，但 15 天內進入領先',C:'★ 當天沒領先，15 天內也沒進入',D:'★ 還太新（不滿 15 天，還不知道會不會進）',X:'沒有 RRG 可比'};
   var th='style="text-align:left;padding:5px 8px;color:#9aa3c4;font-weight:600;border-bottom:1px solid #2a3150;font-size:.72rem"', td='style="padding:6px 8px;border-bottom:1px solid #1d2440;font-size:.78rem;vertical-align:top"';
   function pc(v){ return v==null?'—':'<b style="color:'+(v>=0?'#3ddc97':'#ff6b6b')+'">'+sg(v)+'</b>'; }
   function uniq(a){ var m={}; a.forEach(function(e){ m[e.dk]=1; }); return Object.keys(m).length; }
-  function line(nm,a,withEg){ if(!a.length) return '<tr><td '+td+'>'+nm+'</td><td '+td+' colspan="8" class="dim">沒有</td></tr>';
-    var win=a.filter(function(e){return e.gain>0;}).length/a.length*100, d5=med(a.filter(function(e){return e.d5!=null;}).map(function(e){return e.d5;})), eg=withEg?med(a.filter(function(e){return e.eg!=null;}).map(function(e){return e.eg;})):null, st=a.filter(function(e){return e.stop;}).length/a.length*100, un=uniq(a);
-    return '<tr><td '+td+'>'+nm+'</td><td '+td+'>'+a.length+(a.length<8?' <span style="color:#ffd166">（太少）</span>':'')+'</td><td '+td+'>'+un+(un<3?' <span style="color:#ffd166">（幾乎同一天）</span>':'')+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.gain;})))+'</td><td '+td+'>'+win.toFixed(0)+'%</td><td '+td+'>'+pc(d5)+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.dd;})))+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.gs;})))+'<div class="dim">被停損 '+st.toFixed(0)+'%</div></td><td '+td+'>'+(withEg?pc(eg):'—')+'</td></tr>'; }
-  var head='<tr><td '+th+'>分組</td><td '+th+'>件數</td><td '+th+'>不同日期數</td><td '+th+'>買進日 → 到今天（中位數）</td><td '+th+'>到今天賺錢的比例</td><td '+th+'>買進後 5 天（中位數）</td><td '+th+'>買進後最深回檔（中位數）</td><td '+th+'>帶 −'+STOP+'% 停損版（中位數）</td><td '+th+'>改買在 RRG 進入日（中位數）</td></tr>';
-  function tbl(title,rowsHtml,note){ return '<div style="font-weight:700;color:#7aa2ff;margin:12px 0 3px">'+title+'</div>'+(note?'<div class="sub dim" style="margin:0 0 4px">'+note+'</div>':'')+'<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:860px">'+head+rowsHtml+'</table></div>'; }
-  var h='<div class="card big"><div class="hd">★ 全部事件追蹤（含沒進 RRG 領先的，避免只看成功的）</div><div class="sub dim" style="margin:0 0 6px">這 40 個交易日內，每一個 ★（綠燈第一天）都算一件，不管後來有沒有進 RRG 領先、賺或賠。「最深回檔」＝從買進日收盤，到之後最低那天的收盤；中位數＝排在中間的那一件（比平均數不容易被一兩檔大漲拉走）。<b>「不同日期數」</b>＝這些件數來自幾個不同的日子：同一天、同一板塊亮的是同一個事件，件數再多也只算一次觀察。「帶 −'+STOP+'% 停損版」＝買進後收盤跌破 −'+STOP+'% 就出場（記成 −'+STOP+'%），沒碰到就抱到今天。</div>';
+  function line(nm,a,withEg){ if(!a.length) return '<tr><td '+td+'>'+nm+'</td><td '+td+' colspan="9" class="dim">沒有</td></tr>';
+    var win=a.filter(function(e){return e.gain>0;}).length/a.length*100, d5=med(a.filter(function(e){return e.d5!=null;}).map(function(e){return e.d5;})), eg=withEg?med(a.filter(function(e){return e.eg!=null;}).map(function(e){return e.eg;})):null, st=a.filter(function(e){return e.stop;}).length/a.length*100, un=uniq(a), aa=a.filter(function(e){return e.gsa!=null;});
+    return '<tr><td '+td+'>'+nm+'</td><td '+td+'>'+a.length+(a.length<8?' <span style="color:#ffd166">（太少）</span>':'')+'</td><td '+td+'>'+un+(un<3?' <span style="color:#ffd166">（幾乎同一天）</span>':'')+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.gain;})))+'</td><td '+td+'>'+win.toFixed(0)+'%</td><td '+td+'>'+pc(d5)+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.dd;})))+'</td><td '+td+'>'+pc(med(a.map(function(e){return e.gs;})))+'<div class="dim">被停損 '+st.toFixed(0)+'%</div></td><td '+td+'>'+(aa.length?pc(med(aa.map(function(e){return e.gsa;})))+'<div class="dim">被停損 '+(aa.filter(function(e){return e.stopA;}).length/aa.length*100).toFixed(0)+'%（停損線中位數 −'+med(aa.map(function(e){return ATRK*e.pa;})).toFixed(1)+'%）</div>':'—')+'</td><td '+td+'>'+(withEg?pc(eg):'—')+'</td></tr>'; }
+  var head='<tr><td '+th+'>分組</td><td '+th+'>件數</td><td '+th+'>不同日期數</td><td '+th+'>買進日 → 到今天（中位數）</td><td '+th+'>到今天賺錢的比例</td><td '+th+'>買進後 5 天（中位數）</td><td '+th+'>買進後最深回檔（中位數）</td><td '+th+'>帶 −'+STOP+'% 停損版（中位數）</td><td '+th+'>帶依波動停損版 '+ATRK+'×ATR（中位數）</td><td '+th+'>改買在 RRG 進入日（中位數）</td></tr>';
+  function tbl(title,rowsHtml,note){ return '<div style="font-weight:700;color:#7aa2ff;margin:12px 0 3px">'+title+'</div>'+(note?'<div class="sub dim" style="margin:0 0 4px">'+note+'</div>':'')+'<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:980px">'+head+rowsHtml+'</table></div>'; }
+  var h='<div class="card big"><div class="hd">★ 全部事件追蹤（含沒進 RRG 領先的，避免只看成功的）</div><div class="sub dim" style="margin:0 0 6px">這 40 個交易日內，每一個 ★（綠燈第一天）都算一件，不管後來有沒有進 RRG 領先、賺或賠。「最深回檔」＝從買進日收盤，到之後最低那天的收盤；中位數＝排在中間的那一件（比平均數不容易被一兩檔大漲拉走）。<b>「不同日期數」</b>＝這些件數來自幾個不同的日子：同一天、同一板塊亮的是同一個事件，件數再多也只算一次觀察。「帶 −'+STOP+'% 停損版」＝買進後收盤跌破 −'+STOP+'% 就出場（記成 −'+STOP+'%），沒碰到就抱到今天。「依波動停損版」＝停損線放在 '+ATRK+' 倍「這檔平常一天的上下幅度（ATR，14 天平均）」之下：震得大的股票停損線放得比較遠，震得小的比較近（O\'Neil 的 7–8% 是「最大虧損上限」，Minervini 另外教依個股波動調整；倍數沒有通用答案，'+ATRK+' 是我先試的）。停損拉寬時，每次買的股數要跟著減少，這樣單筆最大虧損的金額才不會變多。</div>';
   if(E.length){
     var rg='';['A','B','C','D','X'].forEach(function(k){ var a=E.filter(function(e){return e.grp===k;}); if(k==='X'&&!a.length) return; rg+=line(GN[k],a,k==='B'); });
     h+=tbl('① 依 RRG 分組：★ 之後板塊有沒有進入領先',rg);
@@ -494,7 +498,7 @@ function evCard(rows){
   var nearG=E.filter(function(e){return e.cb==='below'||e.cb==='in';}), farG=E.filter(function(e){return e.cb==='high'||e.cb==='far';});
   if(nearG.length>=5&&farG.length>=5){ var mn=m(nearG), mf=m(farG); vv.push('成本區：★ 當天離成本近（下方或裡面）的 '+nearG.length+' 件（來自 '+uniq(nearG)+' 個不同日期），到今天中位數 '+sg(mn)+'；比成本中間高 10% 以上的 '+farG.length+' 件（'+uniq(farG)+' 個不同日期）是 '+sg(mf)+'。'+(mn>mf+5?'<b>這份資料支持「離成本遠就別追」</b>，但'+(Math.min(uniq(nearG),uniq(farG))<4?'兩邊的不同日期都太少，可能只是同一兩個事件。':'還是要用更長的時間驗證。'):(mf>mn+5?'<b>這份資料沒有支持</b>：離成本遠的反而比較好（動能股常常離成本很遠還繼續漲）。':'兩邊差不多，這份資料還看不出差別。'))); }
   else if(E.some(function(e){return e.cb!=='X'&&e.cb!=='N';})) vv.push('成本區分組目前樣本太少（離成本近的 '+nearG.length+' 件、離成本遠的 '+farG.length+' 件），先當紀錄。');
-  if(E.length>=8){ var gA=m(E), gS=med(E.map(function(e){return e.gs;})), nSt=E.filter(function(e){return e.stop;}).length; vv.push('停損：全部 ★ '+E.length+' 件，不設停損抱到今天中位數 '+sg(gA)+'；設 −'+STOP+'% 停損中位數 '+sg(gS)+'，其中 <b>'+(nSt/E.length*100).toFixed(0)+'%</b> 被停損出場。'+(nSt/E.length>0.3?'被停損的比例不低：這 40 天很多 ★ 是先回檔才上去的，−'+STOP+'% 會把一部分「先洗再漲」的洗出去。':'')); }
+  if(E.length>=8){ var EA=E.filter(function(e){return e.gsa!=null;}); if(EA.length>=8) vv.push('依波動停損：用 '+ATRK+'×ATR 取代固定 −'+STOP+'%（停損線中位數 −'+med(EA.map(function(e){return ATRK*e.pa;})).toFixed(1)+'%）後，被停損的比例從 '+(EA.filter(function(e){return e.stop;}).length/EA.length*100).toFixed(0)+'% 變成 '+(EA.filter(function(e){return e.stopA;}).length/EA.length*100).toFixed(0)+'%，帶停損版中位數 '+sg(med(EA.map(function(e){return e.gs;})))+' → '+sg(med(EA.map(function(e){return e.gsa;})))+'。（停損拉寬，單筆虧損會變大，要靠減少股數控制。）'); var gA=m(E), gS=med(E.map(function(e){return e.gs;})), nSt=E.filter(function(e){return e.stop;}).length; vv.push('停損：全部 ★ '+E.length+' 件，不設停損抱到今天中位數 '+sg(gA)+'；設 −'+STOP+'% 停損中位數 '+sg(gS)+'，其中 <b>'+(nSt/E.length*100).toFixed(0)+'%</b> 被停損出場。'+(nSt/E.length>0.3?'被停損的比例不低：這 40 天很多 ★ 是先回檔才上去的，−'+STOP+'% 會把一部分「先洗再漲」的洗出去。':'')); }
   var RA=E.filter(function(e){return e.re;}), FA=E.filter(function(e){return !e.re;}); if(RA.length>=3) vv.push('「停損後再亮的 ★（第二次嘗試）」有 '+RA.length+' 件，到今天中位數 '+sg(m(RA))+'；第一次亮的 '+FA.length+' 件是 '+sg(m(FA))+(RA.length<8?'（第二次嘗試的件數還太少）':'')+'。');
   if(RE.length>=8){ var cG=RE.filter(function(e){return e.col==='G';}), cR=RE.filter(function(e){return e.col==='R';}), hH=RE.filter(function(e){return e.dh>-2;}), hL=RE.filter(function(e){return e.dh<=-8;}); var t6=[];
     if(hH.length>=4&&hL.length>=4) t6.push('RRG 進入日價格就在近 20 日高點的 '+hH.length+' 件（'+uniq(hH)+' 個不同日期）到今天中位數 '+sg(med(hH.map(function(e){return e.gain;})))+'、被停損 '+(hH.filter(function(e){return e.stop;}).length/hH.length*100).toFixed(0)+'%；離高點超過 8% 的 '+hL.length+' 件（'+uniq(hL)+' 個不同日期）是 '+sg(med(hL.map(function(e){return e.gain;})))+'、被停損 '+(hL.filter(function(e){return e.stop;}).length/hL.length*100).toFixed(0)+'%。');
@@ -527,15 +531,18 @@ async function runBT(mode){
   if(mode==='sec') Object.keys(DATA.sectors).forEach(function(n){ var q=DATA.sectors[n]; ents.push({n:n,c:q.c,b:q.b,min:SECMIN}); });
   else Object.keys(DATA.per).forEach(function(t){ var q=DATA.per[t]; ents.push({n:t,c:q.c,b:q.b,min:STKMIN}); });
   for(var e=0;e<ents.length;e++){ var E=ents[e], n=E.c.length, RQA=(mode==='sec')?rrgArr(E.n):null;
-    for(var t=70;t+H<=n-1;t++){ var r=bounce(E.c.slice(0,t+1),E.b.slice(0,t+1),null,E.min); if(!r.ok) continue;
+    for(var t=70;t+H<=n-1;t++){ var st0=Math.max(0,t-129), r=bounce(E.c.slice(st0,t+1),E.b.slice(st0,t+1),null,E.min); if(!r.ok) continue;
       var c0=E.c[t], b0=E.b[t], mn=0, k; for(k=t+1;k<=t+H;k++){ var d=E.c[k]/c0-1; if(d<mn) mn=d; }
-      out.push({rq:RQA?RQA.q[t]:undefined, rl:RQA?RQA.rl[t]:undefined, g:chase(r).g, zd:r.zd, ent:r.ent, days:r.days, ep:E.n+'|'+r.li, ex10:((E.c[t+H]/c0)-(E.b[t+H]/b0))*100, ab10:(E.c[t+H]/c0-1)*100, ex5:((E.c[t+5]/c0)-(E.b[t+5]/b0))*100, dd:mn*100}); }
+      out.push({rq:RQA?RQA.q[t]:undefined, rl:RQA?RQA.rl[t]:undefined, g:chase(r).g, zd:r.zd, ent:(r.ent==null?null:r.ent+st0), days:r.days, ep:E.n+'|'+(r.li+st0), ex10:((E.c[t+H]/c0)-(E.b[t+H]/b0))*100, ab10:(E.c[t+H]/c0-1)*100, ex5:((E.c[t+5]/c0)-(E.b[t+5]/b0))*100, dd:mn*100}); }
     if(e%3===0){ el('status').innerHTML='回測中 '+(e+1)+'/'+ents.length+'…'; await sleep(0); } }
   BTRES={mode:mode,rows:out,nEnt:ents.length}; BTBUSY=false; el('status').innerHTML='回測完成'; render();
 }
 
-// ── v0.29：匯出因子表（給 data mining 用）。每檔個股「每隔一天」一列（★ 那天一定列），欄位＝當天已知的因子＋之後 5/10/20 天的結果。所有門檻都只是欄位的原始數字，沒有幫你切好。
-var FACTXT=null, FACINFO=null;
+// ── v0.30：因子表（匯出給 data mining）＋ 向前驗證（IndexedDB）。每個欄位都是「當天已知」的原始數字；結果欄＝之後 5／10／20 天。
+var FACTXT=null, FACINFO=null, FWDTXT=null, FWD={rows:[],ready:false,err:null,calc:null,calcKey:''};
+var FAC_HDR=['date','tk','sector','inb','light','star','retr','rel','days','drop','gain_since_ent','zd','entered','ret5','ret20','ret60','rs20','rs60','dh20','dh252','atrp','vol20','d_m20','s_m20','d_m50','s_m50','d_m150','s_m150','stage','volratio','ldv','md10','cost_cls','cost_gm','cost_pos','rrg_ra','rrg_mo','rrg_q','rrg_lead','sec_rs20','spy_ret20','spy_above50','spy_dd252','ex5','ex10','ex20','ab10','ab20','mae10','mae20','mfe10','mfe20'];
+var FAC_NF=43;
+var FI_MAP=null; function fi(nm){ if(!FI_MAP){ FI_MAP={}; FAC_HDR.forEach(function(h,i){ FI_MAP[h]=i; }); } return FI_MAP[nm]; }
 function facPrep(p){
   var c=p.c, n=c.length, h=p.h||c, l=p.l||c, v=p.v||[], b=p.b, i;
   function sma(a,k){ var out=new Array(n).fill(null), s=0; for(i=0;i<n;i++){ s+=a[i]||0; if(i>=k) s-=a[i-k]||0; if(i>=k-1) out[i]=s/k; } return out; }
@@ -543,41 +550,104 @@ function facPrep(p){
   for(i=1;i<=14&&i<n;i++) s0+=tr[i]; if(n>14){ atr[14]=s0/14; for(i=15;i<n;i++) atr[i]=(atr[i-1]*13+tr[i])/14; }
   p.F={m20:sma(c,20),m50:sma(c,50),m150:sma(c,150),bm50:sma(b,50),atr:atr,v20:sma(v,20),v50:sma(v,50)}; }
 function facFmt(x,d){ return (x==null||!isFinite(x))?'':x.toFixed(d==null?2:d); }
+// 只取最近 130 根算反彈狀態（跟用全部資料結果一樣，因為 bounce 只看最近約 120 天；這樣 5 年資料也不會太慢）
+function facBI(p,t){ var s0=Math.max(0,t-129), r=bounce(p.c.slice(s0,t+1),p.b.slice(s0,t+1),null,STKMIN); if(!r.ok) return {ok:0,g:''}; var cz=chase(r); return {ok:1,g:cz.g,retr:r.retr,rel:r.rel,days:r.days,drop:r.drop,gs:r.gs,zd:r.zd,ent:(r.ent!=null?1:0)}; }
+function facCtx(tk){ var skey=rrgKey({key:tk}); return {skey:skey,ro:skey?rrgArr(skey):null,S:skey?DATA.sectors[skey]:null,sec:(DATA.tkSec[tk]||'').replace(/,/g,' ')}; }
+function facOutcomes(p,t){ var c=p.c,b=p.b,n=c.length,i,o=['','','','','','','','',''], m, f, q;
+  if(t+5<=n-1) o[0]=facFmt(((c[t+5]/c[t])-(b[t+5]/b[t]))*100,2);
+  if(t+10<=n-1){ o[1]=facFmt(((c[t+10]/c[t])-(b[t+10]/b[t]))*100,2); o[3]=facFmt((c[t+10]/c[t]-1)*100,2); m=0; f=0; for(i=t+1;i<=t+10;i++){ q=(c[i]/c[t]-1)*100; if(q<m) m=q; if(q>f) f=q; } o[5]=facFmt(m,2); o[7]=facFmt(f,2); }
+  if(t+20<=n-1){ o[2]=facFmt(((c[t+20]/c[t])-(b[t+20]/b[t]))*100,2); o[4]=facFmt((c[t+20]/c[t]-1)*100,2); m=0; f=0; for(i=t+1;i<=t+20;i++){ q=(c[i]/c[t]-1)*100; if(q<m) m=q; if(q>f) f=q; } o[6]=facFmt(m,2); o[8]=facFmt(f,2); }
+  return o; }
+// 一列：前 43 欄是當天已知的因子，後 9 欄是之後的結果（withOut=false 時留空）
+function facRowVals(tk,p,t,Bt,star,withOut,cx){
+  var c=p.c, b=p.b, F=p.F, i, R=function(k){ return (c[t]/c[t-k]-1)*100; }, RB=function(k){ return ((c[t]/c[t-k])-(b[t]/b[t-k]))*100; };
+  var lb=Math.min(252,t), mx20=-1e18, mx252=-1e18; for(i=t-19;i<=t;i++) if(c[i]>mx20) mx20=c[i]; for(i=t-lb;i<=t;i++) if(c[i]>mx252) mx252=c[i];
+  var sq=0, mu=0, md=0; for(i=t-19;i<=t;i++){ var x=(c[i]/c[i-1]-1)*100; mu+=x; sq+=x*x; } mu/=20; var vol20=Math.sqrt(Math.max(0,sq/20-mu*mu));
+  for(i=t-9;i<=t;i++){ var y=(c[i]/c[i-1]-1)*100; if(y<md) md=y; }
+  var m150=F.m150[t], m150p=F.m150[t-20], s150=(m150&&m150p)?(m150/m150p-1)*100:null, d150=m150?(c[t]/m150-1)*100:null, stage='';
+  if(s150!=null){ var up=s150>1.4, dn=s150<-1.4, ab=c[t]>m150; stage=ab?(up?2:3):(dn?4:1); }
+  var ci=costInfo({key:tk},t), ccls=ci?ci.cls:'', cgm=(ci&&ci.cls!=='bad')?ci.gm*100:null, cpos=(ci&&ci.cls!=='bad')?ci.pos:'';
+  var ra='',mo='',rq='',rl='',srs='', j=cx.skey?rrgIdx(cx.skey,p.d[t]):null;
+  if(cx.ro&&j!==null){ var a0=cx.ro.ra[j], m0=cx.ro.mo[j]; if(a0!=null&&m0!=null){ ra=a0.toFixed(1); mo=m0.toFixed(1); rq=a0>=100?(m0>=100?'L':'W'):(m0>=100?'I':'N'); rl=cx.ro.rl[j]; } if(j>=20) srs=facFmt(((cx.S.c[j]/cx.S.c[j-20])-(cx.S.b[j]/cx.S.b[j-20]))*100); }
+  var spy20=(b[t]/b[t-20]-1)*100, mb=0; for(i=Math.max(0,t-lb);i<=t;i++) if(b[i]>mb) mb=b[i];
+  var vr=(F.v50[t]>0&&F.v20[t]!=null)?F.v20[t]/F.v50[t]:null, ldv=(F.v20[t]>0)?Math.log10(F.v20[t]*c[t]):null, dt=new Date(p.d[t]*1000).toISOString().slice(0,10);
+  var out=[dt,tk,cx.sec,Bt.ok,Bt.g,star,facFmt(Bt.retr,1),facFmt(Bt.rel,1),Bt.ok?Bt.days:'',facFmt(Bt.drop,1),facFmt(Bt.gs,1),Bt.ok?Bt.zd:'',Bt.ok?Bt.ent:'',
+    facFmt(R(5),1),facFmt(R(20),1),facFmt(R(60),1),facFmt(RB(20),1),facFmt(RB(60),1),facFmt((c[t]/mx20-1)*100,1),facFmt((c[t]/mx252-1)*100,1),facFmt(F.atr[t]?F.atr[t]/c[t]*100:null,2),facFmt(vol20,2),
+    facFmt(F.m20[t]?(c[t]/F.m20[t]-1)*100:null,1),facFmt((F.m20[t]&&F.m20[t-5])?(F.m20[t]/F.m20[t-5]-1)*100:null,2),facFmt(F.m50[t]?(c[t]/F.m50[t]-1)*100:null,1),facFmt((F.m50[t]&&F.m50[t-10])?(F.m50[t]/F.m50[t-10]-1)*100:null,2),
+    facFmt(d150,1),facFmt(s150,2),stage,facFmt(vr,2),facFmt(ldv,2),facFmt(md,1),ccls,facFmt(cgm,1),cpos,ra,mo,rq,rl,srs,facFmt(RB(20)*0+spy20,1),(F.bm50[t]?(b[t]>F.bm50[t]?1:0):''),facFmt((b[t]/mb-1)*100,1)];
+  return out.concat(withOut?facOutcomes(p,t):['','','','','','','','','']); }
 async function runExport(){
   if(!DATA||BTBUSY) return; BTBUSY=true; FACTXT=null; render();
-  var tks=Object.keys(DATA.per), T0=170, rows=[], nst=0;
-  var hdr=['date','tk','sector','inb','light','star','retr','rel','days','drop','gain_since_ent','zd','entered','ret5','ret20','ret60','rs20','rs60','dh20','dh252','atrp','vol20','d_m20','s_m20','d_m50','s_m50','d_m150','s_m150','stage','volratio','ldv','md10','cost_cls','cost_gm','cost_pos','rrg_ra','rrg_mo','rrg_q','rrg_lead','sec_rs20','spy_ret20','spy_above50','spy_dd252','ex5','ex10','ex20','ab10','ab20','mae10','mae20','mfe10','mfe20'];
-  rows.push(hdr.join(','));
-  for(var e=0;e<tks.length;e++){ var tk=tks[e], p=DATA.per[tk]; if(!p||!p.c||p.c.length<T0+15) continue; var c=p.c, b=p.b, n=c.length, t, i;
-    if(!p.F) facPrep(p); var F=p.F, sec=(DATA.tkSec[tk]||'').replace(/,/g,' '), skey=rrgKey({key:tk}), ro=skey?rrgArr(skey):null, S=skey?DATA.sectors[skey]:null;
-    var B=[]; for(t=T0-1;t<=n-11;t++){ var r=bounce(c.slice(0,t+1),b.slice(0,t+1),null,STKMIN); if(!r.ok){ B[t]={ok:0,g:''}; } else { var cz=chase(r); B[t]={ok:1,g:cz.g,retr:r.retr,rel:r.rel,days:r.days,drop:r.drop,gs:r.gs,zd:r.zd,ent:(r.ent!=null?1:0)}; } }
-    for(t=T0;t<=n-11;t++){ var star=(B[t].g==='G'&&B[t-1].g!=='G')?1:0; if(!(t%2===0||star)) continue;
-      var R=function(k){ return (c[t]/c[t-k]-1)*100; }, RB=function(k){ return ((c[t]/c[t-k])-(b[t]/b[t-k]))*100; };
-      var lb=Math.min(252,t), mx20=-1e18, mx252=-1e18; for(i=t-19;i<=t;i++) if(c[i]>mx20) mx20=c[i]; for(i=t-lb;i<=t;i++) if(c[i]>mx252) mx252=c[i];
-      var sq=0, mu=0, md=0; for(i=t-19;i<=t;i++){ var x=(c[i]/c[i-1]-1)*100; mu+=x; sq+=x*x; } mu/=20; var vol20=Math.sqrt(Math.max(0,sq/20-mu*mu));
-      for(i=t-9;i<=t;i++){ var y=(c[i]/c[i-1]-1)*100; if(y<md) md=y; }
-      var m150=F.m150[t], m150p=F.m150[t-20], s150=(m150&&m150p)?(m150/m150p-1)*100:null, d150=m150?(c[t]/m150-1)*100:null, stage='';
-      if(s150!=null){ var up=s150>1.4, dn=s150<-1.4, ab=c[t]>m150; stage=ab?(up?2:3):(dn?4:1); }
-      var ci=costInfo({key:tk},t), ccls=ci?ci.cls:'', cgm=(ci&&ci.cls!=='bad')?ci.gm*100:null, cpos=(ci&&ci.cls!=='bad')?ci.pos:'';
-      var ra='',mo='',rq='',rl='',srs='', j=skey?rrgIdx(skey,p.d[t]):null;
-      if(ro&&j!==null){ var a0=ro.ra[j], m0=ro.mo[j]; if(a0!=null&&m0!=null){ ra=a0.toFixed(1); mo=m0.toFixed(1); rq=a0>=100?(m0>=100?'L':'W'):(m0>=100?'I':'N'); rl=ro.rl[j]; } if(j>=20) srs=facFmt(((S.c[j]/S.c[j-20])-(S.b[j]/S.b[j-20]))*100); }
-      var sp20=R(20)-RB(20), spy20=(b[t]/b[t-20]-1)*100, mb=0; for(i=Math.max(0,t-lb);i<=t;i++) if(b[i]>mb) mb=b[i];
-      var o5=((c[t+5]/c[t])-(b[t+5]/b[t]))*100, o10=((c[t+10]/c[t])-(b[t+10]/b[t]))*100, ab10=(c[t+10]/c[t]-1)*100, ex20='', ab20='', mae20='', mfe20='';
-      var mae10=0, mfe10=0; for(i=t+1;i<=t+10;i++){ var q=(c[i]/c[t]-1)*100; if(q<mae10) mae10=q; if(q>mfe10) mfe10=q; }
-      if(t+20<=n-1){ ex20=facFmt(((c[t+20]/c[t])-(b[t+20]/b[t]))*100); ab20=facFmt((c[t+20]/c[t]-1)*100); var m2=0,f2=0; for(i=t+1;i<=t+20;i++){ var q2=(c[i]/c[t]-1)*100; if(q2<m2) m2=q2; if(q2>f2) f2=q2; } mae20=facFmt(m2); mfe20=facFmt(f2); }
-      var Bt=B[t], dt=new Date(p.d[t]*1000).toISOString().slice(0,10);
-      var vr=(F.v50[t]>0&&F.v20[t]!=null)?F.v20[t]/F.v50[t]:null, ldv=(F.v20[t]>0)?Math.log10(F.v20[t]*c[t]):null;
-      rows.push([dt,tk,sec,Bt.ok,Bt.g,star,facFmt(Bt.retr,1),facFmt(Bt.rel,1),Bt.ok?Bt.days:'',facFmt(Bt.drop,1),facFmt(Bt.gs,1),Bt.ok?Bt.zd:'',Bt.ok?Bt.ent:'',
-        facFmt(R(5),1),facFmt(R(20),1),facFmt(R(60),1),facFmt(RB(20),1),facFmt(RB(60),1),facFmt((c[t]/mx20-1)*100,1),facFmt((c[t]/mx252-1)*100,1),facFmt(F.atr[t]?F.atr[t]/c[t]*100:null,2),facFmt(vol20,2),
-        facFmt(F.m20[t]?(c[t]/F.m20[t]-1)*100:null,1),facFmt((F.m20[t]&&F.m20[t-5])?(F.m20[t]/F.m20[t-5]-1)*100:null,2),facFmt(F.m50[t]?(c[t]/F.m50[t]-1)*100:null,1),facFmt((F.m50[t]&&F.m50[t-10])?(F.m50[t]/F.m50[t-10]-1)*100:null,2),
-        facFmt(d150,1),facFmt(s150,2),stage,facFmt(vr,2),facFmt(ldv,2),facFmt(md,1),ccls,facFmt(cgm,1),cpos,ra,mo,rq,rl,srs,facFmt(spy20,1),(F.bm50[t]?(b[t]>F.bm50[t]?1:0):''),facFmt((b[t]/mb-1)*100,1),
-        facFmt(o5,2),facFmt(o10,2),ex20,facFmt(ab10,2),ab20,facFmt(mae10,2),mae20,facFmt(mfe10,2),mfe20].join(',')); }
+  var tks=Object.keys(DATA.per), T0=170, rows=[FAC_HDR.join(',')], nst=0, maxn=0; tks.forEach(function(k){ maxn=Math.max(maxn,DATA.per[k].c.length); });
+  var step=Math.max(2,Math.ceil((maxn-11-T0)/220));
+  for(var e=0;e<tks.length;e++){ var tk=tks[e], p=DATA.per[tk]; if(!p||!p.c||p.c.length<T0+15) continue; var n=p.c.length, t;
+    if(!p.F) facPrep(p); var cx=facCtx(tk), B=[]; for(t=T0-1;t<=n-11;t++) B[t]=facBI(p,t);
+    for(t=T0;t<=n-11;t++){ var star=(B[t].g==='G'&&B[t-1].g!=='G')?1:0; if(!(((t-T0)%step===0)||star)) continue; rows.push(facRowVals(tk,p,t,B[t],star,true,cx).join(',')); }
     nst++; if(e%2===0){ el('status').innerHTML='匯出因子表 '+(e+1)+'/'+tks.length+'（'+rows.length+' 列）…'; await sleep(0); } }
-  FACTXT=rows.join('\n'); FACINFO={n:rows.length-1,st:nst,mb:FACTXT.length/1e6,ts:new Date().toISOString().slice(0,10)}; BTBUSY=false; el('status').innerHTML='因子表算好了：'+FACINFO.n+' 列'; render();
+  FACTXT=rows.join('\n'); FACINFO={n:rows.length-1,st:nst,mb:FACTXT.length/1e6,ts:new Date().toISOString().slice(0,10),step:step,hist:DATA.hist||'2y'}; BTBUSY=false; el('status').innerHTML='因子表算好了：'+FACINFO.n+' 列'; render();
 }
-function dlFac(open){ if(!FACTXT) return; var bl=new Blob(['\ufeff'+FACTXT],{type:'text/csv;charset=utf-8'}), u=URL.createObjectURL(bl);
+function dlText(txt,name,open){ var bl=new Blob(['\ufeff'+txt],{type:'text/csv;charset=utf-8'}), u=URL.createObjectURL(bl);
   if(open){ window.open(u,'_blank'); return; }
-  var a=document.createElement('a'); a.href=u; a.download='rebound-factors-'+FACINFO.ts+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); },4000); }
+  var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); },4000); }
+function dlFac(open){ if(FACTXT) dlText(FACTXT,'rebound-factors-'+FACINFO.ts+'.csv',open); }
+
+// ── 向前驗證：每次「開始」把「最近一根已收盤」的全部個股因子存進 IndexedDB；之後用新價格算 5／10／20 天結果，跟「同一天全部個股平均」比。
+function fwdOpen(){ return new Promise(function(res,rej){ if(!window.indexedDB){ rej(new Error('這個瀏覽器不能存資料')); return; } var q=indexedDB.open('gstock_rebound_fwd',1); q.onupgradeneeded=function(){ if(!q.result.objectStoreNames.contains('snaps')) q.result.createObjectStore('snaps',{keyPath:'k'}); }; q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ rej(q.error||new Error('idb')); }; q.onblocked=function(){ rej(new Error('blocked')); }; }); }
+function fwdAll(){ return fwdOpen().then(function(db){ return new Promise(function(res,rej){ var r=db.transaction('snaps','readonly').objectStore('snaps').getAll(); r.onsuccess=function(){ res(r.result||[]); }; r.onerror=function(){ rej(r.error); }; }); }); }
+function fwdPut(list){ return fwdOpen().then(function(db){ return new Promise(function(res,rej){ var tx=db.transaction('snaps','readwrite'), st=tx.objectStore('snaps'); list.forEach(function(x){ st.put(x); }); tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); }; }); }); }
+function etInfo(){ var f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()), o={}; f.forEach(function(x){ o[x.type]=x.value; }); return {date:o.year+'-'+o.month+'-'+o.day, min:(parseInt(o.hour,10)%24)*60+parseInt(o.minute,10)}; }
+function lastClosedIdx(p){ var n=p.c.length, et=etInfo(), ld=new Date(p.d[n-1]*1000).toISOString().slice(0,10); return (ld===et.date&&et.min<16*60+15)?n-2:n-1; }
+async function fwdSave(){ if(!DATA||!DATA.per) return 0; var list=[];
+  Object.keys(DATA.per).forEach(function(tk){ var p=DATA.per[tk]; if(!p||!p.c||!p.d||p.c.length<200) return; var t=lastClosedIdx(p); if(t<170) return; if(!p.F) facPrep(p);
+    var cx=facCtx(tk), Bt=facBI(p,t), Bp=facBI(p,t-1), star=(Bt.g==='G'&&Bp.g!=='G')?1:0, row=facRowVals(tk,p,t,Bt,star,false,cx).slice(0,FAC_NF), dt=new Date(p.d[t]*1000).toISOString().slice(0,10);
+    list.push({k:dt+'|'+tk,date:dt,tk:tk,v:VER,px:p.c[t],row:row}); });
+  if(list.length) await fwdPut(list); return list.length; }
+function fwdLoad(){ return fwdAll().then(function(r){ FWD.rows=r||[]; FWD.ready=true; FWD.err=null; FWD.calc=null; if(DATA) render(); }).catch(function(e){ FWD.ready=true; FWD.err=String(e&&e.message||e); if(DATA) render(); }); }
+function fwdCalc(){ if(!DATA||!FWD.rows.length) return null; var key=FWD.rows.length+'|'+DATA.spy.closes.length+'|'+DATA.spy.dates[DATA.spy.dates.length-1]; if(FWD.calc&&FWD.calcKey===key) return FWD.calc;
+  var R=[], gi=function(nm){ return fi(nm); };
+  FWD.rows.forEach(function(x){ var p=DATA.per[x.tk]; if(!p) return; if(!p._dm2){ p._dm2={}; for(var i=0;i<p.d.length;i++) p._dm2[new Date(p.d[i]*1000).toISOString().slice(0,10)]=i; } var j=p._dm2[x.date]; if(j===undefined) return;
+    var n=p.c.length, c=p.c, b=p.b, row=x.row, o={date:x.date,ex:{},st7:null,stA:null};
+    [5,10,20].forEach(function(H){ if(j+H<=n-1) o.ex[H]=((c[j+H]/c[j])-(b[j+H]/b[j]))*100; });
+    var sf=function(thr,H){ if(j+H>n-1) return null; var lim=c[j]*(1-thr/100), q; for(q=j+1;q<=j+H;q++) if(c[q]<=lim) return 1; return 0; };
+    o.st7=sf(STOP,10); var ap=parseFloat(row[gi('atrp')]); o.stA=isFinite(ap)?sf(ATRK*ap,10):null;
+    o.g={star:row[gi('star')]==1, light:row[gi('light')], rq:row[gi('rrg_q')], stage:String(row[gi('stage')]), cpos:row[gi('cost_pos')]}; R.push(o); });
+  var base={}; [10,20].forEach(function(H){ var m={}; R.forEach(function(o){ if(o.ex[H]!==undefined){ var q=m[o.date]||(m[o.date]={s:0,n:0}); q.s+=o.ex[H]; q.n++; } }); base[H]=m; });
+  function gstat(list,H){ var dm={}, N=0, win=0; list.forEach(function(o){ if(o.ex[H]===undefined) return; var bb=base[H][o.date], d=o.ex[H]-bb.s/bb.n; (dm[o.date]||(dm[o.date]=[])).push(d); N++; if(d>0) win++; });
+    var ds=Object.keys(dm), arr=ds.map(function(k){ return dm[k].reduce(function(a,c){return a+c;},0)/dm[k].length; }), mean=arr.length?arr.reduce(function(a,c){return a+c;},0)/arr.length:null, sd=0;
+    if(arr.length>=3){ arr.forEach(function(v){ sd+=(v-mean)*(v-mean); }); sd=Math.sqrt(sd/(arr.length-1)); }
+    return {n:N,nd:ds.length,mean:mean,win:N?win/N*100:null,t:(arr.length>=3&&sd>0)?mean/(sd/Math.sqrt(arr.length)):null}; }
+  function sstat(list,key){ var a=list.filter(function(o){return o[key]!==null;}); return a.length?a.reduce(function(s,o){return s+o[key];},0)/a.length*100:null; }
+  var G=[['全部個股（基準）',function(o){return true;}],['★ 綠燈第一天',function(o){return o.g.star;}],['🟢 綠燈',function(o){return o.g.light==='G';}],['🟡 黃燈',function(o){return o.g.light==='Y';}],['🔴 紅燈（位置偏高）',function(o){return o.g.light==='R';}],['⚪ 還沒領先',function(o){return o.g.light==='N';}],
+    ['板塊 RRG 領先',function(o){return o.g.rq==='L';}],['板塊 RRG 走弱（還比大盤強、動能放慢）',function(o){return o.g.rq==='W';}],['板塊 RRG 改善中',function(o){return o.g.rq==='I';}],['板塊 RRG 落後',function(o){return o.g.rq==='N';}],['Stage 2（長均線之上、向上）',function(o){return o.g.stage==='2';}],['Stage 4（長均線之下、向下）',function(o){return o.g.stage==='4';}],['離成本區偏遠（比中間高 10% 以上）',function(o){return o.g.cpos==='high'||o.g.cpos==='far';}]];
+  var res=G.map(function(g){ var L=R.filter(function(o){return g[1](o);}); return {name:g[0],all:L.length,h10:gstat(L,10),h20:gstat(L,20),s7:sstat(L,'st7'),sA:sstat(L,'stA')}; });
+  var dates={}, d10={}, d20={}; R.forEach(function(o){ dates[o.date]=1; if(o.ex[10]!==undefined) d10[o.date]=1; if(o.ex[20]!==undefined) d20[o.date]=1; });
+  FWD.calc={res:res,nd:Object.keys(dates).length,nd10:Object.keys(d10).length,nd20:Object.keys(d20).length,n:R.length,first:Object.keys(dates).sort()[0]}; FWD.calcKey=key; return FWD.calc; }
+function fwdExport(){ if(!DATA||!FWD.rows.length) return; var rows=[FAC_HDR.join(',')];
+  FWD.rows.slice().sort(function(a,b){ return a.k<b.k?-1:1; }).forEach(function(x){ var p=DATA.per[x.tk], oc=['','','','','','','','','']; if(p&&p.d){ if(!p._dm2){ p._dm2={}; for(var i=0;i<p.d.length;i++) p._dm2[new Date(p.d[i]*1000).toISOString().slice(0,10)]=i; } var j=p._dm2[x.date]; if(j!==undefined) oc=facOutcomes(p,j); } rows.push(x.row.concat(oc).join(',')); });
+  FWDTXT=rows.join('\n'); el('status').innerHTML='向前驗證紀錄已整理：'+(rows.length-1)+' 列'; render(); }
+function fwdDownload(open){ if(FWDTXT) dlText(FWDTXT,'rebound-forward-'+new Date().toISOString().slice(0,10)+'.csv',open); }
+function fwdCard(){
+  var h='<div class="card big" style="border-color:#7aa2ff"><div class="hd">⑤ 向前驗證：規則定好以後，才記下來的真實結果</div>';
+  h+='<div class="sub dim" style="margin:0 0 6px">回測用的是「已經發生的資料」，我們看過、調過，容易自己騙自己。這裡反過來：<b>每次你按「開始」，工具會自動把當天（最近一根已收盤的那天）全部個股的狀況存起來</b>（燈號、★、RRG、Stage、成本區、波動大小……），之後等價格走完 5／10／20 天，再回頭算「比同一天全部個股的平均多漲或少漲多少」。記下來的當下，沒有人知道結果，所以不會被事後調整影響。資料存在這台 iPad 的 Safari 裡，換瀏覽器或清除網站資料會不見；建議偶爾按下面的「匯出向前驗證紀錄」留一份。</div>';
+  if(FWD.err) return h+'<div class="sub" style="color:#ff9a9a">這台瀏覽器目前存不了紀錄：'+FWD.err+'（無痕模式或儲存空間被關掉時會這樣）。</div></div>';
+  if(!FWD.ready) return h+'<div class="sub dim">讀取紀錄中…</div></div>';
+  if(!FWD.rows.length) return h+'<div class="sub dim">目前還沒有紀錄。按上面「開始」載入資料後，今天的全部個股會自動記下來（頁面會寫「共 N 列」）。</div></div>';
+  var C=fwdCalc();
+  var dts={}; FWD.rows.forEach(function(x){ dts[x.date]=1; }); var dk=Object.keys(dts).sort();
+  h+='<div class="sub" style="margin:4px 0"><b>已記下 '+dk.length+' 個交易日、共 '+FWD.rows.length+' 筆</b>（最早 '+dk[0]+'，最近 '+dk[dk.length-1]+'）。'+(C?'其中已經有 10 天結果的日子 '+C.nd10+' 個、20 天結果的日子 '+C.nd20+' 個。':'要先按「開始」讓價格載入，才算得出結果。')+'</div>';
+  if(!C) return h+'</div>';
+  var th='style="text-align:left;padding:5px 8px;color:#9aa3c4;font-weight:600;border-bottom:1px solid #2a3150;font-size:.72rem"', td='style="padding:6px 8px;border-bottom:1px solid #1d2440;font-size:.78rem;vertical-align:top"';
+  function cell(s){ if(!s.n) return '—'; var col=s.mean>=0?'#3ddc97':'#ff6b6b'; return '<b style="color:'+col+'">'+sg(s.mean)+'</b><div class="dim">贏同日平均 '+s.win.toFixed(0)+'%｜'+s.nd+' 個日期'+(s.nd<30?' <span style="color:#ffd166">（太少）</span>':'')+(s.t!=null&&s.nd>=30&&Math.abs(s.t)>=2?' <span style="color:#7aa2ff">（有點跡象）</span>':'')+'</div>'; }
+  h+='<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:860px"><tr><td '+th+'>分組</td><td '+th+'>10 天後：比「同一天全部個股的平均」多／少（平均）</td><td '+th+'>20 天後：比同日平均多／少（平均）</td><td '+th+'>10 天內被 −'+STOP+'% 停損碰到</td><td '+th+'>10 天內被 '+ATRK+'×ATR 停損碰到</td></tr>';
+  C.res.forEach(function(r){ h+='<tr><td '+td+'>'+r.name+'<div class="dim">'+r.all+' 筆</div></td><td '+td+'>'+cell(r.h10)+'</td><td '+td+'>'+cell(r.h20)+'</td><td '+td+'>'+(r.s7==null?'—':r.s7.toFixed(0)+'%')+'</td><td '+td+'>'+(r.sA==null?'—':r.sA.toFixed(0)+'%')+'</td></tr>'; });
+  h+='</table></div>';
+  var hit=C.res.filter(function(r){ return r.name.indexOf('基準')<0&&[r.h10,r.h20].some(function(s){ return s.nd>=30&&s.t!=null&&Math.abs(s.t)>=2; }); });
+  h+='<div class="sub" style="margin-top:8px;font-size:.9rem"><b>目前的讀法：</b>'+(C.nd10<30?'有 10 天結果的日期只有 '+C.nd10+' 個，還不到 30 個，<b>現在只是記錄，不能下結論</b>（我設的最低門檻是 30 個日期）。':(hit.length?'有 '+hit.length+' 組在日期數夠多時，平均差距超過 2 倍誤差：'+hit.map(function(r){return r.name;}).join('、')+'。這只是「有點跡象」，要看它是不是之後每週都還在。':'日期數已經夠多，但沒有任何一組的差距超過 2 倍誤差，也就是看不出哪一組比同日平均好或差。'))+'</div>';
+  h+='<div class="sub dim" style="margin-top:6px">怎麼讀：基準是「同一天所有個股的平均」，所以大盤漲跌已經扣掉；正數＝比當天的平均強。「贏同日平均」＝這一組裡有幾成比當天平均強，50% 就是跟亂挑差不多。「日期數」才是真正獨立的觀察次數：同一天的很多檔是同一個行情，件數再多也只算一次。這些分組和「30 個日期」「2 倍誤差」都是我訂的，沒驗證過。</div>';
+  h+='<div class="ctl" style="margin:8px 0 0"><button id="fwdExp">匯出向前驗證紀錄</button>'+(FWDTXT?'<button id="fwdDl">⬇ 下載紀錄</button><button id="fwdOpen">下載沒反應時：用新分頁開啟</button>':'')+'</div>';
+  return h+'</div>'; }
+
+function histYrs(){ var n=(DATA&&DATA.spy&&DATA.spy.closes)?DATA.spy.closes.length:0; return n?('約 '+(n/252).toFixed(1)+' 年'):'有限'; }
 function btStat(a){ var n=a.length; if(!n) return {n:0,ep:0}; var h=0,ab=0,ex=0,dd=0,ep={}; a.forEach(function(x){ if(x.ex10>0)h++; if(x.ab10>0)ab++; ex+=x.ex10; if(x.dd<=-5)dd++; ep[x.ep]=1; }); return {n:n,ep:Object.keys(ep).length,hit:h/n*100,ab:ab/n*100,ex:ex/n,dd:dd/n*100}; }
 
 function comboCard(R){
@@ -603,7 +673,7 @@ function btCard(){
   var h='<div class="card big" style="border-color:#7aa2ff"><div class="hd">④ 回測：這套燈號過去準不準？（時光機式：回到過去每一天，只用當天以前的資料）</div>';
   h+='<div class="sub dim" style="margin:0 0 6px">做法：回到過去的每一天，只用「那天以前」的價格算出燈號，再看之後 10 天它有沒有比大盤強。<b>命中</b>＝10 天後比大盤多漲（不是有沒有賺錢）。判斷好壞要跟「基準線」比，不能只看數字大不大，因為大盤正在漲的時候，隨便挑也有不少會贏。</div>';
   h+='<div class="ctl" style="margin:0 0 6px"><button id="btSec">'+(BTBUSY?'回測中…':'回測板塊（約 20～30 秒）')+'</button><button id="btStk">'+(BTBUSY?'回測中…':'回測全部個股（約 3～5 分鐘）')+'</button></div>';
-  h+='<div class="sub" style="margin:6px 0 4px;padding:8px;border:1px dashed #7aa2ff;border-radius:8px"><b style="color:#7aa2ff">📦 匯出因子表（給 data mining 用）</b><br><span class="dim">把每一檔個股、每隔一天的「當天已知的各種因子」和「之後 5／10／20 天的結果」存成一個檔案（CSV）。這一步只是整理數字，沒有做任何判斷；檔案下載後，附到對話給 Claude 分析。要先按過上面的「開始」讓資料載入。</span><div class="ctl" style="margin:6px 0 0"><button id="btExp">'+(BTBUSY?'處理中…':'匯出因子表（約 2～4 分鐘）')+'</button>'+(FACTXT?'<button id="btDl">⬇ 下載因子表</button><button id="btOpen">下載沒反應時：用新分頁開啟</button>':'')+'</div>'+(FACTXT?'<div class="sub" style="margin-top:4px">已算好：<b>'+FACINFO.n+'</b> 列、'+FACINFO.st+' 檔個股、檔案約 '+FACINFO.mb.toFixed(1)+' MB。按「⬇ 下載因子表」，Safari 問要不要下載時按「下載」。</div>':'')+'</div>';
+  h+='<div class="sub" style="margin:6px 0 4px;padding:8px;border:1px dashed #7aa2ff;border-radius:8px"><b style="color:#7aa2ff">📦 匯出因子表（給 data mining 用）</b><br><span class="dim">把每一檔個股、每隔一天的「當天已知的各種因子」和「之後 5／10／20 天的結果」存成一個檔案（CSV）。這一步只是整理數字，沒有做任何判斷；檔案下載後，附到對話給 Claude 分析。要先按過上面的「開始」讓資料載入。</span><div class="ctl" style="margin:6px 0 0"><button id="btExp">'+(BTBUSY?'處理中…':'匯出因子表（2 年約 2～4 分鐘；5 年較久）')+'</button>'+(FACTXT?'<button id="btDl">⬇ 下載因子表</button><button id="btOpen">下載沒反應時：用新分頁開啟</button>':'')+'</div>'+(FACTXT?'<div class="sub" style="margin-top:4px">已算好：<b>'+FACINFO.n+'</b> 列、'+FACINFO.st+' 檔個股、檔案約 '+FACINFO.mb.toFixed(1)+' MB。按「⬇ 下載因子表」，Safari 問要不要下載時按「下載」。</div>':'')+'</div>';
   if(!BTRES) return h+'<div class="sub dim">按上面的按鈕開始。結果會顯示在這裡。</div></div>';
   var R=BTRES.rows, nm=BTRES.mode==='sec'?'板塊':'個股';
   function F(fn){ return btStat(R.filter(fn)); }
@@ -627,7 +697,7 @@ function btCard(){
   if(G.n>=30&&G.ep>=5){ v+=(Rr.n>=30&&Rr.hit<G.hit-5?' 🔴 的命中率（'+Rr.hit.toFixed(0)+'%）比 🟢 低，「偏高先別追」這個方向有被支持。':(Rr.n>=30?' 但 🔴 的命中率（'+Rr.hit.toFixed(0)+'%）不比 🟢 低，代表「偏高就別追」在這段資料裡沒被支持，可能太保守。':''))+' 放寬成「🟢＋🟡」命中率 '+YG.hit.toFixed(0)+'%（'+YG.n+' 筆）。'; }
   h+='<div class="verdict" style="font-size:1rem;margin-top:10px">'+v+'</div>';
   h+=comboCard(R);
-  h+='<div class="sub" style="margin-top:8px"><b>關於你說的「七、八成」：</b>命中率要看比基準線高多少，不是只看有沒有到七八成。短線預測能穩定超過六成就不容易，我不會為了湊到八成去調整切點，那樣是配合過去的答案，實際用會失準。<br><b>限制（一定要知道）：</b>① 資料約 1.8 年，真正的「先跌後彈」波段只有幾段，所以我另外列出「來自幾段獨立反彈」；段數少就不可靠。② 板塊是「現在名單內成分股的等權平均」，已經消失或被剔除的股票不在裡面，會讓結果偏樂觀。③ 沒有計入手續費、滑價和停損。④ 切點（收復 50%／80%、進入後漲 15%／40%、領先 30 天）全是我訂的，沒用這份回測以外的資料驗證。⑤ 同一天、同一波的樣本互相連動，樣本數看起來大，實際比它少。</div></div>';
+  h+='<div class="sub" style="margin-top:8px"><b>關於你說的「七、八成」：</b>命中率要看比基準線高多少，不是只看有沒有到七八成。短線預測能穩定超過六成就不容易，我不會為了湊到八成去調整切點，那樣是配合過去的答案，實際用會失準。<br><b>限制（一定要知道）：</b>① 資料'+histYrs()+'，真正的「先跌後彈」波段只有幾段，所以我另外列出「來自幾段獨立反彈」；段數少就不可靠。② 板塊是「現在名單內成分股的等權平均」，已經消失或被剔除的股票不在裡面，會讓結果偏樂觀。③ 沒有計入手續費、滑價和停損。④ 切點（收復 50%／80%、進入後漲 15%／40%、領先 30 天）全是我訂的，沒用這份回測以外的資料驗證。⑤ 同一天、同一波的樣本互相連動，樣本數看起來大，實際比它少。</div></div>';
   return h;
 }
 function edgeNote(L){
@@ -828,7 +898,7 @@ function render(){
   h+=fo('rank','③ 強弱排行（可切換排序，點一列看細節）',true)+'<div class="card"><div class="hd">③ 強弱排行（名次怎麼排：可切換）</div><div class="ctl" style="margin:0 0 6px">'+[['retr','按「收復多少」'],['rel','按「比大盤強多少」'],['prio','優先順序（我訂的）'],['mix','綜合（兩項名次平均）'],['ent','按「進入領先的日期」']].map(function(x){return '<button class="srt'+(SORT===x[0]?' on':'')+'" data-srt="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div class="sub" style="margin-bottom:6px"><b>目前排序：</b>'+SDESC[SORT]+'（板塊整體的白色大圈固定放最上面當參考；括號裡的名次＝這兩項各自在這群裡排第幾。）</div>'+S.slice(0,lim).map(function(r,ix){ var z=zone(r), no=r.isSec?'板':(ix+(S[0]&&S[0].isSec?0:1)); return '<div class="row'+(SEL===r.key?' sel':'')+'" data-k="'+r.key+'"><div class="nm"><span class="dim" style="font-size:.7rem">'+no+'.</span> <b>'+r.name+'</b>'+(r.sec?'<div class="dim" style="font-size:.65rem">'+r.sec+'</div>':'')+vtTag(r)+(!r.isSec&&!viewStk()?'<div><button class="chip" style="padding:3px 9px;font-size:.68rem;margin-top:3px" data-gosec="'+r.name+'">看個股 ›</button></div>':'')+'</div><div class="th"><i style="width:'+Math.max(2,Math.min(100,r.retr))+'%;background:'+ZC[z]+'"></i><u></u></div><div class="vl">收復 <b>'+Math.round(r.retr)+'%</b> · 比大盤 '+sg(r.rel)+'<div class="dim" style="font-size:.65rem">低點後第 '+r.days+' 天'+(r.isSec?'':'｜收復第'+r.rk1+'名、強弱第'+r.rk2+'名')+'</div>'+entLine(r)+'</div></div>'; }).join('')+(viewStk()&&S.length>lim?'<div class="sub dim">只顯示前 '+lim+' 名；縮小範圍可以看到全部。</div>':'')+'</div>'+FC;
   h+='<div id="detail"></div>';
   var sk=I.skip; h+=fo('skip','最近一段沒跌多少、不放在地圖上的',false)+'<div class="card"><div class="hd">最近一段沒跌多少、不放在地圖上的（'+sk.length+'）</div><div class="sub dim">'+(sk.length?sk.slice(0,60).map(function(x){return x.name;}).join('、')+(sk.length>60?'…':''):'無')+'<br>白話：沒有先跌一段，就談不上「反彈」。門檻：板塊最近一段跌幅 ≥ '+SECMIN+'%、個股 ≥ '+STKMIN+'%（自選個股放寬到 3%）（我訂的，未驗證）。</div></div>'+FC;
-  h+=fold('bt','④ 回測：這套燈號過去準不準？（含 RRG 對照）',btCard(),false);
+  h+=fold('bt','④ 回測：這套燈號過去準不準？（含 RRG 對照）',btCard(),false)+fold('fwd','⑤ 向前驗證：每次「開始」自動記下全部個股，之後看真的結果',fwdCard(),false);
   h+=fold('track','📈 過去列過的候選名單，後來表現如何',trackCard(),false);
   h+=fo('warn','⚠ 這張圖的限制（一定要看一次）',false)+'<div class="card warn"><div class="hd">⚠ 這張圖的限制</div><ul class="sub" style="padding-left:18px;margin:0"><li>「低點」＝最近 60 個交易日裡最低的收盤；「前高」＝低點之前 60 個交易日裡最高的收盤，只看最近一段，不拿更早的高點。這個定義是我訂的，沒有驗證過。</li><li>這張圖只告訴你「現在誰彈得強」，<b>不是買進訊號</b>。rebound.html 的歷史統計顯示：跌越深的股票反彈越大，但風險也越大，之後很少變成真正的領先股。</li><li>板塊＝名單內成分股的等權平均；名單是現在的，下市或被踢掉的不在裡面（倖存者偏差）。</li><li>圖上超出刻度的點會貼在邊緣，真正數字看下面的進度條或點進去看。</li><li><b>「領先」的定義（v0.7）：</b>從低點算起，這個板塊（或個股）的累積漲幅一直比大盤多（縱軸 ≥ 0）。這和 RRG 的「領先象限」不是同一件事。「進入領先」的日期＝這段連續領先的第一天；中途掉出去又回來，會寫「重新進入」。</li><li><b>注意：</b>多數板塊在低點後幾天就開始比大盤強，所以「進入領先」的日期常常就在低點附近，這個日期本身分不出新舊，要搭配「已收復幾成、進入後漲了多少」一起看。🟢🟡🔴 的切點（收復 50%／80%、進入後漲 15%／40%、30 天）都是我訂的，沒驗證過，也還沒有用歷史資料校正；你跑完貼給我後我再調。參考：你 11/9 在 dwell.html 跑的真實結果，RRG 領先的股票新進者之後中位數約再待 9 天、已待 10 天以上的老兵只再待約 4～6 天，所以「能停十天」不是保證，越老越要小心；但那是 RRG 的定義，不能直接套在這裡。</li><li>資料是 Yahoo 日線，日期是美東交易日。</li></ul></div>'+FC;
   var keepY=window.pageYOffset; el('out').innerHTML=h; wire(L); try{ savePicks(); }catch(e){} try{ ensureVT(); }catch(e){}
@@ -926,7 +996,7 @@ function wire(L){
   document.querySelectorAll('details.fold').forEach(function(d){ d.addEventListener('toggle',function(){ FOLD[this.getAttribute('data-f')]=this.open; }); });
   document.querySelectorAll('[data-foldall]').forEach(function(b){ b.onclick=function(){ var v=this.getAttribute('data-foldall')==='1'; FOLDIDS.forEach(function(id){ FOLD[id]=v; }); render(); }; });
   var tb=el('tbAll'); if(tb) tb.onclick=function(){ TBALL=!TBALL; render(); };
-  var b1=el('btSec'), b2=el('btStk'); if(b1) b1.onclick=function(){ runBT('sec'); }; if(b2) b2.onclick=function(){ runBT('stk'); }; var b3=el('btExp'), b4=el('btDl'), b5=el('btOpen'); if(b3) b3.onclick=function(){ runExport(); }; if(b4) b4.onclick=function(){ dlFac(false); }; if(b5) b5.onclick=function(){ dlFac(true); };
+  var b1=el('btSec'), b2=el('btStk'); if(b1) b1.onclick=function(){ runBT('sec'); }; if(b2) b2.onclick=function(){ runBT('stk'); }; var b6=el('fwdExp'), b7=el('fwdDl'), b8=el('fwdOpen'); if(b6) b6.onclick=function(){ fwdExport(); }; if(b7) b7.onclick=function(){ fwdDownload(false); }; if(b8) b8.onclick=function(){ fwdDownload(true); }; var b3=el('btExp'), b4=el('btDl'), b5=el('btOpen'); if(b3) b3.onclick=function(){ runExport(); }; if(b4) b4.onclick=function(){ dlFac(false); }; if(b5) b5.onclick=function(){ dlFac(true); };
   document.querySelectorAll('[data-srt]').forEach(function(b){ b.onclick=function(){ SORT=this.getAttribute('data-srt'); render(); }; });
   document.querySelectorAll('[data-tl]').forEach(function(b){ b.onclick=function(){ TL=+this.getAttribute('data-tl'); if(TAIL===null) TAIL=true; render(); }; });
   el('tailB').onclick=function(){ var cur=TAIL===null?L.length<=40:TAIL; TAIL=!cur; render(); };
@@ -952,5 +1022,5 @@ function detail(r){
   el('detail').innerHTML='<div class="card big"><div class="hd">④ '+r.name+(r.sec?'（'+r.sec+'）':'')+' · '+ZT[z]+'</div>'+s+'<div class="sub"><b>白話：</b>'+txt+'<br><span class="dim">圖上白線＝價格；淡綠色塊＝低點之後彈回的部分；三條虛線是把「前高到低點」這段跌幅分成 38%／50%／62% 收復的價位。這是看現況，不是買進訊號，買不買還是看 K 線和你的停損位。</span></div></div>';
   try{ addJump(r); }catch(e){}
 }
-el('go').onclick=run;
+try{ fwdLoad(); }catch(e){} el('go').onclick=run; (function(){ var hs=el('histSel'); if(hs){ hs.value=HIST; hs.onchange=function(){ HIST=hs.value==='5y'?'5y':'2y'; try{ localStorage.setItem('rbmap_hist_v1',HIST); }catch(e){} }; } })();
 </script></body></html>
