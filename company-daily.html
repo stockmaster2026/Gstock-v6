@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="每日一公司">
-<title>每日一公司 v0.3.1</title>
+<title>每日一公司 v0.4</title>
 <style>
 :root{--bg:#fbf6e6;--card:#fffdf6;--ink:#2b2a26;--mut:#6b665a;--line:#e4dbc0;--blue:#1f5f8b;--blueb:#e3eef5;--up:#1b7a43;--dn:#b3362b;--am:#8a5a00;--amb:#fff0cc;--bar:#7fa8c2}
 *{box-sizing:border-box}
@@ -36,16 +36,23 @@ nav{display:flex;gap:8px;margin-top:14px}nav button{flex:1;padding:8px 4px;font-
 .hist i{display:block;background:var(--bar);border-radius:4px 4px 0 0;margin:2px 0}.hist b{display:block;color:var(--ink);font-size:15px}.hist .last i{background:var(--blue)}
 .tb{width:100%;border-collapse:collapse;margin:8px 0;font-size:17px}.tb th{font-size:15px;color:var(--mut);font-weight:400;text-align:left}.tb td,.tb th{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:15px;font-weight:600;background:#ece7d8;color:var(--ink);white-space:nowrap}.tag.g{background:#dff0e4;color:#14612f}.tag.y{background:var(--amb);color:var(--am)}.tag.r{background:#f8e1de;color:#8f2a20}
+.map{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;font-size:15px}.map span{flex:1 1 120px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--mut);text-align:center}.map .me{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.chain{list-style:none;padding:0;margin:12px 0}.chain li{border-left:4px solid var(--bar);padding:6px 0 6px 14px}.chain li+li::before{content:"↓";display:block;color:var(--mut);font-size:15px}.chain li:last-child{border-color:var(--blue);font-weight:700}
+.take{border:2px solid var(--blue);border-radius:12px;padding:12px 14px;margin:16px 0 4px;font-size:20px;font-weight:700}.take small{display:block;font-size:15px;color:var(--blue)}
+.bars{display:flex;margin:12px 0 4px;text-align:center;font-size:14px}.bars>div{flex:1;min-width:0}.bars b{display:block;font-size:17px}.area{position:relative;height:96px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--mut)}
+.area i{display:block;width:62%;border-radius:4px 4px 0 0;background:#b9b3a2}.area i.g,.neg i.g{background:var(--up)}.area i.r,.neg i.r{background:var(--dn)}.area u{position:absolute;left:0;right:0;border-top:2px dashed var(--mut);opacity:.6}.area em{font-style:normal;color:var(--mut);padding-bottom:6px;font-size:13px}
+.neg{height:48px;display:flex;justify-content:center;align-items:flex-start}.neg i{display:block;width:62%;border-radius:0 0 4px 4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two p{margin:4px 0}
+#ask{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--blue);padding:14px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}#ask button{margin:6px}#ask .pri{width:auto}
 </style></head><body><main>
-<header><b>每日一公司</b><span class="ver" id="ver">v0.3.1</span></header>
-<nav><button data-tab="home">今日課程</button><button data-tab="files">公司檔案</button><button data-tab="plan">課表與順序</button></nav>
+<header><b>每日一公司</b><span class="ver" id="ver">v0.4</span></header>
+<nav><button data-tab="home">今日課程</button><button data-tab="files">公司檔案</button><button data-tab="track">追蹤本</button><button data-tab="plan">課表與順序</button></nav>
 <div id="app"><section>載入中…</section></div>
 </main>
 <script>document.write('<script src="company-daily-data.js?t='+Date.now()+'"><\/script>')</script>
 <script>
 (function(){
 'use strict';
-var VER='v0.3.1', PROXY='https://gstock-proxy.cykjas.workers.dev/?url=';
+var VER='v0.4', PROXY='https://gstock-proxy.cykjas.workers.dev/?url=';
 var D=window.CD_DATA, app=document.getElementById('app');
 if(!D||!D.sectors){app.innerHTML='<section><h2>課程資料不對</h2><p>請確認新版的 company-daily-data.js 也上傳到同一個資料夾。</p></section>';return;}
 document.getElementById('ver').textContent=VER+'・資料 '+D.ver+'（'+D.updated+'）';
@@ -120,9 +127,9 @@ function read(q,spy,peer){
   return A>0?'比大盤強，但輸給同業。板塊很熱，它不是帶頭的。':'比大盤弱，但同業更弱。板塊整體不好，它算撐得住。';
 }
 function pulse(c,box){
-  box.innerHTML='<h2>① 今天的市場脈動</h2><p class="mut">正在抓 '+c.t+' 的股價…</p>';
+  box.innerHTML='<h2>'+pn+'今天的市場脈動</h2><p class="mut">正在抓 '+c.t+' 的股價…</p>';
   pool([c.t,'SPY'].concat(c.peers),quote,3).then(function(o){
-    var q=o[c.t],h='<h2>① 今天的市場脈動</h2>';
+    var q=o[c.t],h='<h2>'+pn+'今天的市場脈動</h2>';
     if(!q||q.err){box.innerHTML=h+'<p>股價這次沒抓到（'+esc(q?q.err:'未知')+'）。課程可以照常學。</p><button id="re">再抓一次</button>';box.querySelector('#re').onclick=function(){pulse(c,box)};var rx=document.getElementById('rx');if(rx)rx.innerHTML='<p class="mut">股價沒抓到，這次算不出來。</p>';var gz=document.getElementById('gx');if(gz)gz.textContent='股價沒抓到，先不下結論。請按上面的「再抓一次」。';return}
     var ok=c.peers.filter(function(t){return o[t]&&!o[t].err&&o[t].date===q.date}),
         peer=ok.length?ok.reduce(function(a,t){return a+o[t].d1},0)/ok.length:null,
@@ -132,12 +139,12 @@ function pulse(c,box){
       '<div class="cmp"><div>大盤 SPY<b class="'+cls(spy)+'">'+(spy==null?'沒抓到':pct(spy))+'</b></div><div>同業平均<b class="'+cls(peer)+'">'+(peer==null?'沒抓到':pct(peer))+'</b>'+esc(ok.join('、'))+'</div>'+
       '<div>最近 5 天<b class="'+cls(q.d5)+'">'+pct(q.d5)+'</b></div><div>約一個月<b class="'+cls(q.d21)+'">'+pct(q.d21)+'</b></div><div>離一年最高收盤<b>'+(q.hi>-.005?'就在最高':pct(q.hi))+'</b></div></div>'+
       '<p class="say">白話：'+read(q,spy,peer)+'</p>';
-    h+=odd(q)?'<div class="alert">今天不尋常：它平常一天約動 '+q.usual.toFixed(1)+'%，今天動了 '+Math.abs(q.d1).toFixed(1)+'%。按下面的「複製問題」貼給 Claude，查清楚原因。</div>':
+    h+=odd(q)?'<div class="alert">今天不尋常：它平常一天約動 '+q.usual.toFixed(1)+'%，今天動了 '+Math.abs(q.d1).toFixed(1)+'%。先看下面的新聞；如果沒有寫到原因，再按「複製問題」貼給 Claude 查。</div>':
       '<p class="mut">它平常一天約動 '+q.usual.toFixed(1)+'%，今天的幅度算正常。</p>';
-    h+='<div id="mn"><h3>資金有沒有跟上</h3><p class="mut">正在讀你的市場日記…</p></div><div id="news"><p class="mut">正在找最近的新聞標題…</p></div><button id="cp">複製問題，貼給 Claude 查</button> <span id="cpm" class="mut" role="status"></span><div id="others"></div>'+
+    h+='<div id="mn"><h3>資金有沒有跟上</h3><p class="mut">正在讀你的市場日記…</p></div>'+zhnews(c.t)+(odd(q)?'<button id="cp">複製問題，貼給 Claude 查</button> <span id="cpm" class="mut" role="status"></span>':'')+'<div id="others"></div><div id="news"></div>'+
       '<p class="mut">這裡是幫你認識公司，不是買賣訊號。第一次用請對照 TradingView 的 '+c.t+'。</p>';
     box.innerHTML=h;
-    box.querySelector('#cp').onclick=function(){
+    if(odd(q))box.querySelector('#cp').onclick=function(){
       var s=c.t+'（'+c.zh+'）'+lab(q.date)+(q.live?'盤中':'收盤')+' '+pct(q.d1)+'，價格 $'+q.p.toFixed(2)+'；大盤 '+(spy==null?'未知':pct(spy))+'，同業 '+(peer==null?'未知':pct(peer))+
         '。\n請查今天的原因：是利多還是利空？打到公司的哪一塊收入或成本？短期還是長期？請附來源，查不到就說查不到。',m=box.querySelector('#cpm');
       function bad(){m.innerHTML='自動複製失敗，請長按下面文字複製：<br>'+esc(s)}
@@ -147,9 +154,9 @@ function pulse(c,box){
 function news(c,box){
   get('https://query1.finance.yahoo.com/v1/finance/search?q='+encodeURIComponent(c.t)+'&quotesCount=0&newsCount=8').then(function(j){
     var cut=Date.now()/1000-3*86400,a=(j.news||[]).filter(function(n){return n.title&&/^https?:/.test(n.link||'')&&n.providerPublishTime>cut}).slice(0,4);
-    if(!a.length){box.innerHTML='<p class="mut">最近三天沒有抓到新聞標題。不代表沒有新聞。</p>';return}
-    box.innerHTML='<details'+(odd(px[c.t])?' open':'')+'><summary>最近三天的新聞標題（英文，'+a.length+' 則）</summary><ul>'+a.map(function(n){return'<li><a href="'+esc(n.link)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a><br><span class="mut">'+esc(n.publisher||'')+'・'+lab(etDay(n.providerPublishTime))+'</span></li>'}).join('')+'</ul></details>'
-  }).catch(function(){box.innerHTML='<p class="mut">新聞標題這次抓不到。想知道原因，可以用下面的「複製問題」。</p>'})}
+    if(!a.length){return}
+    box.innerHTML='<details><summary>最近三天的新聞標題（英文，'+a.length+' 則）</summary><ul>'+a.map(function(n){return'<li><a href="'+esc(n.link)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a><br><span class="mut">'+esc(n.publisher||'')+'・'+lab(etDay(n.providerPublishTime))+'</span></li>'}).join('')+'</ul></details>'
+  }).catch(function(){box.innerHTML=''})}
 function others(c,box){
   var cur=cursec(),l=Object.keys(done).map(function(i){return i.split('-')[0]}).concat(cur?D.sectors[cur].lead:[]).filter(function(t,i,x){return t!==c.t&&x.indexOf(t)===i}).slice(0,10);
   if(!l.length)return;
@@ -162,7 +169,7 @@ function script(src,key){if(window[key])return Promise.resolve(window[key]);if(e
   return ext[src]=new Promise(function(ok){var s=document.createElement('script');s.src=src+'?t='+Date.now();s.onload=function(){ok(window[key]||null)};s.onerror=function(){delete ext[src];ok(null)};document.head.appendChild(s)})}
 function nm(x){return String(x||'').replace(/\s/g,'')}
 function waters(sec,diary){return (sec.water||[]).map(function(w){var a=[];((diary&&diary.entries)||[]).forEach(function(e){(e.sectors||[]).forEach(function(s){if(nm(s.n)===nm(w)&&typeof s.w==='number')a.push([e.date,s.w])})});
-  a.sort(function(x,y){return x[0]<y[0]?-1:1});return{n:w,a:a.slice(-5)}}).filter(function(x){return x.a.length})}
+  a.sort(function(x,y){return x[0]<y[0]?-1:1});return{n:w,a:a.slice(-5),all:a}}).filter(function(x){return x.a.length})}
 /* 50 是日記原本用的分界；其餘門檻自訂、未驗證 */
 function wread(a){var x=a[a.length-1][1],y=a[0][1],d=x-y;if(a.length<2)return[x>=50?'水位在 50 以上，但只有一天資料，看不出方向。':'水位不到 50，而且只有一天資料。',0];
   if(x>=50&&d>5)return['比前幾天高，也過了 50，資金有進來。能不能連續幾天留住，才是重點。',1];
@@ -171,15 +178,22 @@ function wread(a){var x=a[a.length-1][1],y=a[0][1],d=x-y;if(a.length<2)return[x>
 function vread(q){var n=q.vol.length-(q.live?1:0),last=q.vol.slice(n-5,n),base=q.vol.slice(n-65,n-5),av=function(a){return a.reduce(function(x,y){return x+y},0)/a.length};
   if(n<65||!av(base)||!av(last))return null;var k=av(last)/av(base),up=q.d5>0;
   return{k:k,t:k>=1.2?(up?'漲，而且量比平常大，有資金參與。':'跌，而且量比平常大，有人在賣。'):k<.9?(up?'漲，但量比平常小，追的人不多。':'跌，但量比平常小，賣壓不算重。'):'量跟平常差不多，沒有特別的訊號。'}}
+function bars(l,line,cap){return'<div class="bars">'+l.map(function(x){return'<div><b>'+(x.v==null?'&nbsp;':x.t)+'</b><div class="area"><u style="bottom:'+line+'%"></u>'+(x.v==null?'<em>沒資料</em>':'<i class="'+x.c+'" style="height:'+Math.max(2,Math.min(100,x.v))+'%"></i>')+'</div><span class="'+(x.c==='g'?'up':x.c==='r'?'dn':'')+'">'+(x.s||'&nbsp;')+'</span><br>'+lab(x.d).replace('（','<br>（')+'</div>'}).join('')+'</div><p class="mut">'+cap+'</p>'}
+function wdays(end,n){var o=[],d=end;while(o.length<n){var w=dow(d);if(w>0&&w<6)o.unshift(d);d=add(d,-1)}return o}
+function wbars(a,end){if(a[a.length-1][0]>end)end=a[a.length-1][0];var m={},prev=null;a.forEach(function(p){m[p[0]]=p[1]});var ds=wdays(end,6);a.forEach(function(p){if(p[0]<ds[0])prev=p[1]});
+  return bars(ds.map(function(d){var v=m[d];if(v==null)return{d:d,v:null};var k=prev==null?null:v-prev;prev=v;return{d:d,v:v,t:v,c:k>0?'g':k<0?'r':'',s:k==null?'':k>0?'▲ +'+k:k<0?'▼ −'+(-k):'持平'}}),50,'綠色是比前一筆高，紅色是比前一筆低。虛線是 50，過了才算資金明顯進來。')}
+function vbars(q){var n=q.vol.length-(q.live?1:0),b=q.vol.slice(n-65,n-5),av=b.reduce(function(x,y){return x+y},0)/b.length;
+  return bars([5,4,3,2,1].map(function(k){var i=n-k,x=q.vol[i]/av,up=q.v[i]>q.v[i-1];return{d:q.ds[i],v:q.vol[i]?x*50:null,t:x.toFixed(1)+' 倍',c:up?'g':'r',s:up?'股價漲':'股價跌'}}),50,'虛線是平常的量。超過虛線，代表那天交易比平常熱。')}
+function fbars(rows){var l=rows.slice(-5),mx=Math.max.apply(null,l.map(function(r){return Math.abs(r.flow)}))||1;return'<div class="bars">'+l.map(function(r){var p=r.flow>=0,z=Math.max(2,Math.abs(r.flow)/mx*48);return'<div><b class="'+cls(r.flow)+'">'+(p?'+':'−')+Math.abs(r.flow).toFixed(1)+'</b><div class="area" style="height:48px">'+(p?'<i class="g" style="height:'+z+'px"></i>':'')+'</div><div class="neg">'+(p?'':'<i class="r" style="height:'+z+'px"></i>')+'</div>'+lab(r.d).replace('（','<br>（')+'</div>'}).join('')+'</div><p class="mut">單位：百萬美元。往上綠色是流入，往下紅色是流出。</p>'}
 var flow=0;
 function money(c,box,q){var sec=secOf(c.t);Promise.all([script('market-diary-data.js','DIARY'),script('etf-flows.js','ETF_FLOWS')]).then(function(x){
   if(!document.body.contains(box))return;
   var h='<h3>資金有沒有跟上</h3>',v=vread(q),w=waters(sec,x[0]),st=[];
-  h+='<p><b>'+c.t+' 自己的成交量：</b>'+(v?'最近 5 天是平常的 '+v.k.toFixed(1)+' 倍。'+v.t:'資料不足。')+'</p>';
+  h+='<p><b>'+c.t+' 自己的成交量：</b>'+(v?'最近 5 天是平常的 '+v.k.toFixed(1)+' 倍。'+v.t:'資料不足。')+'</p>'+(v?vbars(q):'');
   if(!x[0])h+='<p class="mut">這次讀不到市場日記。</p>';else if(!w.length)h+='<p class="mut">市場日記裡還沒有這個板塊的水位。</p>';
-  w.forEach(function(s){var r=wread(s.a);st.push(r[1]);h+='<p><b>'+esc(s.n)+'水位 '+s.a[s.a.length-1][1]+'：</b>'+r[0]+'<br><span class="mut">'+s.a.map(function(p){return lab(p[0])+' '+p[1]}).join(' → ')+'</span></p>'});
+  w.forEach(function(s){var r=wread(s.a);st.push(r[1]);h+='<p><b>'+esc(s.n)+'水位 '+s.a[s.a.length-1][1]+'：</b>'+r[0]+'</p>'+wbars(s.all,q.date)});
   var rows=((x[1]&&x[1].rows)||[]).filter(function(r){return r.etf===sec.etf&&typeof r.flow==='number'}).sort(function(a,b){return a.d<b.d?-1:1}),e=rows[rows.length-1];
-  if(sec.etf)h+='<p><b>板塊 ETF '+sec.etf+'：</b>'+(e?lab(e.d)+' '+(e.flow>=0?'流入':'流出')+' '+Math.abs(e.flow).toFixed(1)+' 百萬美元。'+(rows.length>1&&rows[rows.length-2].flow*e.flow>0?'跟上一筆同方向。':'只有一筆或方向剛變，還不算趨勢。'):'ETF 資金流檔裡還沒有它。'+(x[1]?'下次更新時加進去就會出現。':''))+'</p>';
+  if(sec.etf)h+='<p><b>板塊 ETF '+sec.etf+'：</b>'+(e?lab(e.d)+' '+(e.flow>=0?'流入':'流出')+' '+Math.abs(e.flow).toFixed(1)+' 百萬美元。'+(rows.length>1&&rows[rows.length-2].flow*e.flow>0?'跟上一筆同方向。':'只有一筆或方向剛變，還不算趨勢。'):'ETF 資金流檔裡還沒有它。'+(x[1]?'下次更新時加進去就會出現。':''))+'</p>'+(e?fbars(rows):'');
   h+='<p class="mut">水位和 ETF 看的是整個板塊，不是只有這家公司。水位是推估值。</p>';box.innerHTML=h;
   flow=st.length?(st.every(function(s){return s>0})?1:st.every(function(s){return s<0})?-1:0):null;var g=document.getElementById('gx');
   if(g)g.textContent=curL&&curL.grade==='bad'?(flow===1?'成績不好，資金卻進來：可能在賭以後會變好，要小心。':flow===-1?'成績不好，資金也在退：市場也看壞。':'成績不好，資金方向不明，先觀望。'):flow===1?'成績好，資金也進來：市場目前認同。':flow===-1?'成績好，資金卻在退：可能早就反映了，或市場在擔心別的事。':flow===0?'成績好，但資金還沒有一致進來：市場還在觀望。':'還沒有資金資料，先不下結論。'})}
@@ -192,54 +206,83 @@ function react(q,spy){var box=document.getElementById('rx');if(!box||!curE)retur
   box.innerHTML='<table class="tb"><tr><th>公布後</th><th>股價</th><th>大盤 SPY</th></tr>'+['第一天','一週','一個月','到現在'].map(function(n,i){return'<tr><td>'+n+'</td><td class="'+cls(a[i])+'"><b>'+(a[i]==null?'還沒到':pct(a[i]))+'</b></td><td>'+(s&&s[i]!=null?pct(s[i]):'—')+'</td></tr>'}).join('')+'</table>'}
 
 /* ---------- 課程 ---------- */
+var pn='',sn=0,openId=null,seen=false;
+function num(){return'①②③④⑤⑥⑦⑧⑨'.charAt(sn++)+' '}
+function zhnews(t){var a=(D.news||{})[t];if(!a||!a.length)return'';return'<h3>最近的重要新聞</h3>'+a.map(function(n){return'<details><summary>'+lab(n[0])+' '+esc(n[1])+' <span class="tag '+(/利多/.test(n[3])?'g':/利空/.test(n[3])?'r':'')+'">'+esc(n[3])+'</span></summary><p>'+esc(n[2])+'</p><p><b>打到：</b>'+esc(n[4])+'</p><p class="mut">來源：<a href="'+esc(n[6])+'" target="_blank" rel="noopener">'+esc(n[5])+'</a></p></details>'}).join('')+'<p class="mut">新聞整理到 '+lab(D.newsTo)+'，每週更新。</p>'}
+function posmap(t){var c=secOf(t).chain;if(!c)return'';return'<div class="map" aria-label="這家公司的位置">'+c.map(function(x){return'<span class="'+(x[1]===t?'me':'')+'">'+esc(x[0])+'<br>'+x[1]+(x[1]===t?' ← 今天':'')+'</span>'}).join('')+'</div>'}
+function chain(L){return L.ask?'<p class="mut" style="margin-bottom:0">今天只解決一個問題</p><p class="key">'+esc(L.ask)+'</p><ol class="chain">'+L.chain.map(function(x){return'<li>'+esc(x)+'</li>'}).join('')+'</ol><h3>下面是證據，看完就懂為什麼</h3>':'<p class="key">'+esc(L.key)+'</p>'}
+function take(L){return L.take?'<div class="take"><small>帶走這一句</small>'+esc(L.take)+'</div>':''}
+function quiz(id,x){return'<p>'+esc(x.q)+'</p><div class="chips" id="'+id+'">'+x.opts.map(function(o,n){return'<button data-n="'+n+'">'+esc(o)+'</button>'}).join('')+'</div><div id="'+id+'a" role="status"></div>'}
+function wire(id,x,fb){var w=document.getElementById(id);if(!w)return;w.onclick=function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(w.children,function(y){y.classList.toggle('on',y===b)});var n=+b.dataset.n,ok=n===x.a;
+  document.getElementById(id+'a').innerHTML='<p class="say">'+(ok?'對！':'')+esc(fb?fb[n]:x.why)+'</p>'+(ok||!fb?'':'<p><b>答案是「'+esc(x.opts[x.a])+'」。</b>'+esc(fb[x.a])+'</p>')}}
+function apply(L){return L.apply?'<section><h2>'+num()+'換你想</h2>'+quiz('ap',L.apply)+'</section>':''}
+var ST={wait:['等答案','y'],late:['該有答案了','r'],done:['有答案','g'],changed:['情況變了','r']};
+function tst(x){return x.st==='wait'&&x.d<today?'late':x.st}
+function trk(x,open){var s=ST[tst(x)];return'<details'+(open?' open':'')+'><summary><span class="tag '+s[1]+'">'+s[0]+'</span> '+esc(x.q)+'</summary>'+(x.was?'<p><b>原本：</b>'+esc(x.was)+'</p>':'')+(x.now?'<p><b>現在：</b>'+esc(x.now)+'</p>':'')+(x.so?'<p><b>所以改成：</b>'+esc(x.so)+'</p>':'')+'<p>'+esc(x.p)+'</p><p><b>要看什麼</b></p><ul>'+x.look.map(function(y){return'<li>'+esc(y)+'</li>'}).join('')+'</ul><p class="mut">'+esc(x.when||lab(x.d))+'・關係到 '+x.t.join('、')+'</p>'+(tst(x)==='late'?'<p class="alert">日期已經過了，這裡還沒填答案。週日更新會補上；想先知道，可以直接問 Claude。</p>':'')+'</details>'}
+function trackOf(t){return(D.track||[]).filter(function(x){return x.t.indexOf(t)>=0}).sort(function(a,b){return a.d<b.d?-1:1})}
+function trackPage(){tab('track');openId=null;var a=(D.track||[]).slice().sort(function(x,y){return x.d<y.d?-1:1}),h='<section><h1>追蹤本</h1><p>上課留下的問題都放在這裡。有答案或情況變了，舊的看法會留著，讓你看到想法怎麼改變。</p></section>';
+  [['late','該有答案了'],['changed','情況變了'],['wait','等答案'],['done','有答案']].forEach(function(g){var l=a.filter(function(x){return tst(x)===g[0]});if(l.length)h+='<section><h2>'+g[1]+'</h2>'+l.map(function(x){return trk(x)}).join('')+'</section>'});app.innerHTML=h;up()}
+function pairs(f){return(D.pairs||[]).filter(f)}
+function pairHas(p,id){return p.need.every(function(i){return i===id||done[i]})}
+function pairBox(p,k){return'<h3>'+p.a+' 和 '+p.b+'：'+esc(p.n)+'</h3><p class="mut">先自己想，再點開看。</p>'+p.rows.map(function(r){return'<details><summary>'+esc(r[0])+'</summary><div class="two"><p><b>'+p.a+'</b><br>'+esc(r[1])+'</p><p><b>'+p.b+'</b><br>'+esc(r[2])+'</p></div></details>'}).join('')+'<div class="pv" data-a="'+p.a+'" data-b="'+p.b+'"></div><div class="take"><small>帶走這一句</small>'+esc(p.take)+'</div>'}
+/* 誰的股價比較會動：用過去 60 天的實際漲跌算 */
+function pairLive(){[].forEach.call(document.querySelectorAll('.pv'),function(x){var a=x.dataset.a,b=x.dataset.b;pool([a,b],quote,2).then(function(o){var A=o[a],B=o[b];if(!A||A.err||!B||B.err)return;var k=A.usual/B.usual;x.innerHTML='<details><summary>誰的股價平常比較會動？</summary><p>過去 60 天，'+a+' 平均一天動 '+A.usual.toFixed(1)+'%，'+b+' 動 '+B.usual.toFixed(1)+'%。'+(k>1.1?a+' 比較會動。':k<.91?b+' 比較會動。':'兩家差不多。')+'</p></details>'})})}
+function pairSec(id){var l=pairs(function(p){return p.need.indexOf(id)>=0&&pairHas(p,id)});return l.length?'<section><h2>'+num()+'最後 5 分鐘：跟學過的比一比</h2>'+l.map(pairBox).join('')+'</section>':''}
+/* 開場：接上次 */
+function opening(id,s,L){var prev=all().filter(function(l){return done[l.id]&&l.id!==id&&ready(l.id)}).sort(function(a,b){return done[a.id]<done[b.id]?-1:done[a.id]>done[b.id]?1:0}).pop(),h='',pv=s.r>1&&D.lessons[s.t+'-'+(s.r-1)],txt=JSON.stringify([L.ask,L.chain,L.points,L.rivals,L.take,L.reflect,L.risks]);
+  if(prev){var P=D.lessons[prev.id];h+='<p><b>上次學 '+prev.t+' '+esc(zh(prev.t))+'。</b>先自己想：'+(P.ask?esc(P.ask):'它靠什麼賺錢？')+'</p><details><summary>想好了，看答案</summary><p>'+esc(P.take||P.key)+'</p></details>'+(P.hook.indexOf(s.t)>=0?'<p><b>上次留下的問題：</b>'+esc(P.hook.split('下一')[0])+'今天就來回答。</p>':'')}
+  if(pv&&(!prev||prev.id!==s.t+'-'+(s.r-1)))h+='<h3>'+s.t+' 上一課，還記得嗎？</h3>'+rec(pv.recall.slice(0,2));
+  var w=Object.keys(D.intro||{}).filter(function(t){return t!==s.t&&txt.indexOf(t)>=0});if(w.length)h+='<h3>今天會提到的公司</h3><ul>'+w.map(function(t){return'<li><b>'+t+'</b>：'+esc(D.intro[t])+'</li>'}).join('')+'</ul>';
+  var tr=trackOf(s.t);if(tr.length)h+='<h3>還在追蹤的問題，現在怎麼了</h3>'+tr.map(function(x){return trk(x)}).join('');
+  var all2=JSON.stringify(L),g=Object.keys(D.gloss||{}).filter(function(k){return k==='倍'?/約是?[^"]{0,14}\d+ 倍|\d+ 倍/.test(all2)&&L.kind===2:all2.indexOf(k)>=0});if(g.length)h+='<details><summary>今天會遇到的名詞（'+g.length+' 個，白話解釋）</summary>'+g.map(function(k){return'<p><b>'+k+'</b>：'+esc(D.gloss[k])+'</p>'}).join('')+'</details>';
+  return h?'<section><h2>'+num()+'先接上次（3 分鐘）</h2>'+h+'</section>':''}
+function started(id){openId=id;seen=false;var f=document.getElementById('fin');if(f&&window.IntersectionObserver)new IntersectionObserver(function(e){if(e[0].isIntersecting)seen=true}).observe(f);pairLive()}
 function rec(list){return list.map(function(r){return'<details><summary>'+esc(r.q)+'</summary><p>'+esc(r.a)+'</p></details>'}).join('')}
 function up(){window.scrollTo(0,0)}
 function events(L,t){var P=L.parts?L:(D.lessons[t+'-1']||{parts:[],costName:'成本'});return (L.events||[]).map(function(e){return'<details><summary>'+lab(e.d)+' '+esc(e.n)+'</summary>'+(e.mv?'<p><b>'+esc(e.mv)+'</b></p>':'')+'<p>打到：'+esc(e.hit.length?e.hit.map(function(id){var p=P.parts.filter(function(x){return x.id===id})[0];return p?p.n:P.costName}).join('、'):'沒有直接打到收入')+'</p><p>'+esc(e.p)+'</p><p class="mut">來源：'+esc(e.s)+'</p></details>'}).join('')}
-function coming(t){var a=(D.upcoming[t]||[]).filter(function(x){return x[0]>=today});return a.length?'<h3>接下來要看</h3>'+a.map(function(x){return'<p><b>'+lab(x[0])+'</b> '+esc(x[1])+'</p>'}).join(''):''}
+function coming(t){var k=trackOf(t);if(k.length)return'<h3>還在追蹤的問題</h3>'+k.map(function(x){return trk(x)}).join('');var a=(D.upcoming[t]||[]).filter(function(x){return x[0]>=today});return a.length?'<h3>接下來要看</h3>'+a.map(function(x){return'<p><b>'+lab(x[0])+'</b> '+esc(x[1])+'</p>'}).join(''):''}
 function lesson(id,back){
   var s=lessonOf(id),c=co(s.t),L=D.lessons[id];if(!L)return company(s.t);
   tab('');curE=L.earn||null;curL=L;if(L.kind)return lessonB(id,s,c,L,back);
   var tot=L.parts.reduce(function(a,p){return a+p.v},0),mx=Math.max.apply(null,L.parts.map(function(p){return p.v})),pv=s.r>1&&D.lessons[s.t+'-'+(s.r-1)];
   function parts(hit){return L.parts.map(function(p){var on=hit&&hit.indexOf(p.id)>=0;return'<div class="part'+(hit?(on?' hit':' dim'):'')+'"><div class="row"><span>'+esc(p.n)+(on?' ← 打到這裡':'')+'</span><span>'+Math.round(p.v/tot*100)+' 元</span></div><div class="bar" style="width:'+(p.v/mx*100)+'%"></div>'+(hit?'':'<p>'+esc(p.d)+'<br><span class="'+cls(p.g)+'">比去年同季 '+(p.g>0?'+':'−')+Math.abs(p.g)+'%</span></p>')+'</div>'}).join('')+
     (hit?'<div class="part'+(hit.indexOf('cost')>=0?' hit':' dim')+'"><div class="row"><span>'+esc(L.costName)+(hit.indexOf('cost')>=0?' ← 打到這裡':'')+'</span><span>支出</span></div></div>':'')}
-  var h='<section><p class="mut">'+(done[id]?lab(done[id])+' 學完':lab(today))+'・'+esc(secOf(s.t).n)+'</p><h1>'+s.t+' '+esc(c.zh)+'</h1><p>第 '+s.r+' 課：'+esc(D.rounds[s.r-1])+'</p></section><section id="pu"></section>';
-  h+='<section><h2>② '+(pv?'上一課學的，還記得嗎？':'先猜一題')+'</h2>'+(pv?rec(pv.recall):'<p>'+esc(L.warm.q)+'</p><div class="chips" id="wm">'+L.warm.opts.map(function(o,n){return'<button data-n="'+n+'">'+esc(o)+'</button>'}).join('')+'</div><p id="wa" role="status"></p>')+'</section>';
-  h+='<section><h2>③ 今天的一課</h2><p class="key">'+esc(L.key)+'</p><p class="mut">'+esc(L.unit)+'。'+esc(L.asOf)+'。</p>'+parts(null)+L.points.map(function(p){return'<h3>'+esc(p.h)+'</h3><p>'+esc(p.p)+'</p>'}).join('')+'</section>';
-  h+='<section><h2>④ 影響地圖：消息打到哪一塊？</h2><p>按一個情況，看它打在公司架構的哪裡。</p><div class="chips" id="sc">'+L.scenarios.map(function(x,n){return'<button data-n="'+n+'" aria-pressed="false">'+esc(x.n)+'</button>'}).join('')+'</div><div id="so" aria-live="polite"></div><p class="mut">情況說明是依公司架構推論的，不是預測。</p><h3>最近真的發生過的事</h3>'+events(L,s.t)+coming(s.t)+
+  sn=0;var h='<section><p class="mut">'+(done[id]?lab(done[id])+' 學完':lab(today))+'・'+esc(secOf(s.t).n)+'</p><h1>'+s.t+' '+esc(c.zh)+'</h1><p>第 '+s.r+' 課：'+esc(D.rounds[s.r-1])+'</p>'+posmap(s.t)+'</section>'+opening(id,s,L);pn=num();h+='<section id="pu"></section><section><h2>'+num()+'先猜一題</h2>'+quiz('wm',L.warm)+'</section>';
+  h+='<section><h2>'+num()+'今天的一課</h2>'+chain(L)+'<p class="mut">'+esc(L.unit)+'。'+esc(L.asOf)+'。</p>'+parts(null)+L.points.map(function(p){return'<h3>'+esc(p.h)+'</h3><p>'+esc(p.p)+'</p>'}).join('')+take(L)+'</section>';
+  h+='<section><h2>'+num()+'影響地圖：消息打到哪一塊？</h2><p>按一個情況，看它打在公司架構的哪裡。</p><div class="chips" id="sc">'+L.scenarios.map(function(x,n){return'<button data-n="'+n+'" aria-pressed="false">'+esc(x.n)+'</button>'}).join('')+'</div><div id="so" aria-live="polite"></div><p class="mut">情況說明是依公司架構推論的，不是預測。</p><h3>最近真的發生過的事</h3>'+events(L,s.t)+
     '<p class="say" style="margin-top:14px">今天的消息，打在哪一塊？那一塊大不大？是短期還是長期？每天都問自己這三題。</p></section>';
-  h+='<section><h2>學完前，先自己想一遍</h2>'+rec(L.recall)+'<p style="margin-top:14px"><b>'+esc(L.hook)+'</b></p><button class="pri" id="fin">'+(done[id]?'已學完，回去':'學完了，存進公司檔案')+'</button><p class="mut" id="fm" role="status"></p><details><summary>資料來源</summary><p>'+esc(L.note)+'</p>'+L.src.map(function(x){return'<p>'+esc(x[0])+'<br><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[1])+'</a></p>'}).join('')+'</details></section>';
+  h+=apply(L)+pairSec(id)+foot(id,L);
   app.innerHTML=h;up();
-  var wm=document.getElementById('wm');if(wm)wm.onclick=function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(wm.children,function(x){x.classList.toggle('on',x===b)});document.getElementById('wa').textContent=(+b.dataset.n===L.warm.a?'答對了！':'差一點。')+L.warm.why};
+  wire('wm',L.warm,L.fb);if(L.apply)wire('ap',L.apply,L.apply.fb);
   document.getElementById('sc').onclick=function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});var x=L.scenarios[+b.dataset.n];
     document.getElementById('so').innerHTML='<p class="say">'+esc(x.dir)+'・'+esc(x.term)+'<br>'+esc(x.p)+'</p>'+parts(x.hit)};
-  finish(id,s,back);
+  finish(id,s,back);started(id);
   pulse(c,document.getElementById('pu'))}
 
 function finish(id,s,back){
-  document.getElementById('fin').onclick=function(){if(!done[id]){done[id]=today;rev[id]={n:0,due:add(today,7)};
+  document.getElementById('fin').onclick=function(){openId=null;if(!done[id]){done[id]=today;rev[id]={n:0,due:add(today,7)};
       if(!(save('cd_done_v1',done)&&save('cd_rev_v1',rev))){document.getElementById('fm').textContent='這台裝置存不了紀錄，關掉後會忘記。';this.textContent='回去';var self=this;self.onclick=function(){back==='co'?company(s.t):home()};return}}
     back==='co'?company(s.t):home()};
 }
-function head(id,s,c){return'<section><p class="mut">'+(done[id]?lab(done[id])+' 學完':lab(today))+'・'+esc(secOf(s.t).n)+'</p><h1>'+s.t+' '+esc(c.zh)+'</h1><p>第 '+s.r+' 課：'+esc(D.rounds[s.r-1])+'</p></section><section id="pu"></section>'}
-function foot(id,L){return'<section><h2>學完前，先自己想一遍</h2>'+rec(L.recall)+'<p style="margin-top:14px"><b>'+esc(L.hook)+'</b></p><button class="pri" id="fin">'+(done[id]?'已學完，回去':'學完了，存進公司檔案')+'</button><p class="mut" id="fm" role="status"></p><details><summary>資料來源</summary><p>'+esc(L.note)+'</p>'+L.src.map(function(x){return'<p>'+esc(x[0])+'<br><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[1])+'</a></p>'}).join('')+'</details></section>'}
+function head(id,s,c){return'<section><p class="mut">'+(done[id]?lab(done[id])+' 學完':lab(today))+'・'+esc(secOf(s.t).n)+'</p><h1>'+s.t+' '+esc(c.zh)+'</h1><p>第 '+s.r+' 課：'+esc(D.rounds[s.r-1])+'</p>'+posmap(s.t)+'</section>'}
+function foot(id,L){return'<section><h2>學完前，先自己想一遍</h2>'+rec(L.recall)+'<p style="margin-top:14px"><b>'+esc(L.hook)+'</b></p><button class="pri" id="fin">'+(done[id]?'已學完，回去':'學完了，存進公司檔案')+'</button>'+(done[id]?'':'<p class="mut">要按這個按鈕，重點才會存進公司檔案。</p>')+'<p class="mut" id="fm" role="status"></p><details><summary>資料來源</summary><p>'+esc(L.note)+'</p>'+L.src.map(function(x){return'<p>'+esc(x[0])+'<br><a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+esc(x[1])+'</a></p>'}).join('')+'</details></section>'}
 function pts(a){return a.map(function(p){return'<h3>'+esc(p.h)+'</h3><p>'+esc(p.p)+'</p>'}).join('')}
 var TG={'有證據':'g','可能':'y','看不出來':'','變好':'g','變差':'r','要觀察':'y'};
 function tags(a){return a.map(function(x){return'<p><span class="tag '+(TG[x[0]]||'')+'">'+esc(x[0])+'</span> '+esc(x[1])+'</p>'}).join('')}
 function nextBox(n){return'<p class="mut">'+lab(n.d)+' 前後公布</p><table class="tb"><tr><th>如果看到</th><th>市場可能會想</th></tr>'+n.items.map(function(x){return'<tr><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</table>'}
 function lessonB(id,s,c,L,back){
-  var pv=D.lessons[s.t+'-'+(s.r-1)],h=head(id,s,c);
-  if(pv)h+='<section><h2>② 上一課學的，還記得嗎？</h2>'+rec(pv.recall)+'</section>';
+  sn=0;var h=head(id,s,c)+opening(id,s,L);pn=num();h+='<section id="pu"></section>';
   if(L.kind===2){var mx=Math.max.apply(null,L.hist.rev),N=L.hist.q.length;
-    h+='<section><h2>③ 成績單</h2><p class="key">'+esc(L.key)+'</p><p class="mut">'+esc(L.asOf)+'</p><h3>最近 8 季的營收（億美元）</h3><div class="hist">'+L.hist.q.map(function(q,i){return'<div class="'+(i===N-1?'last':'')+'"><b>'+(+L.hist.rev[i]).toFixed(L.hist.rev[i]<100?1:0)+'</b><i style="height:'+Math.round(L.hist.rev[i]/mx*120)+'px"></i>'+q+'</div>'}).join('')+'</div>'+
+    h+='<section><h2>'+num()+'成績單</h2>'+chain(L)+'<p class="mut">'+esc(L.asOf)+'</p><h3>最近 8 季的營收（億美元）</h3><div class="hist">'+L.hist.q.map(function(q,i){return'<div class="'+(i===N-1?'last':'')+'"><b>'+(+L.hist.rev[i]).toFixed(L.hist.rev[i]<100?1:0)+'</b><i style="height:'+Math.round(L.hist.rev[i]/mx*120)+'px"></i>'+q+'</div>'}).join('')+'</div>'+
       '<h3>每股賺多少（EPS，美元）</h3><div class="hist">'+L.hist.q.map(function(q,i){var e=L.hist.eps[i];return'<div><b class="'+(e<0?'dn':'')+'">'+(e<0?'−':'')+Math.abs(e).toFixed(2)+'</b>'+q+'</div>'}).join('')+'</div><p class="say">'+esc(L.histNote)+'</p>'+pts(L.points)+'<h3>現在的股價貴不貴</h3><p>'+esc(L.value)+'</p></section>';
-    h+='<section><h2>④ 數字怎麼變成股價</h2><p>股價反映的不是「好不好」，而是「比大家原本想的好還是壞」。</p><h3>比預期好還是差</h3><table class="tb"><tr><th></th><th>實際</th><th>原本預期</th><th>差多少</th></tr>'+L.expect.map(function(x){return'<tr><td>'+esc(x[0])+'</td><td><b>'+esc(x[1])+'</b></td><td>'+esc(x[2])+'</td><td><b>'+esc(x[3])+'</b></td></tr>'}).join('')+'</table>'+
-      '<h3>股價後來怎麼走</h3><p class="mut">'+lab(L.earn.d)+(L.earn.when==='pre'?' 開盤前':' 收盤後')+'公布</p><div id="rx"><p class="mut">正在計算…</p></div><h3>可能在反映什麼</h3>'+tags(L.reflect)+'<h3>成績和資金放在一起看</h3><p class="say" id="gx">正在讀資金資料…</p><h3>下次對答案</h3>'+nextBox(L.next)+'</section>'}
-  else h+='<section><h2>③ 對手是誰</h2><p class="key">'+esc(L.key)+'</p><p class="mut">'+esc(L.asOf)+'</p>'+L.rivals.map(function(x){return'<h3>'+esc(x[0])+'</h3><p>'+esc(x[1])+'</p>'}).join('')+'</section><section><h2>④ 最怕什麼，怎麼提早發現</h2>'+L.risks.map(function(x){return'<h3>'+esc(x.h)+'</h3><p>'+esc(x.p)+'<br><b>警訊：</b>'+esc(x.sig)+'</p>'}).join('')+'</section><section><h2>⑤ 最近變了什麼</h2>'+tags(L.changes)+'<p class="say">什麼情況算「故事變了」：'+esc(L.change)+'</p><h3>真的發生過的事</h3>'+events(L,s.t)+coming(s.t)+'</section>';
-  app.innerHTML=h+foot(id,L);up();finish(id,s,back);pulse(c,document.getElementById('pu'))}
+    h+='<section><h2>'+num()+'數字怎麼變成股價</h2><p>股價反映的不是「好不好」，而是「比大家原本想的好還是壞」。</p><h3>比預期好還是差</h3><table class="tb"><tr><th></th><th>實際</th><th>原本預期</th><th>差多少</th></tr>'+L.expect.map(function(x){return'<tr><td>'+esc(x[0])+'</td><td><b>'+esc(x[1])+'</b></td><td>'+esc(x[2])+'</td><td><b>'+esc(x[3])+'</b></td></tr>'}).join('')+'</table>'+
+      '<h3>股價後來怎麼走</h3><p class="mut">'+lab(L.earn.d)+(L.earn.when==='pre'?' 開盤前':' 收盤後')+'公布</p><div id="rx"><p class="mut">正在計算…</p></div><h3>可能在反映什麼</h3>'+tags(L.reflect)+'<h3>成績和資金放在一起看</h3><p class="say" id="gx">正在讀資金資料…</p><h3>下次對答案</h3>'+nextBox(L.next)+take(L)+'</section>'}
+  else h+='<section><h2>'+num()+'對手是誰</h2>'+chain(L)+'<p class="mut">'+esc(L.asOf)+'</p>'+L.rivals.map(function(x){return'<h3>'+esc(x[0])+'</h3><p>'+esc(x[1])+'</p>'}).join('')+'</section><section><h2>'+num()+'最怕什麼，怎麼提早發現</h2>'+L.risks.map(function(x){return'<h3>'+esc(x.h)+'</h3><p>'+esc(x.p)+'<br><b>警訊：</b>'+esc(x.sig)+'</p>'}).join('')+'</section><section><h2>'+num()+'最近變了什麼</h2>'+tags(L.changes)+'<p class="say">什麼情況算「故事變了」：'+esc(L.change)+'</p><h3>真的發生過的事</h3>'+events(L,s.t)+take(L)+'</section>';
+  app.innerHTML=h+apply(L)+pairSec(id)+foot(id,L);up();if(L.apply)wire('ap',L.apply,L.apply.fb);finish(id,s,back);started(id);pulse(c,document.getElementById('pu'))}
 
 /* ---------- 公司檔案 ---------- */
 function count(t){return D.rounds.filter(function(_,i){return done[t+'-'+(i+1)]}).length}
-function files(){tab('files');var ks=queue.concat(Object.keys(D.sectors).filter(function(k){return queue.indexOf(k)<0}));
+function files(){tab('files');openId=null;var ks=queue.concat(Object.keys(D.sectors).filter(function(k){return queue.indexOf(k)<0}));
   app.innerHTML='<section><h1>公司檔案</h1><p>學完的課會自動收進這裡。</p></section>'+ks.map(function(k){var s=D.sectors[k];
     return'<section><h2>'+esc(s.n)+(s.parked?' <span class="mut">（先不排課）</span>':'')+'</h2>'+s.lead.map(function(t){var n=count(t);return'<div class="les"><span><b>'+t+'</b> '+esc(zh(t))+'<br><span class="mut">已完成 '+n+'／'+D.rounds.length+' 課</span></span><button data-co="'+t+'">打開</button></div>'}).join('')+
       (s.second.length?'<p class="mut">第二線（暫定）：'+s.second.map(function(t){return done[t+'-1']?'<button data-co="'+t+'">'+t+' ✓</button>':t}).join('、')+'</p>':'')+'</section>'}).join('');up()}
@@ -247,14 +290,15 @@ function company(t){tab('files');var s=secOf(t),n2=s.second.indexOf(t)>=0,p=plan
   var h='<section><p class="mut">'+esc(s.n)+(n2?'・第二線':'・龍頭')+'</p><h1>'+t+' '+esc(zh(t))+'</h1><p>已完成 '+nd+'／'+ids.length+' 課</p>'+
     ids.map(function(i){var r=lessonOf(i).r;return'<div class="les"><span>'+(done[i]?'<span class="ok">✓</span> ':'')+'第 '+r+' 課　'+esc(D.rounds[r-1])+'<br><span class="mut">'+(done[i]?lab(done[i])+' 學完'+(D.lessons[i]?'・'+esc(D.lessons[i].asOf):''):p[i]?'預計 '+lab(p[i]):'還沒排課')+'</span></span>'+(ready(i)?'<button data-les="'+i+'" data-back="co">'+(done[i]?'複習':'先看')+'</button>':'<span class="mut">準備中</span>')+'</div>'}).join('')+'</section>';
   var dn=ids.filter(function(i){return done[i]&&ready(i)});
-  h+='<section><h2>學過的重點</h2>'+(dn.length?dn.map(function(i){var L=D.lessons[i];return'<h3>第 '+lessonOf(i).r+' 課</h3><p class="key" style="font-size:20px">'+esc(L.key)+'</p><ul>'+(L.points||L.risks).map(function(x){return'<li><b>'+esc(x.h)+'：</b>'+esc(x.p)+'</li>'}).join('')+'</ul>'+(L.change?'<p><b>故事變了的條件：</b>'+esc(L.change)+'</p>':'')}).join(''):'<p>還沒有。學完第一課，重點就會出現在這裡。</p>')+(D.summary[t]&&dn.length===ids.length?'<h3>總整理</h3><p>'+esc(D.summary[t])+'</p>':dn.length===ids.length&&ids.length>1?'<p class="mut">全部上完了，總整理會在下次資料更新時補上。</p>':'')+'</section>';
+  h+='<section><h2>學過的重點</h2>'+(dn.length?dn.map(function(i){var L=D.lessons[i];return'<h3>第 '+lessonOf(i).r+' 課</h3><p class="key" style="font-size:20px">'+esc(L.take||L.key)+'</p><ul>'+(L.points||L.risks).map(function(x){return'<li><b>'+esc(x.h)+'：</b>'+esc(x.p)+'</li>'}).join('')+'</ul>'+(L.change?'<p><b>故事變了的條件：</b>'+esc(L.change)+'</p>':'')}).join(''):'<p>還沒有。學完第一課，重點就會出現在這裡。</p>')+(D.summary[t]&&dn.length===ids.length?'<h3>總整理</h3><p>'+esc(D.summary[t])+'</p>':dn.length===ids.length&&ids.length>1?'<p class="mut">全部上完了，總整理會在下次資料更新時補上。</p>':'')+'</section>';
   dn.forEach(function(i){var n=D.lessons[i].next;if(n)h+='<section><h2>等著對答案</h2>'+nextBox(n)+'</section>'});
+  var pl=pairs(function(x){return(x.a===t||x.b===t)&&pairHas(x)});if(pl.length)h+='<section><h2>跟別家比一比</h2>'+pl.map(pairBox).join('')+'</section>';if((D.news||{})[t])h+='<section>'+zhnews(t)+'</section>';
   var ev=ids.filter(ready).map(function(i){return events(D.lessons[i],t)}).join(''),nt=D.notes[t]||[];
   h+='<section><h2>大事記</h2>'+(ev||'<p>還沒有紀錄。</p>')+coming(t)+(nt.length?'<h3>每月與每季更新</h3>'+nt.map(function(x){return'<p><b>'+esc(x[0])+'</b> '+esc(x[1])+'</p>'}).join(''):'')+'</section><section id="pu"><button id="px">看今天的股價</button></section>';
-  app.innerHTML=h;up();document.getElementById('px').onclick=function(){pulse(co(t),document.getElementById('pu'))}}
+  app.innerHTML=h;up();pn='';openId=null;pairLive();document.getElementById('px').onclick=function(){pulse(co(t),document.getElementById('pu'))}}
 
 /* ---------- 課表與順序 ---------- */
-function planPage(msg){tab('plan');var p=plan(),cur=cursec(),started=cur&&all().some(function(l){return l.k===cur&&done[l.id]}),A=all(),left=A.filter(function(l){return!done[l.id]}),
+function planPage(msg){tab('plan');openId=null;var p=plan(),cur=cursec(),started=cur&&all().some(function(l){return l.k===cur&&done[l.id]}),A=all(),left=A.filter(function(l){return!done[l.id]}),
     lead=left.filter(function(l){return!l.sec}),end=function(a){return a.length?lab(p[a[a.length-1].id]):'已完成'};
   var h='<section><h1>課表與順序</h1><p>照現在的進度，龍頭 <b>'+end(lead)+'</b> 學完，加上第二線 <b>'+end(left)+'</b> 學完。沒上到的課會自動往後順延。</p>'+(msg?'<p class="say">'+esc(msg)+'</p>':'')+'</section><section><h2>板塊順序</h2>'+
     queue.map(function(k,i){var l=A.filter(function(x){return x.k===k&&!x.sec}),u=l.filter(function(x){return!done[x.id]}),ok=u.length&&!(k===cur)&&!(started&&queue[queue.indexOf(cur)+1]===k);
@@ -280,25 +324,32 @@ function moveUp(k){var cur=cursec(),started=all().some(function(l){return l.k===
   planPage(D.sectors[k].n+(started?' 已排到「'+D.sectors[cur].n+'」後面。':' 已排到第一個。')+(all().some(function(l){return l.k===k&&!done[l.id]&&ready(l.id)})?'':' 課程還沒準備，請告訴 Claude。'))}
 
 /* ---------- 今日課程 ---------- */
-function home(){tab('home');
-  var p=plan(),A=all(),d=today,cls1=isClass(d)&&d>=D.start,dt0=A.filter(function(l){return done[l.id]===d}),nx=A.filter(function(l){return!done[l.id]}),
-    show=dt0.concat(nx.filter(function(l){return p[l.id]===(d<D.start?D.start:d)})),rv=due(),h='<section><p class="mut">今天 '+lab(d)+'</p>';
-  function row(l){return'<div class="les"><span><b>'+l.t+' '+esc(zh(l.t))+'</b><br>'+esc(D.sectors[l.k].n)+'・第 '+l.r+' 課：'+esc(D.rounds[l.r-1])+'</span>'+(ready(l.id)?'<button '+(done[l.id]?'':'class="on" ')+'data-les="'+l.id+'">'+(done[l.id]?'✓ 再看':d<D.start?'預習':'開始學')+'</button>':'<span class="mut">準備中</span>')+'</div>'}
+function home(){tab('home');openId=null;
+  var p=plan(),A=all(),d=today,on=isClass(d)&&d>=D.start,did=A.filter(function(l){return done[l.id]===d}),nx=A.filter(function(l){return!done[l.id]}),
+    td=on?nx.filter(function(l){return p[l.id]===d}):[],nd=nx.filter(function(l){return p[l.id]!==d})[0],more=nd?nx.filter(function(l){return p[l.id]===p[nd.id]}):[],rv=due(),h='<section><p class="mut">今天 '+lab(d)+'</p>';
+  function row(l,w){return'<div class="les"><span><b>'+l.t+' '+esc(zh(l.t))+'</b><br>'+esc(D.sectors[l.k].n)+'・第 '+l.r+' 課：'+esc(D.rounds[l.r-1])+'</span>'+(ready(l.id)?'<button '+(w==='go'?'class="on" ':'')+'data-les="'+l.id+'">'+(done[l.id]?'✓ 再看':w==='go'?'開始學':'預習')+'</button>':'<span class="mut">準備中</span>')+'</div>'}
   if(!nx.length)h+='<h1>全部學完了</h1><p>可以到公司檔案複習。</p>';
-  else if(d<D.start)h+='<h1>'+lab(D.start)+'開課</h1><p>第一天學這 '+show.length+' 家，想先看可以預習。</p>'+show.map(row).join('');
-  else if(cls1)h+='<h1>'+(show.every(function(l){return done[l.id]})?'今天的課學完了':'今天學 '+show.map(function(l){return l.t}).join('、'))+'</h1>'+show.map(row).join('');
-  else h+='<h1>'+(dow(d)===5?'今天複習，不學新的':'週末休息')+'</h1><p>下一課：'+lab(p[nx[0].id])+' '+nx[0].t+' '+esc(zh(nx[0].t))+'</p>'+(dt0.length?dt0.map(row).join(''):'');
+  else if(td.length)h+='<h1>今天學 '+td.map(function(l){return l.t}).filter(function(t,i,x){return x.indexOf(t)===i}).join('、')+'</h1><p>還有 '+td.length+' 課，約 '+td.length*15+' 分鐘。</p>'+td.map(function(l){return row(l,'go')}).join('');
+  else if(on)h+='<h1>今天的課學完了，可以休息</h1><p>一天 '+D.perDay+' 課就夠了。</p>';
+  else h+='<h1>'+(d<D.start?lab(D.start)+'開課':dow(d)===5?'今天複習，不學新的':'週末休息')+'</h1>';
   h+='</section>';
+  if(did.length)h+='<section><h2>今天學完，已經存好</h2>'+did.map(function(l){return row(l)}).join('')+'</section>';
+  var pr=pairs(function(x){return pairHas(x)&&x.need.some(function(i){return done[i]===d})});if(pr.length)h+='<section><h2>5 分鐘對比：兩家差在哪？</h2>'+pr.map(pairBox).join('')+'</section>';
+  var near=(D.track||[]).filter(function(x){return tst(x)==='late'||x.st==='wait'&&x.d<=add(d,2)});if(near.length)h+='<section><h2>快有答案的問題</h2>'+near.map(function(x){return trk(x)}).join('')+'</section>';
   if(rv.length&&dow(d)!==5)h+='<section><h2>2 分鐘複習</h2>'+rv.slice(0,2).map(function(i){return revBox(i)}).join('')+'</section>';
   if(dow(d)===5){var wk=Object.keys(done).filter(function(i){return done[i]>=add(d,-4)&&done[i]<=d&&ready(i)});
     h+='<section><h2>本週複習</h2>'+(wk.length?wk.map(function(i){var s=lessonOf(i);return'<h3>'+s.t+' 第 '+s.r+' 課</h3>'+rec(D.lessons[i].recall)}).join(''):'<p>這週還沒有學完的課。</p>')+'</section>';
     var o=rv.filter(function(i){return wk.indexOf(i)<0});if(o.length)h+='<section><h2>更早學的</h2>'+o.map(revBox).join('')+'</section>'}
+  if(more.length)h+='<section><h2>下一次上課：'+lab(p[nd.id])+'</h2><p class="mut">今天不用學。想多學，可以先預習。</p>'+more.map(function(l){return row(l)}).join('')+'</section>';
   h+='<section><p>已學完 <b>'+Object.keys(done).length+'</b> 課。最近哪個板塊很熱、想先學，可以到「課表與順序」調整。</p></section>';
-  app.innerHTML=h}
+  app.innerHTML=h;pairLive()}
 function revBox(i){var s=lessonOf(i);return'<h3>'+s.t+' '+esc(zh(s.t))+'・第 '+s.r+' 課</h3>'+rec(D.lessons[i].recall.slice(0,2))+'<div class="chips"><button data-rev="'+i+'" data-ok="1">記得</button><button data-rev="'+i+'" data-ok="0">忘了，過兩天再問我</button></div>'}
 function tab(n){[].forEach.call(document.querySelectorAll('nav button'),function(b){b.classList.toggle('on',b.dataset.tab===n)})}
+var pend='home';function go(t){({home:home,files:files,track:trackPage,plan:planPage})[t]();up()}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;var x=b.dataset;
-  if(x.tab){({home:home,files:files,plan:planPage})[x.tab]();up()}
+  if(x.ask){var o=openId,nxt=pend,k=document.getElementById('ask');if(k)k.remove();openId=null;if(x.ask==='1'&&o){var f=document.getElementById('fin');if(f)f.click()}go(nxt);return}
+  if(x.tab&&openId&&!done[openId]&&seen){pend=x.tab;var q=document.getElementById('ask');if(!q){q=document.createElement('div');q.id='ask';q.setAttribute('role','alertdialog');q.innerHTML='<b>這課還沒存，要存嗎？</b><br><button class="pri" data-ask="1">學完了，存起來</button><button data-ask="0">還沒學完，先離開</button>';document.body.appendChild(q)}return}
+  if(x.tab){go(x.tab)}
   else if(x.les)lesson(x.les,x.back);else if(x.co)company(x.co);else if(x.up)moveUp(x.up);
   else if(x.rev){var r=rev[x.rev];if(x.ok==='1'){r.n++;r.due=r.n===1?add(today,14):r.n===2?add(today,30):null}else r.due=add(today,2);save('cd_rev_v1',rev);home()}});
 home();
