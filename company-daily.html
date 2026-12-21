@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="每日一公司">
-<title>每日一公司 v0.3</title>
+<title>每日一公司 v0.3.1</title>
 <style>
 :root{--bg:#fbf6e6;--card:#fffdf6;--ink:#2b2a26;--mut:#6b665a;--line:#e4dbc0;--blue:#1f5f8b;--blueb:#e3eef5;--up:#1b7a43;--dn:#b3362b;--am:#8a5a00;--amb:#fff0cc;--bar:#7fa8c2}
 *{box-sizing:border-box}
@@ -37,15 +37,15 @@ nav{display:flex;gap:8px;margin-top:14px}nav button{flex:1;padding:8px 4px;font-
 .tb{width:100%;border-collapse:collapse;margin:8px 0;font-size:17px}.tb th{font-size:15px;color:var(--mut);font-weight:400;text-align:left}.tb td,.tb th{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:15px;font-weight:600;background:#ece7d8;color:var(--ink);white-space:nowrap}.tag.g{background:#dff0e4;color:#14612f}.tag.y{background:var(--amb);color:var(--am)}.tag.r{background:#f8e1de;color:#8f2a20}
 </style></head><body><main>
-<header><b>每日一公司</b><span class="ver" id="ver">v0.3</span></header>
+<header><b>每日一公司</b><span class="ver" id="ver">v0.3.1</span></header>
 <nav><button data-tab="home">今日課程</button><button data-tab="files">公司檔案</button><button data-tab="plan">課表與順序</button></nav>
 <div id="app"><section>載入中…</section></div>
 </main>
-<script src="company-daily-data.js"></script>
+<script>document.write('<script src="company-daily-data.js?t='+Date.now()+'"><\/script>')</script>
 <script>
 (function(){
 'use strict';
-var VER='v0.3', PROXY='https://gstock-proxy.cykjas.workers.dev/?url=';
+var VER='v0.3.1', PROXY='https://gstock-proxy.cykjas.workers.dev/?url=';
 var D=window.CD_DATA, app=document.getElementById('app');
 if(!D||!D.sectors){app.innerHTML='<section><h2>課程資料不對</h2><p>請確認新版的 company-daily-data.js 也上傳到同一個資料夾。</p></section>';return;}
 document.getElementById('ver').textContent=VER+'・資料 '+D.ver+'（'+D.updated+'）';
@@ -159,7 +159,7 @@ function others(c,box){
 /* ---------- 資金：讀同一個資料夾裡的市場日記與 ETF 資金流 ---------- */
 var ext={};
 function script(src,key){if(window[key])return Promise.resolve(window[key]);if(ext[src])return ext[src];
-  return ext[src]=new Promise(function(ok){var s=document.createElement('script');s.src=src;s.onload=function(){ok(window[key]||null)};s.onerror=function(){delete ext[src];ok(null)};document.head.appendChild(s)})}
+  return ext[src]=new Promise(function(ok){var s=document.createElement('script');s.src=src+'?t='+Date.now();s.onload=function(){ok(window[key]||null)};s.onerror=function(){delete ext[src];ok(null)};document.head.appendChild(s)})}
 function nm(x){return String(x||'').replace(/\s/g,'')}
 function waters(sec,diary){return (sec.water||[]).map(function(w){var a=[];((diary&&diary.entries)||[]).forEach(function(e){(e.sectors||[]).forEach(function(s){if(nm(s.n)===nm(w)&&typeof s.w==='number')a.push([e.date,s.w])})});
   a.sort(function(x,y){return x[0]<y[0]?-1:1});return{n:w,a:a.slice(-5)}}).filter(function(x){return x.a.length})}
