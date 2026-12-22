@@ -25,7 +25,8 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.32（新：資料日期燈——跑完會告訴你資料到哪一天、是不是最新；抓資料時避開快取。v0.31：因子表與向前驗證加「布林通道位置」、向前驗證加「熱門股跌破布林下軌」「★ 離成本區偏遠」「改善中的 ★」三組、★ 遇到板塊「改善中」會提醒；v0.30：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
+<h1>🌄 反彈力道地圖 v0.32</h1>
+<details style="margin:2px 0 8px"><summary style="font-size:12px;opacity:.6;cursor:pointer">版本更新紀錄（給 Claude 看的，不用讀）</summary><div style="font-size:11px;opacity:.55;line-height:1.5;margin-top:4px">新：資料日期燈——跑完會告訴你資料到哪一天、是不是最新；抓資料時避開快取。v0.31：因子表與向前驗證加「布林通道位置」、向前驗證加「熱門股跌破布林下軌」「★ 離成本區偏遠」「改善中的 ★」三組、★ 遇到板塊「改善中」會提醒；v0.30：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI</div></details>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button> <span class="dim" style="font-size:.78rem">資料長度：</span><select id="histSel" style="background:#161c33;color:#e6e9f5;border:1px solid #2a3150;border-radius:8px;padding:6px 8px;font-size:.8rem"><option value="2y">2 年（日常用）</option><option value="5y">5 年（研究用，較慢）</option></select></div>
 <div id="fresh" style="margin:6px 0;font-weight:700"></div><div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
@@ -267,10 +268,10 @@ var WKD=['日','一','二','三','四','五','六'];
 function nyParts(){ var f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),o={}; f.forEach(function(x){o[x.type]=x.value;}); return o; }
 function isTD(d){ var w=d.getUTCDay(); return w!==0&&w!==6&&!HOLI[d.toISOString().slice(0,10)]; }
 function expectedLast(){ var n=nyParts(), d=new Date(Date.UTC(+n.year,+n.month-1,+n.day)), mins=(+n.hour%24)*60+(+n.minute); if(!(isTD(d)&&mins>=16*60+30)){ d=new Date(d.getTime()-86400000); } while(!isTD(d)){ d=new Date(d.getTime()-86400000); } return d.toISOString().slice(0,10); }
-function fmtD(k){ var p=k.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return (+p[1])+'/'+(+p[2])+'（'+WKD[d.getUTCDay()]+'）'; }
+function fmtWD(k){ var p=k.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return (+p[1])+'/'+(+p[2])+'（'+WKD[d.getUTCDay()]+'）'; }
 function freshUpdate(){ var b=el('fresh'); if(!b) return; var dk=vtDate(); if(!dk){ b.innerHTML=''; return; } var ex=expectedLast();
-  if(dk>=ex) b.innerHTML='<span style="color:#3ddc97">🟢 資料已更新到 '+fmtD(dk)+'（這就是最新交易日）</span>';
-  else b.innerHTML='<span style="color:#ff6b6b">🔴 資料只到 '+fmtD(dk)+'，最新交易日是 '+fmtD(ex)+'，還沒更新。這是資料來源沒給新的，不是你操作錯；稍後再按「開始」。</span>'; }
+  if(dk>=ex) b.innerHTML='<span style="color:#3ddc97">🟢 資料已更新到 '+fmtWD(dk)+'（這就是最新交易日）</span>';
+  else b.innerHTML='<span style="color:#ff6b6b">🔴 資料只到 '+fmtWD(dk)+'，最新交易日是 '+fmtWD(ex)+'，還沒更新。這是資料來源沒給新的，不是你操作錯；稍後再按「開始」。</span>'; }
 async function run(){
   el('go').disabled=true; el('out').innerHTML='';
   var secs=sectorsOf(), tkSec={}, uniq=[];
@@ -288,7 +289,7 @@ async function run(){
     sectors[sc.name]={name:sc.name,c:idx,b:spy.closes,d:D,members:mem}; });
   DATA={spy:spy,per:per,tkSec:tkSec,sectors:sectors,failed:failed,hist:EFF};
   el('status').innerHTML='完成 · '+(EFF==='5y'?'5 年資料 · ':'2 年資料 · ')+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
-  render(); try{ freshUpdate(); }catch(e){} try{ saveSnap(); }catch(e){} try{ fwdSave().then(fwdLoad).catch(function(e){ FWD.err=String(e&&e.message||e); render(); }); }catch(e){} el('go').disabled=false;
+  try{ freshUpdate(); }catch(e){} try{ render(); }catch(e){ el('status').innerHTML+=' <span style="color:#ff6b6b">⚠ 畫面出錯：'+String(e&&e.message||e)+'（請截圖給 Claude）</span>'; } try{ saveSnap(); }catch(e){} try{ fwdSave().then(fwdLoad).catch(function(e){ FWD.err=String(e&&e.message||e); render(); }); }catch(e){} el('go').disabled=false;
 }
 var SELSEC={}, CUST=[], TAIL=null, SAVED={};
 try{ SAVED=JSON.parse(localStorage.getItem('rbmap_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||[]; }catch(e){}
