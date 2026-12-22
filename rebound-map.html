@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.31</title>
+<title>反彈力道地圖 v0.32</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,12 +25,12 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.31（新：因子表與向前驗證加「布林通道位置」、向前驗證加「熱門股跌破布林下軌」「★ 離成本區偏遠」「改善中的 ★」三組、★ 遇到板塊「改善中」會提醒；v0.30：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
+<h1>🌄 反彈力道地圖 v0.32（新：資料日期燈——跑完會告訴你資料到哪一天、是不是最新；抓資料時避開快取。v0.31：因子表與向前驗證加「布林通道位置」、向前驗證加「熱門股跌破布林下軌」「★ 離成本區偏遠」「改善中的 ★」三組、★ 遇到板塊「改善中」會提醒；v0.30：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI）</h1>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button> <span class="dim" style="font-size:.78rem">資料長度：</span><select id="histSel" style="background:#161c33;color:#e6e9f5;border:1px solid #2a3150;border-radius:8px;padding:6px 8px;font-size:.8rem"><option value="2y">2 年（日常用）</option><option value="5y">5 年（研究用，較慢）</option></select></div>
-<div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
+<div id="fresh" style="margin:6px 0;font-weight:700"></div><div id="status">按「開始」會抓名單內個股約 1.8 年日線與 SPY。</div><div id="out"></div>
 <script>
-var VER='v0.31', WARMUP=60, DAYS_NEEDED=460;
+var VER='v0.32', WARMUP=60, DAYS_NEEDED=460;
 var STORAGE_KEY_RADAR='rrg_sectors_v2';
   var BUILTIN_WATCHLIST = [
     {name:'資安',stocks:'CRWD PANW ZS S FTNT NET OKTA RBRK TENB QLYS CHKP SAIL CVLT VRNS FFIV AKAM GEN'.split(' ')},
@@ -90,9 +90,9 @@ function buildYahooURL(t,range){ return 'https://query1.finance.yahoo.com/v8/fin
     if (proxyIndex>=PROXIES.length) {
       return Promise.reject(new Error('all_proxies_failed ｜ ' + errs.join('  /  ')));
     }
-    var yahooUrl=buildYahooURL(ticker,range);
+    var yahooUrl=buildYahooURL(ticker,range)+'&_cb='+Date.now();
     var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
-    return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
+    return fetch(proxiedUrl,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
       .then(function(j){
         if(!j.chart||!j.chart.result||j.chart.result.length===0) throw new Error('no_chart');
         var result=j.chart.result[0];
@@ -260,6 +260,17 @@ function bounce(c,b,d,minDrop){
   var HW=22, k0=Math.max(li+1,last-HW+1), fl=[]; for(k2=k0;k2<=last;k2++) fl.push(at(k2).y>=0);
   return {ok:true,hk0:k0,hfl:fl,ent:ent,first:first,zd:zd,gs:gs,retrEnt:(ent==null?null:at(ent).r),hi:hi,li:li,high:high,low:low,drop:drop,retr:now.r,rel:now.y,retr5:t5.r,rel5:t5.y,days:last-li,above10:c[last]>ma(10),above20:c[last]>ma(20),at:at,cur:c[last],c:c,d:d,b:b,since:(c[last]/low-1)*100};
 }
+
+// v0.32：資料日期燈。最新交易日 = 美東已收盤(16:30後)的最近一個交易日；休市日表我訂的、只列到 2027/2。
+var HOLI={'2026-12-25':1,'2027-01-01':1,'2027-01-18':1,'2027-02-15':1};
+var WKD=['日','一','二','三','四','五','六'];
+function nyParts(){ var f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),o={}; f.forEach(function(x){o[x.type]=x.value;}); return o; }
+function isTD(d){ var w=d.getUTCDay(); return w!==0&&w!==6&&!HOLI[d.toISOString().slice(0,10)]; }
+function expectedLast(){ var n=nyParts(), d=new Date(Date.UTC(+n.year,+n.month-1,+n.day)), mins=(+n.hour%24)*60+(+n.minute); if(!(isTD(d)&&mins>=16*60+30)){ d=new Date(d.getTime()-86400000); } while(!isTD(d)){ d=new Date(d.getTime()-86400000); } return d.toISOString().slice(0,10); }
+function fmtD(k){ var p=k.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return (+p[1])+'/'+(+p[2])+'（'+WKD[d.getUTCDay()]+'）'; }
+function freshUpdate(){ var b=el('fresh'); if(!b) return; var dk=vtDate(); if(!dk){ b.innerHTML=''; return; } var ex=expectedLast();
+  if(dk>=ex) b.innerHTML='<span style="color:#3ddc97">🟢 資料已更新到 '+fmtD(dk)+'（這就是最新交易日）</span>';
+  else b.innerHTML='<span style="color:#ff6b6b">🔴 資料只到 '+fmtD(dk)+'，最新交易日是 '+fmtD(ex)+'，還沒更新。這是資料來源沒給新的，不是你操作錯；稍後再按「開始」。</span>'; }
 async function run(){
   el('go').disabled=true; el('out').innerHTML='';
   var secs=sectorsOf(), tkSec={}, uniq=[];
@@ -277,7 +288,7 @@ async function run(){
     sectors[sc.name]={name:sc.name,c:idx,b:spy.closes,d:D,members:mem}; });
   DATA={spy:spy,per:per,tkSec:tkSec,sectors:sectors,failed:failed,hist:EFF};
   el('status').innerHTML='完成 · '+(EFF==='5y'?'5 年資料 · ':'2 年資料 · ')+Object.keys(per).length+' 檔'+(failed.length?' · ⚠ '+failed.length+' 檔略過：'+failed.slice(0,8).join('、'):'');
-  render(); try{ saveSnap(); }catch(e){} try{ fwdSave().then(fwdLoad).catch(function(e){ FWD.err=String(e&&e.message||e); render(); }); }catch(e){} el('go').disabled=false;
+  render(); try{ freshUpdate(); }catch(e){} try{ saveSnap(); }catch(e){} try{ fwdSave().then(fwdLoad).catch(function(e){ FWD.err=String(e&&e.message||e); render(); }); }catch(e){} el('go').disabled=false;
 }
 var SELSEC={}, CUST=[], TAIL=null, SAVED={};
 try{ SAVED=JSON.parse(localStorage.getItem('rbmap_scope_v1')||'{}')||{}; (SAVED.sec||[]).forEach(function(n){SELSEC[n]=1;}); CUST=SAVED.cust||[]; }catch(e){}
@@ -723,7 +734,7 @@ function runLine(r,o){ function f(a){ return a?(sg(a[0])+'(比大盤'+sg(a[1])+'
   return '    ★'+fmtD(r.d[o.a])+' 綠燈'+o.len+'天(到'+o.end+') 5日後'+f(o.f5)+' 10日後'+f(o.f10)+' 到今天'+sg(o.gain)+' | KD金叉(K站上D第一天):'+o.kd+' | MACD轉正:'+o.mac+' | RRG領先:'+(o.rrg||'n/a'); }
 function exportText(){
   var D=DATA.spy.dates, n=D.length, spyB=bounce(DATA.spy.closes,DATA.spy.closes,D,5), L=[], i;
-  L.push('【反彈日記資料】反彈地圖 '+VER+'｜最後交易日(美東) '+vtDate()+'｜名單內個股 '+Object.keys(DATA.per).length+' 檔');
+  L.push('【反彈日記資料】反彈地圖 '+VER+'｜最後交易日(美東) '+vtDate()+(vtDate()>=expectedLast()?'（已是最新）':'（⚠落後，最新應為 '+expectedLast()+'）')+'｜名單內個股 '+Object.keys(DATA.per).length+' 檔');
   L.push('說明：燈號 G=🟢位置還低可關注、Y=🟡已走一段、R=🔴位置偏高、N=⚪還沒領先、x=不在反彈狀態；門檻都是我(Claude)訂的、沒驗證過。KD=14,1,3，MACD=12,26,9。');
   var dl=[]; for(i=Math.max(70,n-40);i<n;i++) dl.push(fmtD(D[i])); L.push('40日逐日燈號的日期（左→右）：'+dl.join(','));
   if(spyB&&spyB.ok){ var sec=[]; Object.keys(DATA.sectors).forEach(function(nm){ var q=DATA.sectors[nm], r=bounce(q.c,q.b,q.d,SECMIN); if(r.ok){ r.name=nm; r.key=nm; sec.push(r); } });
