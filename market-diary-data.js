@@ -1,5 +1,5 @@
 /* 投資日記資料檔 —— 每天收盤後更新這一個檔（同檔名覆蓋），diary.html 不用動 */
-window.DIARY_DATA_VERSION = "2026-12-21";
+window.DIARY_DATA_VERSION = "12/21（一）改錯版";
 window.DIARY = {
   entries: [
     {
