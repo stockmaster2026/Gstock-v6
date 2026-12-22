@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>整合篩選 v1.8</title>
+<title>整合篩選 v1.8（12/21（一）更新）</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{--bg:#f5e8a0;--surface:#fffef2;--border:#e0cc70;--blue:#0066bb;--green:#0d8a3f;--orange:#dd6600;--red:#cc1133;--dim:#8a8a6a;--text:#1a1a2e;}
@@ -37,7 +37,7 @@ details>summary{cursor:pointer;font-weight:800;font-size:14px;color:#445;margin:
 </style>
 </head>
 <body class="asofMode">
-<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">整合<span>篩選</span> v1.8</div><div style="width:70px"></div></div>
+<div class="topbar"><a class="back" href="charts.html">← 圖表</a><div class="logo">整合<span>篩選</span> v1.8（12/21（一）更新）</div><div style="width:70px"></div></div>
 <div class="wrap">
   <div class="box">
     <div id="verdict" class="verdict todayOnly" style="background:#fff7d6">準備中…</div>
@@ -61,6 +61,23 @@ details>summary{cursor:pointer;font-weight:800;font-size:14px;color:#445;margin:
   <div class="box todayOnly"><div class="sub" id="lim"></div></div>
 </div>
 <script>
+var NM_LIM=0xD000-2;
+function lzD(t,LIM){
+  LIM=LIM||NM_LIM; var s=t.slice(4), n=s.charCodeAt(0)-1, dict=[], i;
+  for(i=0;i<n;i++) dict.push(String.fromCharCode(((s.charCodeAt(1+2*i)-1)<<8)|(s.charCodeAt(2+2*i)-1)));
+  var p=1+2*n; if(p>=s.length) return '';
+  var prev=dict[s.charCodeAt(p)-1], res=[prev], code, e;
+  for(p++;p<s.length;p++){
+    code=s.charCodeAt(p)-1;
+    e=(code<dict.length)?dict[code]:(prev+prev.charAt(0));
+    res.push(e);
+    if(dict.length<LIM) dict.push(prev+e.charAt(0));
+    prev=e;
+  }
+  return res.join('');
+}
+
+
 
 var SECTORS_DEFAULT=[
   // ═══ v8.9:【成分股大清理 —— 依「營收主要來自哪裡」重排】═══════════════════
@@ -508,7 +525,7 @@ function judge(t,k,noDna){
   r.pass=r.L1&&r.L2;
   r.miss=[]; if(!r.L1) r.miss.push(r.bnc?'板塊在跌後反彈（回測很差）':'板塊逆風'); if(!r.stage2) r.miss.push(stg===22?'Stage 2 轉弱(2B)':'不在 Stage 2'); if(r.stage2&&!r.posOK) r.miss.push(r.pos);
   // dna 觀察簿裡這檔最近一筆（過幾關），純參考
-  if(!noDna) try{ var a=JSON.parse(localStorage.getItem('dnaNearMiss_v1')||'[]'), m=null; a.forEach(function(e){ if(e&&e.tk===t&&(!m||e.date>m.date)) m=e; }); if(m) r.dna={pass:m.pass,date:m.date}; }catch(e){}
+  if(!noDna) try{ var _nr=localStorage.getItem('dnaNearMiss_v1')||'[]', a=JSON.parse(_nr.slice(0,4)==='LZ1:'?lzD(_nr):_nr), m=null; a.forEach(function(e){ if(e&&e.tk===t&&(!m||e.date>m.date)) m=e; }); if(m) r.dna={pass:m.pass,date:m.date}; }catch(e){}
   return r;
 }
 function plain(r){
