@@ -69,7 +69,7 @@ function greens(i){return D.secs.filter(s=>s.str[i]==='G')}
 function tmTag(s){ // 時光機對照（只對🟢）
   if(s.tm.startsWith('往高點邁進'))return '<span class="up">一致（時光機也偏強）</span>';
   if(s.tm.startsWith('上一波結束'))return '<span class="dn">不一致（時光機說上一波結束）</span>';
-  return '<span class="sub">中性</span>';
+  return '<span class="sub">中性（時光機：'+s.tm+'）</span>';
 }
 
 function env(){const S=D.spy;const rise=S.retr-S.prev5;const dist=(S.close-S.fail)/S.close*100;const trig=S.warn.some(w=>w[1]);
@@ -124,7 +124,7 @@ function renderToday(i){
    +'<li><b>大盤</b>：低點 '+wd(S.low)+'，'+wd(D.dates[LAST])+' 收 '+S.close+'，從低點漲 '+S.gain+'%，已收復前一段跌幅的 '+S.retr+'%（未滿 38.2% 叫前段、38.2–61.8% 中段、61.8% 以上後段）。'+(S.above10&&S.above20?'10 日線、20 日線都在上面。':(S.above10?'站在 10 日線上，但跌破 20 日線。':'已跌破 10 日線，要小心。'))+'</li>'
    +'<li><b>停損線</b>：反彈失敗線 '+S.fail+'（比收盤低 '+fl+'%）。大盤收盤跌破，這一波反彈就算失敗，名單全部作廢重看。</li>'
    +'<li><b>「可能到頂」4 個警訊</b>：'+(S.warn.some(w=>w[1])?'有觸發：'+S.warn.filter(w=>w[1]).map(w=>w[0]).join('、')+'。這一波可能接近尾聲，要小心。':'全部沒觸發，目前沒看到「反彈快結束」的徵兆。')+'</li>'
-   +'<li><b>綠燈板塊 '+g.length+' 個</b>（'+[3,2,1].map(k=>wd(D.dates[i-k])+' 有 '+greens(i-k).length+' 個').join('、')+'）：'+(function(){const nw=D.secs.filter(s=>s.str[i]==='G'&&s.str[i-1]!=='G').map(s=>s.name),lf=D.secs.filter(s=>s.str[i]!=='G'&&s.str[i-1]==='G').map(s=>s.name+'→'+EM[s.str[i]]);return (nw.length?'今天新亮🟢：'+nw.join('、')+'。':'今天沒有新亮🟢的板塊。')+(lf.length?'今天離開🟢：'+lf.join('、')+'（多半是漲了一段，不是變壞）。':'今天沒有板塊離開🟢。')})()+'</li>'
+   +'<li><b>綠燈板塊 '+g.length+' 個</b>（'+[3,2,1].map(k=>wd(D.dates[i-k])+' 有 '+greens(i-k).length+' 個').join('、')+'）：'+(function(){const nw=D.secs.filter(s=>s.str[i]==='G'&&s.str[i-1]!=='G').map(s=>s.name),lf=D.secs.filter(s=>s.str[i]!=='G'&&s.str[i-1]==='G').map(s=>s.name+'→'+EM[s.str[i]]+(s.str[i]==='N'?'（變弱了：現在比大盤弱、不算領先）':'（漲了一段，位置變高、不是變壞）'));return (nw.length?'今天新亮🟢：'+nw.join('、')+'。':'今天沒有新亮🟢的板塊。')+(lf.length?'今天離開🟢：'+lf.join('、')+'。':'今天沒有板塊離開🟢。')})()+'</li>'
    +(D.notes||[]).map(n=>'<li>'+n+'</li>').join('')+'</ul></div>';
   h+=cmpCard();
   // 候選名單
@@ -165,12 +165,12 @@ function cmpCard(){
   const pg=P.secs.filter(s=>s.str[s.str.length-1]==='G').length,tg=D.secs.filter(s=>s.str[LAST]==='G').length;
   const oldT=P.stocks.map(s=>s.t),newT=D.stocks.map(s=>s.t);
   const gone=oldT.filter(t=>newT.indexOf(t)<0),fresh=newT.filter(t=>oldT.indexOf(t)<0);
-  const lead=Object.keys(D.rrg||{}).filter(n=>/領先第[12]天/.test(D.rrg[n])).map(n=>{const m=D.rrg[n].match(/領先第(\d+)天\((\d+\/\d+)起\)/);return n+'（RRG 領先第 '+m[1]+' 天，'+wd(m[2])+' 起）'});
+  const pLast=P.dates[P.dates.length-1];const lead=Object.keys(D.rrg||{}).filter(n=>{const m=(D.rrg[n]||'').match(/領先第(\d+)天\((\d+\/\d+)起\)/);return m&&D.dates.indexOf(m[2])>D.dates.indexOf(pLast)}).map(n=>{const m=D.rrg[n].match(/領先第(\d+)天\((\d+\/\d+)起\)/);return n+'（RRG 領先第 '+m[1]+' 天，'+wd(m[2])+' 起）'});
   let h='<div class="card"><h2>跟 '+pd+' 比，有什麼變</h2><div class="sub">白話：只看「變了什麼」，不是買賣訊號。</div><ul>';
   h+='<li><b>大盤</b>：已收復 '+P.spy.retr+'% → '+D.spy.retr+'%（收 '+P.spy.close+' → '+D.spy.close+'）。反彈還在走、還在「中段」。</li>';
   h+='<li><b>綠燈板塊</b>：'+pg+' 個 → '+tg+' 個。'+(ch.length?'燈色有變的：'+ch.join('、')+'（🟡→🔴＝已經漲到位置偏高，先別追）。':'沒有板塊換燈。')+'</li>';
   h+='<li><b>「較合條件」的候選</b>：'+pc.A.length+' 檔 → '+tc.A.length+' 檔（'+tc.A.map(s=>s.t).join('、')+'）。</li>';
-  if(lead.length)h+='<li><b>RRG（日線）新進「領先」</b>：'+lead.join('、')+'。RRG 是看板塊「比大盤強、而且還在變強」的圖；剛進領先只是剛開始，要看能不能撐住。</li>';
+  h+='<li><b>RRG（日線）新進「領先」</b>：'+(lead.length?lead.join('、')+'。RRG 是看板塊「比大盤強、而且還在變強」的圖；剛進領先只是剛開始，要看能不能撐住。':'今天沒有新進領先的板塊（RRG 是看板塊「比大盤強、而且還在變強」的圖）。')+'</li>';
   h+='<li><b>名單換人</b>：今天新出現 '+(fresh.length?fresh.join('、'):'沒有')+'；'+pd+' 名單裡、今天不在的有 '+gone.join('、')+'（原因：★超過 5 個交易日，或燈已不是🟢。哪個是哪個，我沒逐檔查）。</li>';
   h+='</ul></div>';return h}
 function render(){
