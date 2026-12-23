@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>RRG 板塊輪動圖 v2.17.0</title>
+<title>RRG 板塊輪動圖 v2.18.0（12/22（二）更新）</title>
 <style>
 :root {--bg:#0a0e1a;--card:#131826;--line:#1f2942;--text:#e4e7f0;--dim:#6b7290;--leading:#00d4a8;--weakening:#f7c948;--lagging:#ef476f;--improving:#4ea5ff;--accent:#ffd166;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
@@ -196,7 +196,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 <body>
 <header>
 <h1>RRG 板塊輪動圖</h1>
-<div class="sub">v2.17.0（新：領先進出紀錄） · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）· 軌跡線上每個點＝一根 K 棒（日線＝一個美股交易日，不含週末與假日），日期是美東那天</div>
+<div class="sub">v2.18.0（12/22（二）更新：頂端標出資料日期與星期、補上今天的收盤價；上一版 v2.17.1：名單：記憶體與儲存移出 DELL／HPE／SMCI；上一版新增：領先進出紀錄） · 板塊＝整組等權平均 · 點板塊名稱可看「資料檢查」（實際漲跌）· 軌跡線上每個點＝一根 K 棒（日線＝一個美股交易日，不含週末與假日），日期是美東那天</div>
 </header>
 <div id="js-check">⏳ 等待 JavaScript 初始化...</div>
 <div id="js-error"></div>
@@ -286,6 +286,27 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 <div id="stock-chips-box"></div>
 <div class="focus-info" id="focus-info"></div>
 <div id="legend-box"></div>
+<div id="asofBar" style="margin:8px 0;padding:10px 12px;border-radius:10px;border:2px solid #8a94a6;font-size:1.02rem;font-weight:800;line-height:1.6"></div>
+<script>
+window.rrgAsofBar=function(asofTs){
+  try{
+    var W=['日','一','二','三','四','五','六'], NF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
+    function lab(iso){ var p=iso.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return (+p[1])+'/'+(+p[2])+'（'+W[d.getUTCDay()]+'）'; }
+    var pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})), ex=new Date(pt.getFullYear(),pt.getMonth(),pt.getDate());
+    if(!(pt.getDay()>=1&&pt.getDay()<=5&&pt.getHours()>=14)) ex.setDate(ex.getDate()-1); while(ex.getDay()===0||ex.getDay()===6) ex.setDate(ex.getDate()-1);
+    var exI=ex.getFullYear()+'-'+('0'+(ex.getMonth()+1)).slice(-2)+'-'+('0'+ex.getDate()).slice(-2);
+    var todayI=pt.getFullYear()+'-'+('0'+(pt.getMonth()+1)).slice(-2)+'-'+('0'+pt.getDate()).slice(-2);
+    var el=document.getElementById('asofBar'); if(!el) return;
+    var head='今天是 '+lab(todayI)+'（美西）';
+    if(!asofTs){ el.style.cssText+=';background:#f1f3f6;color:#4a5568;border-color:#8a94a6'; el.innerHTML=head+' ｜ 還沒載入資料，載入後這裡會寫「資料到哪一天」。'; return; }
+    var got=NF.format(new Date(asofTs*1000)), ok=got>=exI;
+    var tail=(window.RRG_PATCHN?'<div style="font-size:.8rem;font-weight:600">ℹ 最後一天 Yahoo 日線還沒結算，已用即時收盤價補上（'+window.RRG_PATCHN+' 檔）。</div>':'');
+    if(ok){ el.style.cssText+=';background:#e8f7ee;color:#166534;border-color:#22a55a'; el.innerHTML='✅ 資料到 '+lab(got)+'（最近一個已收盤的交易日）｜ '+head+tail; }
+    else{ el.style.cssText+=';background:#fdeaea;color:#b3262e;border-color:#d32f2f'; el.innerHTML='⚠ 資料只到 '+lab(got)+'，但最近一個已收盤的交易日應該是 '+lab(exI)+'（若那天不是假日，代表資料還沒更新）。在那之前，這張圖只代表 '+lab(got)+'。｜ '+head+tail; }
+  }catch(e){}
+};
+window.rrgAsofBar(null);
+</script>
 <div class="timestamp" id="timestamp"></div>
 </div>
 <div class="narrative" id="narrative" style="display:none;">
@@ -302,7 +323,7 @@ footer{text-align:center;color:var(--dim);font-size:0.7rem;padding:20px 0;}
 </div>
 </div>
 <div id="ranking-results" style="display:none;"></div>
-<footer>RRG v2.17.0 · Yahoo Finance API · 不構成投資建議</footer>
+<footer>RRG v2.18.0 · Yahoo Finance API · 不構成投資建議</footer>
 <script>
 window.onerror = function(msg, src, line, col, err) {
   var errDiv = document.getElementById('js-error');
@@ -387,7 +408,7 @@ window.onerror = function(msg, src, line, col, err) {
     {name:'AI 晶片',stocks:'NVDA AVGO AMD TSM ARM MPWR INTC QCOM SITM LSCC TSEM GFS ASX'.split(' ')},
     {name:'半導體設備',stocks:'ASML AMAT LRCX KLAC AEHR TER ONTO KLIC CAMT ENTG MKSI FORM NVMI ACMR'.split(' ')},
     {name:'光通訊',stocks:'COHR LITE AAOI AXTI GLW MRVL CIEN FN ANET POET ALAB CRDO MTSI VIAV CLS SMTC MXL APH'.split(' ')},
-    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P SMCI HPE DELL AMKR RMBS PENG SIMO'.split(' ')},
+    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P AMKR RMBS PENG SIMO'.split(' ')},
     {name:'AI 電力散熱（發電端）',stocks:'OKLO CEG TLN SMR NNE VST NRG BWXT'.split(' ')},
     {name:'AI 電力設備（含散熱）',stocks:'VRT BE GEV PWR ETN MOD NVT AAON POWL FIX STRL CW FLEX GNRC JCI'.split(' ')},
     {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
@@ -438,7 +459,7 @@ window.onerror = function(msg, src, line, col, err) {
     MERGE_BUILTIN.forEach(function(n){ if(!fromRadar.some(function(x){return x.name===n;})){ var b=BUILTIN_WATCHLIST.filter(function(x){return x.name===n;})[0]; if(b) fromRadar=fromRadar.concat([b]); } });
     return fromRadar;
   }
-  function buildYahooURL(ticker) { var range=rrgInterval==='1wk'?'5y':'2y'; return 'https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+'?range='+range+'&interval='+(rrgInterval==='1ds'?'1d':rrgInterval); }
+  function buildYahooURL(ticker) { var range=rrgInterval==='1wk'?'5y':'2y'; return 'https://query1.finance.yahoo.com/v8/finance/chart/'+ticker+'?range='+range+'&interval='+(rrgInterval==='1ds'?'1d':rrgInterval)+'&_cb='+Date.now(); }   // v2.18：時間戳，避免代理回舊快取
   // v2.7.1：舊版（含 v2.7.0）的 .catch 把「解析失敗」和「網路失敗」全部吞掉，
   //   最後一律報 all_proxies_failed —— 所以看到那個訊息完全無法判斷是誰壞了。
   //   現在把每個 proxy 的真正死因帶出來。失敗必須會說話。
@@ -449,7 +470,7 @@ window.onerror = function(msg, src, line, col, err) {
     }
     var yahooUrl=buildYahooURL(ticker);
     var proxiedUrl=PROXIES[proxyIndex]+encodeURIComponent(yahooUrl);
-    return fetch(proxiedUrl).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
+    return fetch(proxiedUrl,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP_'+r.status); return r.json(); })
       .then(function(j){
         if(!j.chart||!j.chart.result||j.chart.result.length===0) throw new Error('no_chart');
         var result=j.chart.result[0];
@@ -478,6 +499,11 @@ window.onerror = function(msg, src, line, col, err) {
           var vol=vols[i];
           vv.push((vol===null||vol===undefined||isNaN(vol))?null:vol);
         }
+        /* v2.18：Yahoo 日線最後一根有時還沒更新到今天（收盤後要等到美西約 9:30 PM）→ 用 meta 即時成交價補上或更新（只用於日線；週線不動），跟板塊時光機同一個做法 */
+        try{ var mt=result.meta||{}; if(rrgInterval!=='1wk'&&!noStamp&&vd.length&&mt.regularMarketPrice>0&&mt.regularMarketTime){
+          var NF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}), nyd=NF.format(new Date(mt.regularMarketTime*1000)), ld=NF.format(new Date(vd[vd.length-1]*1000)), px=mt.regularMarketPrice, L=vc.length-1;
+          if(nyd>ld){ vd.push(mt.regularMarketTime); vc.push(px); vv.push(mt.regularMarketVolume>0?mt.regularMarketVolume:null); window.RRG_PATCHN=(window.RRG_PATCHN||0)+1; }
+          else if(nyd===ld&&Math.abs(vc[L]-px)>1e-6){ vc[L]=px; window.RRG_PATCHN=(window.RRG_PATCHN||0)+1; } } }catch(e){}
         if(vc.length<WARMUP+2) throw new Error('bars_'+vc.length+'_need_'+(WARMUP+2));
         return { dates: noStamp ? null : vd.slice(-DAYS_NEEDED),
                  closes: vc.slice(-DAYS_NEEDED),
@@ -1417,7 +1443,7 @@ window.onerror = function(msg, src, line, col, err) {
     var uniq=[], seen={};
     secList.forEach(function(sec){ sec.stocks.forEach(function(tk){ tk=String(tk||'').toUpperCase().trim(); if(tk&&!seen[tk]){ seen[tk]=1; uniq.push(tk); } }); });
     setStatus('正在抓取 '+currentBenchmark+' 基準資料...');
-    fetchPrice(currentBenchmark).then(function(spyPx){
+    window.RRG_PATCHN=0; fetchPrice(currentBenchmark).then(function(spyPx){ window.RRG_ASOF=(spyPx.dates&&spyPx.dates.length)?spyPx.dates[spyPx.dates.length-1]:null;
       if(!spyPx.dates) throw new Error('基準資料沒有日期，無法把成分股對齊成板塊指數');
       var pxMap={}, failed=[], done=0, nextI=0, t0=Date.now(), CONC=3;
       function progress(){
@@ -1437,7 +1463,7 @@ window.onerror = function(msg, src, line, col, err) {
       progress();
       var ws=[]; for(var c=0;c<CONC;c++) ws.push(worker());
       return Promise.all(ws).then(function(){
-        var data={mode:'overview',sectors:[],benchmark:currentBenchmark,failed:failed};
+        var data={mode:'overview',sectors:[],benchmark:currentBenchmark,asof:window.RRG_ASOF||null,failed:failed};
         secList.forEach(function(sec){
           var col=SECTOR_COLORS[sec.name]||'#888';
           var tks=sec.stocks.map(function(x){ return String(x||'').toUpperCase().trim(); }).filter(Boolean);
@@ -1520,8 +1546,8 @@ window.onerror = function(msg, src, line, col, err) {
     }
     setStatus('正在抓取 '+currentBenchmark+' 基準資料...');
     var t0=Date.now();
-    fetchPrice(currentBenchmark).then(function(spyPx){
-      var data={benchmark:currentBenchmark,interval:rrgInterval,eng:ENGINE_VER,rows:[]};
+    window.RRG_PATCHN=0; fetchPrice(currentBenchmark).then(function(spyPx){ window.RRG_ASOF=(spyPx.dates&&spyPx.dates.length)?spyPx.dates[spyPx.dates.length-1]:null;
+      var data={benchmark:currentBenchmark,asof:window.RRG_ASOF||null,interval:rrgInterval,eng:ENGINE_VER,rows:[]};
       function next(i){
         if(i>=universe.length){ saveCache(cacheKey,data); renderRanking(data, Date.now()); return; }
         var u=universe[i];
@@ -1749,8 +1775,8 @@ window.onerror = function(msg, src, line, col, err) {
     var cached=loadCache(cacheKey);
     if (cached){ renderResults(cached.data, cached.timestamp,'deepscan'); return; }
     setStatus('正在抓取 '+currentBenchmark+' 基準資料...');
-    fetchPrice(currentBenchmark).then(function(spyPx){
-      var data={mode:'deepscan',sectors:[],benchmark:currentBenchmark,selectedSectorNames:selected.map(function(s){return s.name;})};
+    window.RRG_PATCHN=0; fetchPrice(currentBenchmark).then(function(spyPx){ window.RRG_ASOF=(spyPx.dates&&spyPx.dates.length)?spyPx.dates[spyPx.dates.length-1]:null;
+      var data={mode:'deepscan',sectors:[],benchmark:currentBenchmark,asof:window.RRG_ASOF||null,selectedSectorNames:selected.map(function(s){return s.name;})};
       function fetchNext(i){
         if (i>=allStocks.length){ saveCache(cacheKey, data); renderResults(data, Date.now(),'deepscan'); return; }
         var s=allStocks[i];
@@ -1791,8 +1817,8 @@ window.onerror = function(msg, src, line, col, err) {
     if (tickers.length===1){ alert('自選個股查詢需要至少 2 檔（單檔無法產生 RRG）'); return; }
     hideAllResults();
     setStatus('正在抓取 '+currentBenchmark+' 基準資料...');
-    fetchPrice(currentBenchmark).then(function(spyPx){
-      var data={mode:'quickquery',sectors:[],benchmark:currentBenchmark};
+    window.RRG_PATCHN=0; fetchPrice(currentBenchmark).then(function(spyPx){ window.RRG_ASOF=(spyPx.dates&&spyPx.dates.length)?spyPx.dates[spyPx.dates.length-1]:null;
+      var data={mode:'quickquery',sectors:[],benchmark:currentBenchmark,asof:window.RRG_ASOF||null};
       function fetchNext(i){
         if (i>=tickers.length){ renderResults(data, Date.now(),'quickquery'); return; }
         var t=tickers[i];
@@ -1895,6 +1921,7 @@ window.onerror = function(msg, src, line, col, err) {
     renderNarrative(data, mode);
     renderTable(data, mode);
     renderLeadLog(data, mode);
+    try{ window.rrgAsofBar(data.asof||null); }catch(e){}
     document.getElementById('timestamp').textContent='更新於 '+new Date(ts).toLocaleString('zh-TW')+' · vs '+(data.benchmark||currentBenchmark)+(data.failed&&data.failed.length?' · ⚠ '+data.failed.length+' 檔抓不到已略過：'+data.failed.slice(0,8).join('、')+(data.failed.length>8?'…':''):'');
     var col1=mode==='deepscan'?'股票 / 板塊':mode==='quickquery'?'個股 / vs '+(data.benchmark||currentBenchmark):'板塊 / 組成';
     document.getElementById('table-col1').textContent=col1;
@@ -3353,7 +3380,7 @@ window.onerror = function(msg, src, line, col, err) {
   window.__rrgCompareLatest=compareLatestTwo;
 
   // === INIT ===
-  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.17.0 (數字有解讀)';
+  document.getElementById('js-check').textContent='✅ JavaScript 已就緒 v2.17.1 (數字有解讀)';
   document.getElementById('js-check').style.color='#00d4a8';
   var tabs=document.querySelectorAll('.mode-tab');
   for(var t=0;t<tabs.length;t++) tabs[t].addEventListener('click', function(){ switchMode(this.getAttribute('data-mode')); });
