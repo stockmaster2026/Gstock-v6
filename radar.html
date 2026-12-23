@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>飆股雷達 v10.2</title>
+<title>飆股雷達 v10.3（12/22（二）更新）</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 :root{
@@ -143,7 +143,7 @@ transition:all 0.2s;width:152px;position:relative;
 <body>
 
 <div class="topbar" id="topbar">
-  <div class="logo">飆股<span>RADAR</span> v10.2</div>
+  <div class="logo">飆股<span>RADAR</span> v10.3（12/22（二）更新）</div>
   <div style="flex:1"></div>
   <button class="refresh-btn" onclick="initApp()">🔄 更新</button>
 </div>
@@ -221,6 +221,7 @@ transition:all 0.2s;width:152px;position:relative;
       onkeydown="if(event.key==='Enter')searchStock()">
     <button class="search-btn" onclick="searchStock()">搜尋</button>
   </div>
+  <div id="asofBar" style="margin:6px 12px;padding:8px 12px;border-radius:10px;border:2px solid #8b949e;font-size:14px;font-weight:800;line-height:1.55"></div>
   <div class="pg-hdr" id="listHeader" style="padding:4px 0 6px;">👆 點選上方板塊查看個股</div>
   <div id="cardContainer"></div>
 </div>
@@ -475,11 +476,28 @@ var scanDone=false;
 // 報價與漲跌幅直接從 Yahoo 的 meta 算。profile2 抱回來的 floatShares 原本就沒被用到。
 
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function radarAsofBar(done){
+  try{
+    var W=['日','一','二','三','四','五','六'], NF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
+    function lab(iso){ var p=iso.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); return (+p[1])+'/'+(+p[2])+'（'+W[d.getUTCDay()]+'）'; }
+    var pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})), ex=new Date(pt.getFullYear(),pt.getMonth(),pt.getDate());
+    if(!(pt.getDay()>=1&&pt.getDay()<=5&&pt.getHours()>=14)) ex.setDate(ex.getDate()-1); while(ex.getDay()===0||ex.getDay()===6) ex.setDate(ex.getDate()-1);
+    var exI=ex.getFullYear()+'-'+('0'+(ex.getMonth()+1)).slice(-2)+'-'+('0'+ex.getDate()).slice(-2);
+    var todayI=pt.getFullYear()+'-'+('0'+(pt.getMonth()+1)).slice(-2)+'-'+('0'+pt.getDate()).slice(-2);
+    var el=document.getElementById('asofBar'); if(!el) return;
+    var head='今天是 '+lab(todayI)+'（美西）';
+    if(!window.RADAR_ASOF){ el.style.cssText+=';background:#161b22;color:#c9d1d9;border-color:#8b949e'; el.innerHTML=head+' ｜ '+(done?'沒抓到資料日期':'載入中…載完會寫「資料到哪一天」'); return; }
+    var got=NF.format(new Date(window.RADAR_ASOF*1000)), ok=got>=exI;
+    var tail=(window.RADAR_PATCHN?'<div style="font-size:12px;font-weight:600">ℹ 最後一天 Yahoo 日線還沒結算，已用即時收盤價補上（'+window.RADAR_PATCHN+' 檔）。</div>':'')+(done?'':'<div style="font-size:12px;font-weight:600">（還在載入中，目前只看到部分資料）</div>');
+    if(ok){ el.style.cssText+=';background:#0f2a1a;color:#56d364;border-color:#238636'; el.innerHTML='✅ 資料到 '+lab(got)+'（最近一個已收盤的交易日）｜ '+head+tail; }
+    else{ el.style.cssText+=';background:#3a1418;color:#ff7b72;border-color:#da3633'; el.innerHTML='⚠ 資料只到 '+lab(got)+'，但最近一個已收盤的交易日應該是 '+lab(exI)+'（若那天不是假日，代表資料還沒更新）。在那之前，這份名單只代表 '+lab(got)+'。｜ '+head+tail; }
+  }catch(e){}
+}
 
 async function fetchYahoo(t, retried){
-  var base='https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?interval=1d&range=1y';
+  var base='https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?interval=1d&range=1y&_cb='+Date.now();   // v10.3：時間戳，避免代理回舊快取
   var url=PROXY+encodeURIComponent(base);
-  var r=await fetch(url);
+  var r=await fetch(url,{cache:'no-store'});
   if(r.status===429 && !retried){
     await sleep(2000);
     return fetchYahoo(t, true);
@@ -488,7 +506,25 @@ async function fetchYahoo(t, retried){
   var data=await r.json();
   if(!data.chart||!data.chart.result||!data.chart.result[0])
     throw new Error('no yahoo data');
-  return data.chart.result[0];
+  var res=data.chart.result[0];
+  /* v10.3：Yahoo 日線最後一根有時還沒更新到今天（收盤後要等到美西約 9:30 PM）→ 用 meta 即時成交價補上或更新，跟板塊時光機同一個做法 */
+  try{
+    var mt=res.meta||{}, q=res.indicators.quote[0], ts=res.timestamp||[], cl=q.close||[];
+    if(mt.regularMarketPrice>0&&mt.regularMarketTime&&ts.length){
+      var NF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}), nyd=NF.format(new Date(mt.regularMarketTime*1000)), li=cl.length-1;
+      while(li>=0&&cl[li]==null) li--;
+      var ld=li>=0?NF.format(new Date(ts[li]*1000)):'', px=mt.regularMarketPrice;
+      var hi=mt.regularMarketDayHigh>0?Math.max(mt.regularMarketDayHigh,px):px, lo=mt.regularMarketDayLow>0?Math.min(mt.regularMarketDayLow,px):px;
+      if(nyd>ld){
+        var tl=ts.length-1, same=(NF.format(new Date(ts[tl]*1000))===nyd);
+        if(same){ cl[tl]=px; if(q.open&&q.open[tl]==null) q.open[tl]=px; if(q.high) q.high[tl]=hi; if(q.low) q.low[tl]=lo; if(q.volume&&mt.regularMarketVolume>0) q.volume[tl]=mt.regularMarketVolume; }
+        else{ ts.push(mt.regularMarketTime); cl.push(px); if(q.open) q.open.push(px); if(q.high) q.high.push(hi); if(q.low) q.low.push(lo); if(q.volume) q.volume.push(mt.regularMarketVolume>0?mt.regularMarketVolume:null); }
+        window.RADAR_PATCHN=(window.RADAR_PATCHN||0)+1;
+      }else if(nyd===ld&&li>=0&&Math.abs(cl[li]-px)>1e-6){ cl[li]=px; window.RADAR_PATCHN=(window.RADAR_PATCHN||0)+1; }
+    }
+    if(t==='SPY'){ var l2=cl.length-1; while(l2>=0&&cl[l2]==null) l2--; if(l2>=0) window.RADAR_ASOF=ts[l2]; }
+  }catch(e){}
+  return res;
 }
 
 // 從 Yahoo 的 chart 回傳裡拼出報價（代替原本的 Finnhub /quote）
@@ -1776,7 +1812,7 @@ function showSector(sectorId){
   document.getElementById('detailPage').classList.remove('active');
   document.getElementById('stockListPage').classList.add('active');
   document.getElementById('topbar').innerHTML=
-    '<div class="logo">飆股<span>RADAR</span> v10.2</div><div style="flex:1"></div>'+
+    '<div class="logo">飆股<span>RADAR</span> v10.3（12/22（二）更新）</div><div style="flex:1"></div>'+
     '<button class="refresh-btn" onclick="reloadSector()">🔄</button>';
   var sc=heatScore(sec.tickers, sec.etf);
   var hi=heatInfo(sc);
@@ -2199,7 +2235,7 @@ function goBack(){
   document.getElementById('detailPage').classList.remove('active');
   document.getElementById('stockListPage').classList.add('active');
   document.getElementById('topbar').innerHTML=
-    '<div class="logo">飆股<span>RADAR</span> v10.2</div><div style="flex:1"></div>'+
+    '<div class="logo">飆股<span>RADAR</span> v10.3（12/22（二）更新）</div><div style="flex:1"></div>'+
     '<button class="refresh-btn" onclick="initApp()">🔄 更新</button>';
   if(currentSector) showSector(currentSector);
 }
@@ -2311,11 +2347,11 @@ window.submitBatchAdd = function(sectorId){
 async function initApp(){
   cache={};
   currentSector=null;
-  scanDone=false;
+  scanDone=false; window.RADAR_PATCHN=0; window.RADAR_ASOF=null; radarAsofBar(false);
   document.getElementById('detailPage').classList.remove('active');
   document.getElementById('stockListPage').classList.add('active');
   document.getElementById('topbar').innerHTML=
-    '<div class="logo">飆股<span>RADAR</span> v10.2</div><div style="flex:1"></div>'+
+    '<div class="logo">飆股<span>RADAR</span> v10.3（12/22（二）更新）</div><div style="flex:1"></div>'+
     '<button class="refresh-btn" onclick="initApp()">🔄 更新</button>';
   document.getElementById('listHeader').innerHTML=
     '<span style="color:var(--dim);">👆 點選上方板塊查看個股</span>';
@@ -2341,8 +2377,9 @@ async function initApp(){
       }
     }
     if(i<all.length-1) await sleep(250);
+    if(i===0||i%20===19) radarAsofBar(false);
   }
-  scanDone=true;
+  scanDone=true; radarAsofBar(true);
   renderHeatStrip(currentSector);
 }
 
