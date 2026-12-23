@@ -2594,7 +2594,7 @@ function wgRadarRender(sel,all,stats,cal,calErr,rec,recDone){
     var avg=L.reduce(function(a,t){return a+stats[t].chg;},0)/L.length;
     var srt=L.slice().sort(function(a,b){return stats[b].chg-stats[a].chg;});
     var r=up/L.length, st=r>=0.75?'s':r<=0.25?'w':'n';
-    var rd = st==='s'?'整組一起走強':st==='w'?'整組一起走弱':'各走各的，沒有一致方向';
+    var rd = st==='s'?'今天整組一起上漲':st==='w'?'今天整組一起下跌':'今天各走各的，沒有一致方向';   // v7.14：只代表今天這一天，不是中長期走勢
     var col = st==='s'?'#1b8a3a':st==='w'?'#d32f2f':'#5f6b7a';
     ACC.g[gname]={at:dmax,avg:avg,h:'<span class="sy">'+esc2(gname)+'：</span>'+L.length+' 檔中 <b>'+up+'</b> 檔上漲（平均 '+(avg>=0?'+':'')+avg.toFixed(1)+'%），<b>'+ab+'</b> 檔站在 20 日均線上。→ <b style="color:'+col+'">'+rd+'</b>。'
       +'<br>領漲 $'+srt[0]+' '+(stats[srt[0]].chg>=0?'+':'')+stats[srt[0]].chg.toFixed(1)+'%；落後 $'+srt[srt.length-1]+' '+(stats[srt[srt.length-1]].chg>=0?'+':'')+stats[srt[srt.length-1]].chg.toFixed(1)+'%'};
