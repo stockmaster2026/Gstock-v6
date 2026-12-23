@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>反彈力道地圖 v0.32（12/21 更新）</title>
+<title>反彈力道地圖 v0.32（12/22（二）更新）</title>
 <style>
 :root{--bg:#0e1220;--card:#171c2e;--line:#2a3150;--text:#e8ebf7;--dim:#8d96b5;--accent:#ffb84d;--g:#3ddc97;--b:#6ec6ff;--y:#ffd166;--r:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;max-width:1040px;margin:auto}
@@ -25,7 +25,7 @@ svg{width:100%;height:auto;display:block}svg text{font-family:inherit}
 a.lnk{display:inline-block;background:var(--card);color:var(--text);border:1px solid var(--line);padding:11px 16px;border-radius:10px;font-size:.9rem;text-decoration:none}
 .tp td,.tp th{padding:6px 6px;border-bottom:1px solid #1d2440;font-size:.8rem;text-align:left;vertical-align:top}.tp th{color:#9aa3c4;font-weight:600;font-size:.72rem}
 </style></head><body>
-<h1>🌄 反彈力道地圖 v0.32（12/21（一）更新）</h1>
+<h1>🌄 反彈力道地圖 v0.32（12/22（二）更新）</h1>
 <details style="margin:2px 0 8px"><summary style="font-size:12px;opacity:.6;cursor:pointer">版本更新紀錄（給 Claude 看的，不用讀）</summary><div style="font-size:11px;opacity:.55;line-height:1.5;margin-top:4px">新：資料日期燈——跑完會告訴你資料到哪一天、是不是最新；抓資料時避開快取。v0.31：因子表與向前驗證加「布林通道位置」、向前驗證加「熱門股跌破布林下軌」「★ 離成本區偏遠」「改善中的 ★」三組、★ 遇到板塊「改善中」會提醒；v0.30：依波動大小的停損（2×ATR，和 −7% 並列比較）、⑤ 向前驗證（每次「開始」自動記下全部個股，之後看結果）、資料長度可選 2 年／5 年、回測與匯出加速；v0.29：匯出因子表（給 data mining 用，按「④ 回測」卡片裡的按鈕）、🔴 文字改成只描述位置、視窗第一根柱也標價格；v0.28：成本區（接自 cost-test）、−7% 停損標記與第二次嘗試、大跌日回補進度、RRG 進入日事件表、價格標籤顏色對應柱子、最後一天收盤價；v0.27：選板塊／看個股後，三張主要表自動展開；v0.25 新增：關鍵日價格、進入後漲幅與高點、回檔、RRG 象限、均線方向、★ 全事件總表、前三名徽章；v0.26：「記憶體與儲存」移出 DELL／HPE／SMCI</div></details>
 <div class="sub dim">問題：這一波反彈裡，誰彈得最強？做法：把每個板塊（或個股）從「最近一次低點」到現在的反彈畫成一張圖，右邊＝已經收復前面跌幅的比例越多，上面＝比大盤（SPY）彈得越多。這是看現況的地圖，不是買賣訊號。</div>
 <div class="ctl"><button id="go">開始（約 2–3 分鐘）</button> <span class="dim" style="font-size:.78rem">資料長度：</span><select id="histSel" style="background:#161c33;color:#e6e9f5;border:1px solid #2a3150;border-radius:8px;padding:6px 8px;font-size:.8rem"><option value="2y">2 年（日常用）</option><option value="5y">5 年（研究用，較慢）</option></select></div>
@@ -127,6 +127,12 @@ function buildYahooURL(t,range){ return 'https://query1.finance.yahoo.com/v8/fin
           var vol=vols[i];
           vv.push((vol===null||vol===undefined||isNaN(vol))?null:vol);
         }
+        // 12/22：補今天。Yahoo 日線最後一根要到約 9:30 PM(美西)才結算，這之前收盤是空的；用 meta 的即時收盤價補上（跟時光機同一套）
+        try{ var mt=result.meta||{}; if(!noStamp&&vd.length&&mt.regularMarketPrice>0&&mt.regularMarketTime){
+          var NF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}), nyd=NF.format(new Date(mt.regularMarketTime*1000)), ld=NF.format(new Date(vd[vd.length-1]*1000)), px=mt.regularMarketPrice, L=vc.length-1;
+          var hh=(mt.regularMarketDayHigh>0)?mt.regularMarketDayHigh:px, ll=(mt.regularMarketDayLow>0)?mt.regularMarketDayLow:px;
+          if(nyd>ld){ vd.push(mt.regularMarketTime); vc.push(px); vo.push(px); vh.push(Math.max(hh,px)); vl.push(Math.min(ll,px)); vv.push(mt.regularMarketVolume>0?mt.regularMarketVolume:null); window.PATCHN=(window.PATCHN||0)+1; }
+          else if(nyd===ld&&Math.abs(vc[L]-px)>1e-6){ vc[L]=px; vh[L]=Math.max(vh[L],px); vl[L]=Math.min(vl[L],px); window.PATCHN=(window.PATCHN||0)+1; } } }catch(e){}
         if(vc.length<WARMUP+2) throw new Error('bars_'+vc.length+'_need_'+(WARMUP+2));
         return { dates: noStamp ? null : vd.slice(-histDays(range)),
                  closes: vc.slice(-histDays(range)),
@@ -275,10 +281,10 @@ function rawNote(ex){ var r=LASTRAW['SPY']; if(!r) return ''; var d=new Date(r.t
   if(k>=ex&&r.nul) return '<br>🔎 診斷：Yahoo 有列出 '+fmtWD(k)+' 這一天，但收盤價是空的（Yahoo 還沒結算好），所以被略過。';
   return '<br>🔎 診斷：Yahoo 回傳的最後一天是 '+fmtWD(k)+'，根本沒列出 '+fmtWD(ex)+'（不是快取，這次抓資料已避開快取）。'; }
 function freshUpdate(){ var b=el('fresh'); if(!b) return; var dk=vtDate(); if(!dk){ b.innerHTML=''; return; } var ex=expectedLast();
-  if(dk>=ex) b.innerHTML='<span style="color:#3ddc97">🟢 資料已更新到 '+fmtWD(dk)+'（這就是最新交易日）</span>';
+  if(dk>=ex) b.innerHTML='<span style="color:#3ddc97">🟢 資料已更新到 '+fmtWD(dk)+'（這就是最新交易日）</span>'+(window.PATCHN?'<br><span style="color:#9aa">ℹ 今天這根日線 Yahoo 還沒結算，已用即時收盤價補上（'+window.PATCHN+' 檔）；量能是當下累計、結算後可能再變，晚上 9:30 PM 後重跑會更準。</span>':'');
   else b.innerHTML='<span style="color:#ff6b6b">🔴 資料只到 '+fmtWD(dk)+'，最新交易日是 '+fmtWD(ex)+'，還沒更新。這是資料來源沒給新的，不是你操作錯；稍後再按「開始」。'+rawNote(ex)+'</span>'; }
 async function run(){
-  el('go').disabled=true; el('out').innerHTML='';
+  window.PATCHN=0; el('go').disabled=true; el('out').innerHTML='';
   var secs=sectorsOf(), tkSec={}, uniq=[];
   secs.forEach(function(s){ s.stocks.forEach(function(t){ t=String(t||'').toUpperCase().trim(); if(!t) return; if(!tkSec[t]){ tkSec[t]=s.name; uniq.push(t); } }); });
   var EFF=HIST; el('status').innerHTML='抓大盤 SPY（'+(EFF==='5y'?'5 年':'2 年')+'）…'; var spy; try{ spy=await fetchPrice('SPY',EFF); }catch(e){ if(EFF==='5y'){ EFF='2y'; el('status').innerHTML='5 年資料抓不到，改用 2 年…'; try{ spy=await fetchPrice('SPY','2y'); }catch(e2){ el('status').innerHTML='❌ 抓不到 SPY：'+e2.message; el('go').disabled=false; return; } } else { el('status').innerHTML='❌ 抓不到 SPY：'+e.message; el('go').disabled=false; return; } }
