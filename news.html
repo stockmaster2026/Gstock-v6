@@ -342,7 +342,7 @@ table.sc-t th{background:#f3f6fb;font-size:11.5px;white-space:nowrap}
 </head>
 <body>
 <header>
-  <div><span class="live"></span><span class="logo">MARKET INTEL</span><span style="font-size:10px;color:#8a94a6;margin-left:8px;letter-spacing:0;">v7.13</span></div>
+  <div><span class="live"></span><span class="logo">MARKET INTEL</span><span style="font-size:10px;color:#8a94a6;margin-left:8px;letter-spacing:0;">v7.14（12/22（二）更新）</span></div>
   <a href="stocks.html" style="font-size:11px;color:#6e7681;text-decoration:none;">← 回主站</a>
 </header>
 <div class="tabs">
@@ -5236,17 +5236,20 @@ function hmSquarify(vals,x,y,w,h){
   return rects;
 }
 async function hmFetchOne(t){
-  var base='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(t)+'?interval=1d&range=5d';
+  var base='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(t)+'?interval=1d&range=5d&_cb='+Date.now();   // v7.14：時間戳
   var r=await fetch(HM_PROXY+encodeURIComponent(base),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
   var d=await r.json(), res=d.chart&&d.chart.result&&d.chart.result[0]; if(!res) throw new Error('no data');
   var c=(res.indicators.quote[0].close||[]), ts=res.timestamp||[], cc=[], dd=[];
   for(var i=0;i<c.length;i++){ if(c[i]!=null){ cc.push(c[i]); dd.push(ts[i]); } }
   if(cc.length<2) throw new Error('not enough');
+  /* v7.14：Yahoo 的日線最後一根有時還沒更新到今天（收盤後要等到美西約 9:30 PM）→ 用 meta 的即時成交價補上或更新，跟板塊時光機同一個做法 */
+  try{ var m=res.meta||{}; if(m.regularMarketPrice>0&&m.regularMarketTime){ var F=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}), nyd=F.format(new Date(m.regularMarketTime*1000)), ld=F.format(new Date(dd[dd.length-1]*1000));
+    if(nyd>ld){ cc.push(m.regularMarketPrice); dd.push(m.regularMarketTime); } else if(nyd===ld){ cc[cc.length-1]=m.regularMarketPrice; } } }catch(e){}
   var dt=new Date(dd[dd.length-1]*1000), p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(dt);
   return {pct:(cc[cc.length-1]/cc[cc.length-2]-1)*100, date:p};
 }
 async function hmFetchQuotes(list){
-  var base='https://query1.finance.yahoo.com/v7/finance/quote?symbols='+encodeURIComponent(list.map(function(x){return x.t;}).join(','));
+  var base='https://query1.finance.yahoo.com/v7/finance/quote?symbols='+encodeURIComponent(list.map(function(x){return x.t;}).join(','))+'&_cb='+Date.now();   // v7.14：時間戳，避免代理回舊快取
   var r=await fetch(HM_PROXY+encodeURIComponent(base),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
   var d=await r.json(), res=d.quoteResponse&&d.quoteResponse.result; if(!res||res.length<list.length*0.8) throw new Error('quote incomplete');
   var m={}; res.forEach(function(q){ if(q.symbol&&q.regularMarketChangePercent!=null) m[q.symbol]=q; });
@@ -5335,7 +5338,10 @@ function hmDraw(){
   var sorted=secs.slice().sort(function(a,b){return a.wavg-b.wavg;}), worst=sorted[0], best=sorted[sorted.length-1];
   var dtxt=HM_DATA.date?(HM_DATA.date.slice(5).replace('-','/')):'—';
   var lead=big.length?'市值最大的 '+big.length+' 檔裡 '+bigDn+' 檔下跌':'';
-  var read='<div style="font-size:15px;font-weight:800;color:'+vc+';line-height:1.6">'+dtxt+'（美東）：'+verdict+'　<span style="font-weight:600;color:#1a202c;font-size:13.5px">'+n+' 檔裡 '+up+' 檔上漲、'+dn+' 檔下跌；市值加權平均 '+(allw>=0?'+':'')+allw.toFixed(2)+'%'+(lead?'；'+lead:'')+'。</span></div>'
+  var staleW=''; try{ var pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})), ex=new Date(pt.getFullYear(),pt.getMonth(),pt.getDate()); if(!(pt.getDay()>=1&&pt.getDay()<=5&&pt.getHours()>=14)) ex.setDate(ex.getDate()-1); while(ex.getDay()===0||ex.getDay()===6) ex.setDate(ex.getDate()-1);
+    var exs=ex.getFullYear()+'-'+('0'+(ex.getMonth()+1)).slice(-2)+'-'+('0'+ex.getDate()).slice(-2);
+    if(HM_DATA.date&&HM_DATA.date<exs) staleW='<div style="font-size:13px;font-weight:800;color:#b3262e;margin-bottom:3px">⚠ 這是 '+dtxt+' 的資料，但最近一個已收盤的交易日應該是 '+(ex.getMonth()+1)+'/'+ex.getDate()+'（若那天不是假日，代表 Yahoo 還沒給今天的價格）。在那之前，這張圖只代表 '+dtxt+'。</div>'; }catch(e){}
+  var read=staleW+'<div style="font-size:15px;font-weight:800;color:'+vc+';line-height:1.6">'+dtxt+'（美東）：'+verdict+'　<span style="font-weight:600;color:#1a202c;font-size:13.5px">'+n+' 檔裡 '+up+' 檔上漲、'+dn+' 檔下跌；市值加權平均 '+(allw>=0?'+':'')+allw.toFixed(2)+'%'+(lead?'；'+lead:'')+'。</span></div>'
     +'<div style="font-size:13px;color:#4a5568;line-height:1.65;margin-top:2px">跌最多的板塊：<b>'+worst.n+'（'+(worst.wavg>=0?'+':'')+worst.wavg.toFixed(1)+'%）</b>；最強或跌最少的：<b>'+best.n+'（'+(best.wavg>=0?'+':'')+best.wavg.toFixed(1)+'%）</b>。</div>';
   var leg='<div style="display:flex;align-items:center;gap:0;margin-top:5px;font-size:11px;color:#4a5568">'+[-3,-2,-1,0,1,2,3].map(function(v){ return '<span style="background:'+hmColor(v)+';color:#fff;padding:2px 7px;font-weight:700">'+(v>0?'+':'')+v+'%</span>'; }).join('')+'<span style="margin-left:8px">格子越大＝市值越大</span></div>';
   box.innerHTML='<div style="background:#fff;border-bottom:1px solid #c8d0dc;padding:10px 8px 8px"><div style="display:flex;align-items:center;gap:8px;padding:0 8px"><b style="font-size:13px;color:#12385e;letter-spacing:1px">🟥🟩 今日漲跌色塊圖</b><button onclick="hmLoad(true)" style="margin-left:auto;border:1px solid #c8d0dc;background:#f0f4f8;border-radius:8px;padding:4px 12px;font-size:14px">↻</button></div>'
