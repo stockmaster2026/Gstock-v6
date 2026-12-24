@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yahoo 資料診斷 v0.3（12/23（三））</title>
+<title>Yahoo 資料診斷 v0.4（12/23（三））</title>
 <style>
 body{font-family:-apple-system,"PingFang TC",sans-serif;margin:0;padding:12px;background:#f5f7fa;color:#1a202c;font-size:15px}
 h1{font-size:20px;margin:4px 0 8px;color:#12385e}
@@ -9,7 +9,7 @@ button{font-size:17px;padding:10px 18px;border-radius:10px;border:0;background:#
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #e3e8ef;padding:4px 6px;text-align:left}
 .bad{color:#b3262e;font-weight:800}.ok{color:#0b7a3b;font-weight:800}.note{color:#5a6577;font-size:13px}
 </style></head><body>
-<h1>Yahoo 資料診斷 v0.3（12/23（三））</h1>
+<h1>Yahoo 資料診斷 v0.4（12/23（三））</h1>
 <div class="note">這頁只讀取、不改任何東西。按下按鈕後，截圖整頁給我。它會列出 NVDA、AMD、SPY 從 Yahoo（經你的代理）拿到的原始價格與時間。</div>
 <p><button onclick="run()">開始診斷</button></p>
 <div id="out"></div>
@@ -19,7 +19,7 @@ var NY=function(sec){return new Date(sec*1000).toLocaleString('zh-TW',{timeZone:
 var NYD=function(sec){return new Date(sec*1000).toLocaleDateString('en-CA',{timeZone:'America/New_York'});};
 async function get(u){var r=await fetch(PX+encodeURIComponent(u+(u.indexOf('?')>0?'&':'?')+'_cb='+Date.now()),{cache:'no-store'});return {status:r.status,j:await r.json()};}
 async function bars(t){
-  var c=await get('https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?interval=1d&range=10d');
+  var c=await get('https://query1.finance.yahoo.com/v8/finance/chart/'+t+'?interval=1d&range=3mo');
   var r=c.j.chart.result[0],ts=r.timestamp,q=r.indicators.quote[0],ad=(r.indicators.adjclose&&r.indicators.adjclose[0]&&r.indicators.adjclose[0].adjclose)||null;
   var o=[];for(var i=0;i<ts.length;i++)o.push({d:NYD(ts[i]),o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],a:ad?ad[i]:undefined,v:q.volume[i]});
   return o;}
@@ -31,7 +31,7 @@ async function run(){
   var R={};
   for(var k=0;k<T.length;k++){try{R[T[k]]=await bars(T[k]);}catch(e){R[T[k]]=null;}}
   var nul={};
-  T.forEach(function(t){ if(!R[t])return; R[t].forEach(function(b){ if(b.c==null){(nul[b.d]=nul[b.d]||[]).push(t);} }); });
+  T.forEach(function(t){ if(!R[t])return; R[t].slice(-6).forEach(function(b){ if(b.c==null){(nul[b.d]=nul[b.d]||[]).push(t);} }); });
   s+='<div class="card"><b>① 哪些日子的收盤是空的（20 檔裡有幾檔）</b><table>';
   var any=false;Object.keys(nul).sort().forEach(function(d){any=true;s+='<tr><td>'+d+'</td><td class="bad">'+nul[d].length+' 檔空</td><td class="note">'+nul[d].join(' ')+'</td></tr>';});
   if(!any)s+='<tr><td class="ok">沒有空的</td></tr>'; s+='</table></div>';
@@ -51,5 +51,18 @@ async function run(){
     }catch(e){ s+='<tr><td>'+tk+'</td><td colspan=7 class="bad">失敗：'+e.message+'</td></tr>'; }
   }
   s+='</table></div>';
+
+  s+='<div class="card"><b>④ 量比表：每檔 12/22、12/23 的日線成交量，除以它前 50 天的平均量（雷達就是這樣算的）</b><div class="note">≥ 2.0 倍 = 雷達會抓到。「日線量」是 Yahoo 日線裡的量（單位：百萬股）。</div><table><tr><th>代號</th><th>50 日均量</th><th>12/22 量</th><th>12/22 倍數</th><th>12/23 量</th><th>12/23 倍數</th></tr>';
+  var h22=0,h23=0,n=0;
+  T.forEach(function(t){ var B=R[t]; if(!B)return; var ix22=-1,ix23=-1; B.forEach(function(b,i){ if(b.d==='2026-12-22')ix22=i; if(b.d==='2026-12-23')ix23=i; });
+    function avg(end){ var a=0,k=0; for(var i=end-1;i>=0&&k<50;i--){ if(B[i].v!=null&&B[i].c!=null){a+=B[i].v;k++;} } return k?a/k:null; }
+    var a22=ix22>0?avg(ix22):null,a23=ix23>0?avg(ix23):null;
+    var v22=ix22>=0?B[ix22].v:null,v23=ix23>=0?B[ix23].v:null;
+    var r22=(v22!=null&&a22)?v22/a22:null,r23=(v23!=null&&a23)?v23/a23:null;
+    n++; if(r22!=null&&r22>=2)h22++; if(r23!=null&&r23>=2)h23++;
+    var m=function(x){return x==null?'<span class="bad">空</span>':(x/1e6).toFixed(1)+'M';};
+    var rr=function(x){return x==null?'—':(x>=2?'<span class="ok">'+x.toFixed(2)+'×</span>':x.toFixed(2)+'×');};
+    s+='<tr><td>'+t+'</td><td>'+(a23?m(a23):'—')+'</td><td>'+m(v22)+'</td><td>'+rr(r22)+'</td><td>'+m(v23)+'</td><td>'+rr(r23)+'</td></tr>'; });
+  s+='</table><p><b>這 '+n+' 檔裡，≥ 2 倍：12/22 有 '+h22+' 檔，12/23 有 '+h23+' 檔。</b></p></div>';
   o.innerHTML=s;}
 </script></body></html>
