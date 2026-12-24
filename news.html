@@ -342,7 +342,7 @@ table.sc-t th{background:#f3f6fb;font-size:11.5px;white-space:nowrap}
 </head>
 <body>
 <header>
-  <div><span class="live"></span><span class="logo">MARKET INTEL</span><span style="font-size:10px;color:#8a94a6;margin-left:8px;letter-spacing:0;">v7.14（12/22（二）更新）</span></div>
+  <div><span class="live"></span><span class="logo">MARKET INTEL</span><span style="font-size:10px;color:#8a94a6;margin-left:8px;letter-spacing:0;">v7.15（12/23（三）更新）</span></div>
   <a href="stocks.html" style="font-size:11px;color:#6e7681;text-decoration:none;">← 回主站</a>
 </header>
 <div class="tabs">
@@ -5261,7 +5261,10 @@ async function hmLoad(force){
   try{
     box.innerHTML=hmShell('載入中…');
     var got=false;
-    try{ var qm=await hmFetchQuotes(U); U.forEach(function(u){ var q=qm[u.t]; if(q){ u.pct=q.regularMarketChangePercent; if(q.marketCap) { u.cap=q.marketCap/1e9; real=true; } if(q.regularMarketTime&&!tradeDate) tradeDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(q.regularMarketTime*1000)); } }); got=true; }catch(e){ got=false; }
+    try{ var qm=await hmFetchQuotes(U); U.forEach(function(u){ var q=qm[u.t]; if(q){ u.pct=(q.regularMarketPrice>0&&q.regularMarketPreviousClose>0)?(q.regularMarketPrice/q.regularMarketPreviousClose-1)*100:q.regularMarketChangePercent; if(q.marketCap) { u.cap=q.marketCap/1e9; real=true; } if(q.regularMarketTime&&!tradeDate) tradeDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(q.regularMarketTime*1000)); } }); got=true;
+      /* v7.15：12/23 發現批次報價的漲跌幅跟 TradingView 對不上（NVDA 畫面 −0.45%、實際 +4.36%）→ 抽 3 檔用日線重算對答案，差超過 0.5 個百分點就整張改走逐檔日線，不用批次報價 */
+      try{ var chk=['NVDA','AAPL','AMD'].filter(function(t){return qm[t];}); for(var ci=0;ci<chk.length;ci++){ var o2=await hmFetchOne(chk[ci]); var u2=U.filter(function(x){return x.t===chk[ci];})[0]; if(u2&&Math.abs(o2.pct-u2.pct)>0.5){ got=false; console.log('HM mismatch',chk[ci],o2.pct,u2.pct); break; } } }catch(e2){}
+    }catch(e){ got=false; }
     if(!got){
       var idx=0, done=0, W=8;
       var worker=async function(){ while(idx<U.length){ var u=U[idx++]; try{ var o=await hmFetchOne(u.t); u.pct=o.pct; if(o.date>tradeDate) tradeDate=o.date; }catch(e){ u.pct=null; } done++; if(done%10===0){ var s=document.getElementById('hmsub'); if(s) s.textContent='載入中 '+done+'／'+U.length+' …'; } } };
