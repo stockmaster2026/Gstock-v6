@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>板塊圖表總覽 v3.22</title>
+<title>板塊圖表總覽 v3.24</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{
@@ -105,7 +105,7 @@ canvas.big{width:100%;height:440px;display:block;margin-top:10px;border-radius:8
 
 <div class="topbar">
   <a class="back" href="radar.html">← 雷達</a>
-  <div class="logo">板塊<span>圖表</span> v3.22</div>
+  <div class="logo">板塊<span>圖表</span> v3.24</div>
   <button class="btn-ref" id="btnRef">🔄 更新</button>
 </div>
 <div class="chips" id="chips"></div>
@@ -163,6 +163,8 @@ var PKEY='gstock_charts_prefs_v1';
 var CKEY='gstock_charts_cache_v2_';
 try{ for(var _k=localStorage.length-1;_k>=0;_k--){ var _n=localStorage.key(_k); if(_n&&_n.indexOf('gstock_charts_cache_v1_')===0) localStorage.removeItem(_n); } }catch(e){}
 var TTL=20*60*1000;
+// v3.24：打開時自動刪掉過期的價格暫存（過期的用不到，只會佔共用空間）
+try{ for(var _j=localStorage.length-1;_j>=0;_j--){ var _m=localStorage.key(_j); if(_m&&_m.indexOf(CKEY)===0){ var _o=null; try{_o=JSON.parse(localStorage.getItem(_m));}catch(e){} if(!_o||!_o.ts||Date.now()-_o.ts>=TTL) localStorage.removeItem(_m); } } }catch(e){}
 
 var SECTORS_DEFAULT=[
   // ═══ v8.9:【成分股大清理 —— 依「營收主要來自哪裡」重排】═══════════════════
@@ -269,7 +271,7 @@ function getSectors(){
     {name:'AI 晶片',stocks:'NVDA AVGO AMD TSM ARM MPWR INTC QCOM SITM LSCC TSEM GFS ASX'.split(' ')},
     {name:'半導體設備',stocks:'ASML AMAT LRCX KLAC AEHR TER ONTO KLIC CAMT ENTG MKSI FORM NVMI ACMR'.split(' ')},
     {name:'光通訊',stocks:'COHR LITE AAOI AXTI GLW MRVL CIEN FN ANET POET ALAB CRDO MTSI VIAV CLS SMTC MXL APH'.split(' ')},
-    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P SMCI HPE DELL AMKR RMBS PENG SIMO'.split(' ')},
+    {name:'記憶體與儲存',stocks:'MU SNDK WDC STX NTAP P AMKR RMBS PENG SIMO'.split(' ')},
     {name:'AI 電力散熱（發電端）',stocks:'OKLO CEG TLN SMR NNE VST NRG BWXT'.split(' ')},
     {name:'AI 電力設備（含散熱）',stocks:'VRT BE GEV PWR ETN MOD NVT AAON POWL FIX STRL CW FLEX GNRC JCI'.split(' ')},
     {name:'太空與國防',stocks:'RKLB LUNR ASTS PL KTOS AVAV LDOS RCAT LMT RTX RDW FLY KRMN VOYG VSAT ONDS AXON MRCY PLTR NOC GD LHX'.split(' ')},
