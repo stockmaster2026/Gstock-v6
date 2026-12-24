@@ -245,6 +245,8 @@ function rbState(X,t){
     else if(e.k==='buy'&&cur){ cur.st='buy'; cur.b=e.i; cur.fl=e.fl; cur.vr=e.vr; cur.ret=e.ret; }
     else if(e.k==='void'){ cur={st:'void',at:e.i}; }
     else if(e.k==='fail'){ cur={st:'fail',at:e.i,fl:e.fl}; } }
+  // 過期：止跌 20 個交易日、買入 40 個交易日之後，不再當成「現在的狀態」（舊的買點不能拿來定現在的失敗線）
+  if(cur){ var ref=(cur.st==='buy')?cur.b:(cur.st==='stop'?cur.s:cur.at), lim=(cur.st==='buy')?40:(cur.st==='stop'?20:15); if(t-ref>lim) return null; }
   return cur;
 }
 function decInfo(X,t){ var r=reboundOf(X,t); if(!r||r.dd>-0.15) return null; var c=X.c[t]; if(!(c<X.m150[t]||c<X.m50[t])) return null;
