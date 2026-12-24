@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yahoo 資料診斷 v0.2（12/23（三））</title>
+<title>Yahoo 資料診斷 v0.3（12/23（三））</title>
 <style>
 body{font-family:-apple-system,"PingFang TC",sans-serif;margin:0;padding:12px;background:#f5f7fa;color:#1a202c;font-size:15px}
 h1{font-size:20px;margin:4px 0 8px;color:#12385e}
@@ -9,7 +9,7 @@ button{font-size:17px;padding:10px 18px;border-radius:10px;border:0;background:#
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #e3e8ef;padding:4px 6px;text-align:left}
 .bad{color:#b3262e;font-weight:800}.ok{color:#0b7a3b;font-weight:800}.note{color:#5a6577;font-size:13px}
 </style></head><body>
-<h1>Yahoo 資料診斷 v0.2（12/23（三））</h1>
+<h1>Yahoo 資料診斷 v0.3（12/23（三））</h1>
 <div class="note">這頁只讀取、不改任何東西。按下按鈕後，截圖整頁給我。它會列出 NVDA、AMD、SPY 從 Yahoo（經你的代理）拿到的原始價格與時間。</div>
 <p><button onclick="run()">開始診斷</button></p>
 <div id="out"></div>
@@ -37,6 +37,19 @@ async function run(){
   if(!any)s+='<tr><td class="ok">沒有空的</td></tr>'; s+='</table></div>';
   s+='<div class="card"><b>② 12/22 那一天的完整資料（開、高、低、收、調整後收、量）</b><table><tr><th>代號</th><th>開</th><th>高</th><th>低</th><th>收</th><th>調整收</th><th>量</th></tr>';
   ['NVDA','AMD','SPY','AAPL','MSFT'].forEach(function(t){ if(!R[t])return; R[t].forEach(function(b){ if(b.d==='2026-12-22') s+='<tr><td>'+t+'</td><td>'+f(b.o)+'</td><td>'+f(b.h)+'</td><td>'+f(b.l)+'</td><td>'+f(b.c)+'</td><td>'+f(b.a)+'</td><td>'+(b.v==null?'<span class="bad">空</span>':b.v)+'</td></tr>'; }); });
+  s+='</table></div>';
+
+  s+='<div class="card"><b>③ 盤中資料（30 分鐘線）有沒有 12/22 和 12/23</b><div class="note">用來看能不能從盤中資料把 12/22 補回來；「最後一根收盤」要跟日線收盤比（12/23 的日線收盤：NVDA 140.81、AMD 487.62、SPY 734.44）</div><table><tr><th>代號</th><th>日期</th><th>根數</th><th>開</th><th>高</th><th>低</th><th>最後一根收盤</th><th>量合計</th></tr>';
+  for(var tk of ['NVDA','AMD','SPY']){
+    try{
+      var c=await get('https://query1.finance.yahoo.com/v8/finance/chart/'+tk+'?interval=30m&range=5d');
+      var r=c.j.chart.result[0],ts=r.timestamp||[],q=r.indicators.quote[0],D={};
+      for(var i=0;i<ts.length;i++){ if(q.close[i]==null)continue; var d=NYD(ts[i]); (D[d]=D[d]||[]).push(i); }
+      Object.keys(D).sort().forEach(function(d){ var ix=D[d],hi=-1e9,lo=1e9,vol=0; ix.forEach(function(i){hi=Math.max(hi,q.high[i]);lo=Math.min(lo,q.low[i]);vol+=q.volume[i]||0;});
+        s+='<tr><td>'+tk+'</td><td>'+d+'</td><td>'+ix.length+'</td><td>'+q.open[ix[0]].toFixed(2)+'</td><td>'+hi.toFixed(2)+'</td><td>'+lo.toFixed(2)+'</td><td>'+q.close[ix[ix.length-1]].toFixed(2)+'</td><td>'+vol+'</td></tr>'; });
+      if(!Object.keys(D).length) s+='<tr><td>'+tk+'</td><td colspan=7 class="bad">沒有盤中資料</td></tr>';
+    }catch(e){ s+='<tr><td>'+tk+'</td><td colspan=7 class="bad">失敗：'+e.message+'</td></tr>'; }
+  }
   s+='</table></div>';
   o.innerHTML=s;}
 </script></body></html>
