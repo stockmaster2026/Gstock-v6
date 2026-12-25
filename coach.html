@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走圖教練 v0.2（12/24（四）更新 第 10 次）</title>
+<title>走圖教練 v0.2（12/24（四）更新 第 11 次）</title>
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;--up:#3fb950;--dn:#f85149;--warn:#d29922;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 .leg span{margin-right:12px;white-space:nowrap;font-size:13px}
 .err{color:var(--dn)}
 </style></head><body><div class="wrap">
-<h1>走圖教練 <small>v0.2（12/24（四）更新 第 10 次）</small></h1>
+<h1>走圖教練 <small>v0.2（12/24（四）更新 第 11 次）</small></h1>
 <div class="sub" id="asof">資料載入中…</div>
 
 <div class="card">
@@ -60,7 +60,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 </div>
 </div>
 <script>
-var VER="v0.2（12/24（四）更新 第 10 次）";
+var VER="v0.2（12/24（四）更新 第 11 次）";
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 var SECT=[{n:'AI 晶片',t:['NVDA','AMD']},{n:'光通訊',t:['COHR','LITE']},{n:'記憶體與儲存',t:['MU','SNDK']},{n:'半導體設備',t:['AMAT','LRCX']},{n:'七巨頭',t:['MSFT','GOOGL']},{n:'AI 電力散熱（發電端）',t:['VST','CEG']},{n:'今天 DNA 與綜合篩選都出現的',t:['CVLT']}];
 var OKD=0.30; // 成本區「算得出來」門檻（沿用 cost-test，我訂的）
@@ -243,9 +243,9 @@ function rbEvents(X){
     if(act&&act.bought){ if(X.c[j]<act.fl){ ev.push({i:j,k:'fail',fl:act.fl}); act=null; } continue; }
     if(act&&X.l[j]<act.floor){ ev.push({i:j,k:'void',floor:act.floor,si:act.s}); act=null; lastVoid=j; }
     if(!act&&j-lastVoid>=5&&s4){
-      // 止跌＝O'Neil rally attempt：低點之後（符合條件的）第一根「綠 K（收盤>開盤）且收盤>前一天收盤」，收在當天區間上半部；低點之後沒被跌破；之前是急跌（15 天內從高點跌 ≥15%，且有大黑棒）。條件是我訂的，沒驗證過。
+      // 止跌＝O'Neil rally attempt：低點之後（符合條件的）第一根「綠 K（收盤>開盤）且收盤>前一天收盤」，收在當天區間上半部；低點之後沒被跌破；離低點 5 天內（V 型急彈）不看漲幅，超過 5 天則反彈要在 10% 內；之前是急跌（15 天內從高點跌 ≥15%，且有大黑棒）。條件是我訂的，沒驗證過。
       var m=j-15; for(q=j-15;q<=j;q++) if(X.l[q]<=X.l[m]) m=q;
-      if(m<j&&X.c[j]>X.o[j]&&X.c[j]>X.c[j-1]&&X.c[j]>=(X.h[j]+X.l[j])/2&&X.c[j]<=X.l[m]*1.10){
+      if(m<j&&X.c[j]>X.o[j]&&X.c[j]>X.c[j-1]&&X.c[j]>=(X.h[j]+X.l[j])/2&&(j-m<=5||X.c[j]<=X.l[m]*1.10)){
         var hi=maxOf(X.h,Math.max(0,m-15),m), dd=X.l[m]/hi-1, bigRed=false;
         for(q=Math.max(1,m-15);q<=m;q++){ var rq=X.c[q]/X.c[q-1]-1; if(rq<=-Math.max(0.04,1.2*(X.adr[q]||0.03))) bigRed=true; }
         if(dd<=-0.15&&bigRed){ act={s:j,m:m,floor:X.l[m],dd:dd,bought:false}; ev.push({i:j,k:'stop',m:m,floor:X.l[m],dd:dd}); }
