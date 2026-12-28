@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走圖教練 v0.2（12/28（一）更新 第 2 次）</title>
+<title>走圖教練 v0.2（12/28（一）更新 第 3 次）</title>
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;--up:#3fb950;--dn:#f85149;--warn:#d29922;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 .leg span{margin-right:12px;white-space:nowrap;font-size:13px}
 .err{color:var(--dn)}
 </style></head><body><div class="wrap">
-<h1>走圖教練 <small>v0.2（12/28（一）更新 第 2 次）</small></h1>
+<h1>走圖教練 <small>v0.2（12/28（一）更新 第 3 次）</small></h1>
 <div class="sub" id="asof">資料載入中…</div>
 
 <div class="card">
@@ -60,7 +60,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 </div>
 </div>
 <script>
-var VER="v0.2（12/28（一）更新 第 2 次）";
+var VER="v0.2（12/28（一）更新 第 3 次）";
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 var SECT=[{n:'AI 晶片',t:['NVDA','AMD']},{n:'光通訊',t:['COHR','LITE']},{n:'記憶體與儲存',t:['MU','SNDK']},{n:'半導體設備',t:['AMAT','LRCX']},{n:'七巨頭',t:['MSFT','GOOGL']},{n:'AI 電力散熱（發電端）',t:['VST','CEG']},{n:'今天 DNA 與綜合篩選都出現的',t:['CVLT']}];
 var OKD=0.30; // 成本區「算得出來」門檻（沿用 cost-test，我訂的）
@@ -125,6 +125,8 @@ function prepX(X){
   X.va=new Array(n).fill(null); var s=0; for(i=0;i<n;i++){ if(i>=50){ X.va[i]=s/50; } s+=X.v[i]; if(i>=50) s-=X.v[i-50]; }
   X.evs=new Array(n).fill(null); for(i=60;i<n;i++) X.evs[i]=dayEvents(X,i);
   X.rb=rbEvents(X);
+  var pbE=pbEvents(X); X.rb=X.rb.map(function(e,ix){return [e,ix];}).concat(pbE.map(function(e,ix){return [e,1e6+ix];})).sort(function(a,b){return a[0].i-b[0].i||a[1]-b[1];}).map(function(a){return a[0];});
+  for(i=60;i<n;i++) if(X.evs[i]) X.evs[i].forEach(function(e){ if(e.k==='test') e.why+=pbVerdict(X,i); });
 }
 function maxOf(a,i0,i1){var m=-1e18,i;for(i=i0;i<=i1;i++) if(a[i]>m) m=a[i];return m;}
 function minOf(a,i0,i1){var m=1e18,i;for(i=i0;i<=i1;i++) if(a[i]<m) m=a[i];return m;}
@@ -145,7 +147,7 @@ function dayEvents(X,t){
   var gu=o[t]/h[t-1]-1, gd=o[t]/l[t-1]-1;
   if(gu>=0.03){ if(c[t]>h[t-1]) ev.push({k:'gapup',pri:(vr!=null&&vr>=1.5)?8:7,dir:1,label:'跳空上漲 '+pc(gu)+'，守住缺口',why:'開盤就比前一天最高價高 '+pc(gu)+'，收盤還在缺口上方，代表買盤把缺口守住了（常見於財報或利多）。缺口的下緣之後是支撐。'}); else ev.push({k:'gapfill',pri:6,dir:-1,label:'跳空後收盤回補缺口',why:'開盤跳空上漲 '+pc(gu)+'，但收盤跌回缺口裡，漲幅被吃掉，是比較弱的訊號。'}); }
   if(gd<=-0.03) ev.push({k:'gapdn',pri:7,dir:-1,label:'跳空下跌 '+pc(gd),why:'開盤就比前一天最低價低 '+pc(gd)+'。缺口的上緣之後會變成壓力。'});
-  var pm=function(arr,nm,pri){ var m=arr[t]; if(m==null) return false; var prevHi=maxOf(c,t-5,t-1); if(prevHi>m*1.03&&l[t]<=m*1.01&&c[t]>m){ ev.push({k:'test',pri:pri,dir:1,label:'回測 '+nm+' 守住',why:'前幾天離 '+nm+' 有一段距離，當天盤中最低 '+f2(l[t])+'，到了線（'+f2(m)+'）附近或下方，但收盤又站回線上。強勢股回檔到這條線有買盤接，是冠軍常見的買點位置。'}); return true; } return false; };
+  var pm=function(arr,nm,pri){ var m=arr[t]; if(m==null) return false; var prevHi=maxOf(c,t-5,t-1); if(prevHi>m*1.03&&l[t]<=m*1.01&&c[t]>m){ ev.push({k:'test',pri:pri,dir:1,label:'回測 '+nm+' 守住',why:'前幾天離 '+nm+' 有一段距離，當天盤中最低 '+f2(l[t])+'，到了線（'+f2(m)+'）附近或下方，但收盤又站回線上。強勢股回檔到這條線有買盤接，是冠軍常見的回測位置；但還要看停損近不近、上方有沒有空間，才算買點（結果寫在下面）。'}); return true; } return false; };
   if(!pm(X.m50,'50 日線',7)) pm(X.m20,'20 日線',6);
   if(X.m50[t]!=null&&X.m50[t-1]!=null){
     if(c[t]<X.m50[t]&&c[t-1]>=X.m50[t-1]) ev.push({k:'brk50',pri:8,dir:-1,label:'收盤跌破 50 日線',why:'收盤跌到 50 日線（'+f2(X.m50[t])+'）下方。多數冠軍把 50 日線當中期趨勢線，跌破又放量更糟'+(vr!=null?'（當天量 '+vr.toFixed(1)+' 倍）':'')+'；收不回來就要小心趨勢轉弱。'});
@@ -230,6 +232,28 @@ function extOf(X,t){ var a=X.atr[t],m=X.m50[t]; if(!a||m==null) return null; ret
 function rbMode(X,t){ var sg=stageOf(X,t); if(!sg) return false; if(sg.s===4) return true; return sg.s===1&&X.c[t]/maxOf(X.h,Math.max(0,t-120),t)-1<=-0.15; } // 反彈規則：第 4 期，或在 150 日線下且離近 120 天高點已跌 15% 以上（150 日線反應慢，大跌後常被誤判成第 1 期）
 var MAXSTOP=0.10, HARDSTOP=0.12, NEARRES=2, NEARMIN=1; // 理想：停損 ≤10%、上方空間 ≥停損 2 倍；勉強可接受：停損 ≤12%、空間 ≥停損 1 倍（都標「勉強買」）。全是我訂的，沒驗證 // 停損離買入價最多 10%；上方壓力要比停損距離的 2 倍遠（都是我訂的，沒驗證）
 function nearRes(X,j){ var c=X.c[j],lv=levels(X,j),r=(lv.res&&lv.res.p>c)?lv.res.p:null,dc=decInfo(X,j); if(dc){ var e=dc.hA*0.96; if(e>c&&(r==null||e<r)) r=e; } return r; }
+// 回測買（一般版，不分第幾期）：回測 10／20／50 日線守住、收在當天區間上半部、沒大跌、停損不超過 12%、上方空間不小於停損。第 2 期＝正常回測買；其他期＝逆勢，只標空心三角、勉強買。條件是我訂的，沒驗證過。
+function pbCheck(X,j){
+  if(j<60||X.c[j-1]==null) return null;
+  var c=X.c[j],sg=stageOf(X,j),nm=['50 日線','20 日線','10 日線'],ar=[X.m50,X.m20,X.m10],z,hit=null;
+  for(z=0;z<3&&!hit;z++){ if(z===2&&!(sg&&sg.s===2)) break; var mm=ar[z][j]; if(mm==null) continue; var pH=maxOf(X.c,j-5,j-1);
+    if(pH>mm*(z===2?1.03:1.02)&&X.l[j]<=mm*(z===2?1.01:1.015)&&c>mm) hit={nm:nm[z],m:mm,a:ar[z]}; }
+  if(!hit) return null;
+  var why=[],ret=c/X.c[j-1]-1,stp=Math.min(X.l[j],hit.m)*0.99,sd=(c-stp)/c,rr=nearRes(X,j),room=rr!=null?(rr/c-1)/sd:99,sl=hit.a[j-5]!=null?hit.a[j]/hit.a[j-5]-1:0;
+  if(c<X.l[j]+0.4*(X.h[j]-X.l[j])) why.push('收盤沒收在當天區間偏上位置（收在下半部，代表賣壓還在）');
+  if(ret<=-0.04) why.push('當天跌 '+(ret*100).toFixed(1)+'%，太重');
+  if(sd>HARDSTOP) why.push('停損要放在 '+f2(stp)+'，離收盤 '+(sd*100).toFixed(1)+'%，超過我訂的 '+(HARDSTOP*100)+'% 上限');
+  if(room<NEARMIN) why.push('上方壓力 '+f2(rr)+' 只高 '+((rr/c-1)*100).toFixed(1)+'%，不到停損 '+(sd*100).toFixed(1)+'% 的 1 倍');
+  if(sl<-0.01) why.push(hit.nm+'還在明顯往下（5 天 '+(sl*100).toFixed(1)+'%），不是「上升中的回測」');
+  return {ok:!why.length,hit:hit,sd:sd,rr:rr,room:room,stp:stp,why:why,ct:!(sg&&sg.s===2),sg:sg,ret:ret,tight:(sd>MAXSTOP||room<NEARRES)};
+}
+function pbVerdict(X,j){ var k=pbCheck(X,j); if(!k) return '';
+  if(k.ok&&X.pbSkip&&X.pbSkip[j]!=null&&X.pbSkip[j]>=0) return ' <b style="color:#e3b341">→ 這天也通過回測買檢查</b>，但和 '+md(X.d[X.pbSkip[j]])+' 是同一次回測，圖上只標第一天，免得擠在一起。';
+  if(k.ok) return ' <b style="color:#e3b341">→ 這天通過回測買檢查（圖上金色三角）</b>：停損放 '+f2(k.stp)+'（離收盤 '+(k.sd*100).toFixed(1)+'%）；'+(k.rr!=null?'上方壓力 '+f2(k.rr)+'，空間是停損的 '+k.room.toFixed(1)+' 倍。':'上方沒有明顯壓力。')+(k.ct?'<b style="color:#f0883e">但那時不是第 2 期（'+(k.sg?'第 '+k.sg.s+' 期':'?')+'），是逆勢回測，只標空心三角、勉強買、部位要小。</b>':(k.tight?' <b style="color:#f0883e">（勉強買：停損或空間不理想，部位要小）</b>':''));
+  return ' <b style="color:#8b949e">→ 這天沒標回測買</b>：'+k.why.join('；')+'。'; }
+function pbEvents(X){ var ev=[],j,ok={},last=-99; X.pbSkip={}; X.rb.forEach(function(e){ if(e.k==='buy') ok[e.i]=1; });
+  for(j=175;j<X.n;j++){ if(ok[j]) continue; var k=pbCheck(X,j); if(k&&k.ok&&j-last<=2){ X.pbSkip[j]=last; continue; } if(k&&k.ok){ last=j; ev.push({i:j,k:'pbuy',fl:k.stp,line:k.hit.nm,lineP:k.hit.m,low:X.l[j],sd:k.sd,room:k.room,res:k.rr,ret:k.ret,ct:k.ct,tight:k.tight,s:k.sg?k.sg.s:null}); } }
+  return ev; }
 // 止跌／試單／買入：只用當天以前的資料，一天一天往前掃（不看後來漲不漲）。只在「第 4 期（下降期）」開始新的一波。條件是我訂的，沒驗證過。
 function rbEvents(X){
   var ev=[],act=null,n=X.n,j,q,lastVoid=-99,lastTry=-99,wt=null;
@@ -377,7 +401,7 @@ function drawChart(){
   ST.marks.forEach(function(b){ var cx=x(b.i),k=0; used.forEach(function(u){ if(Math.abs(u-cx)<22) k++; }); used.push(cx); var cy=y(X.h[b.i])-28-k*22; if(cy<12) cy=12+k*22; var d=b.ev[0].dir, col=d>0?'#3fb950':(d<0?'#f85149':'#8b949e');
     s+='<line x1="'+cx+'" x2="'+cx+'" y1="'+(cy+11)+'" y2="'+(y(X.h[b.i])-6)+'" stroke="#8b949e" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.8"/><circle cx="'+cx+'" cy="'+cy+'" r="10" fill="'+col+'" stroke="#0b0f14" stroke-width="2"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" fill="#0d1117" font-size="12" font-weight="700">'+b.n+'</text>'; });
   var vS={}; X.rb.forEach(function(e){ if(e.k==='void'&&e.i<=t&&e.si!=null) vS[e.si]=e.i-e.si; });
-  var mkX=-999,mkRow=0; X.rb.forEach(function(e){ if(e.i<a||e.i>t||(e.k!=='stop'&&e.k!=='buy'&&e.k!=='try'&&e.k!=='watch')) return; var cx=x(e.i),row=(cx-mkX<85)?Math.min(mkRow+1,2):0; mkX=cx; mkRow=row; var ry=row*32,by=y(X.l[e.i])+16+ry; if(e.k==='watch') s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(y(X.l[e.i])+19+ry)+' '+(cx+7)+','+(y(X.l[e.i])+19+ry)+'" fill="#8b949e"/><text x="'+cx+'" y="'+(y(X.l[e.i])+35+ry)+'" text-anchor="middle" fill="#8b949e" font-size="13" font-weight="700">觀察</text>'; else if(e.k==='try') s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(y(X.l[e.i])+19+ry)+' '+(cx+7)+','+(y(X.l[e.i])+19+ry)+'" fill="#d2a8ff"/><text x="'+cx+'" y="'+(y(X.l[e.i])+35+ry)+'" text-anchor="middle" fill="#d2a8ff" font-size="13" font-weight="700">試單</text>'; else if(e.k==='stop'){ var sc=vS[e.i]!=null?'#8b949e':'#58a6ff'; s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(by+8)+' '+(cx+7)+','+(by+8)+'" fill="'+sc+'"/><text x="'+cx+'" y="'+(by+22)+'" text-anchor="middle" fill="'+sc+'" font-size="13" font-weight="700">'+(vS[e.i]!=null?'止跌（守'+vS[e.i]+'天後失效）':'止跌')+'</text>'; } else s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-8)+','+(by+9)+' '+(cx+8)+','+(by+9)+'" fill="#e3b341"/><text x="'+cx+'" y="'+(by+24)+'" text-anchor="middle" fill="#e3b341" font-size="13" font-weight="700">'+((e.tight?'勉強':'')+(e.rc?'站回買':(e.pb?'回測買':'可買')))+'</text>'; });
+  var mkX=-999,mkRow=0; X.rb.forEach(function(e){ if(e.i<a||e.i>t||(e.k!=='stop'&&e.k!=='buy'&&e.k!=='try'&&e.k!=='watch'&&e.k!=='pbuy')) return; var cx=x(e.i),row=(cx-mkX<85)?Math.min(mkRow+1,2):0; mkX=cx; mkRow=row; var ry=row*32,by=y(X.l[e.i])+16+ry; if(e.k==='watch') s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(y(X.l[e.i])+19+ry)+' '+(cx+7)+','+(y(X.l[e.i])+19+ry)+'" fill="#8b949e"/><text x="'+cx+'" y="'+(y(X.l[e.i])+35+ry)+'" text-anchor="middle" fill="#8b949e" font-size="13" font-weight="700">觀察</text>'; else if(e.k==='try') s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(y(X.l[e.i])+19+ry)+' '+(cx+7)+','+(y(X.l[e.i])+19+ry)+'" fill="#d2a8ff"/><text x="'+cx+'" y="'+(y(X.l[e.i])+35+ry)+'" text-anchor="middle" fill="#d2a8ff" font-size="13" font-weight="700">試單</text>'; else if(e.k==='pbuy') s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-8)+','+(by+9)+' '+(cx+8)+','+(by+9)+'" fill="'+(e.ct?'none':'#e3b341')+'" stroke="#e3b341" stroke-width="2"/><text x="'+cx+'" y="'+(by+24)+'" text-anchor="middle" fill="#e3b341" font-size="13" font-weight="700">'+(e.ct?'逆勢回測買':(e.tight?'勉強回測買':'回測買'))+'</text>'; else if(e.k==='stop'){ var sc=vS[e.i]!=null?'#8b949e':'#58a6ff'; s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-7)+','+(by+8)+' '+(cx+7)+','+(by+8)+'" fill="'+sc+'"/><text x="'+cx+'" y="'+(by+22)+'" text-anchor="middle" fill="'+sc+'" font-size="13" font-weight="700">'+(vS[e.i]!=null?'止跌（守'+vS[e.i]+'天後失效）':'止跌')+'</text>'; } else s+='<polygon points="'+cx+','+(y(X.l[e.i])+3+ry)+' '+(cx-8)+','+(by+9)+' '+(cx+8)+','+(by+9)+'" fill="#e3b341"/><text x="'+cx+'" y="'+(by+24)+'" text-anchor="middle" fill="#e3b341" font-size="13" font-weight="700">'+((e.tight?'勉強':'')+(e.rc?'站回買':(e.pb?'回測買':'可買')))+'</text>'; });
   ZL.forEach(function(z){ var tw=z.t.length*12+10; s+='<rect x="'+(pl+2)+'" y="'+(z.y-13)+'" width="'+tw+'" height="18" rx="3" fill="#0b0f14" opacity="0.92"/><text x="'+(pl+7)+'" y="'+(z.y)+'" fill="'+z.c+'" font-size="13" font-weight="700">'+z.t+'</text>'; });
   var lc=X.c[t]; s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(lc)+'" y2="'+y(lc)+'" stroke="#e6edf3" stroke-width="0.8"/>';
   var tg=[]; var addT=function(p,col,lab){ if(p!=null&&p>=lo&&p<=hi){ var dup=null; tg.forEach(function(g){ if(Math.abs(g.p/p-1)<0.003) dup=g; }); if(dup){ dup.col2=col; dup.lab+='/'+lab; } else tg.push({p:p,y0:y(p),y:y(p),col:col,lab:lab}); } };
@@ -436,9 +460,10 @@ function rbHtml(X,t){
     if(e.k==='far') return d+'<b style="color:#f0883e">等回檔（不標可買）</b>：放量（'+e.vr.toFixed(1)+' 倍）大漲（'+pc(e.ret)+'）已出現，但'+(e.why==='near'?'上方壓力 '+f2(e.res)+' 只高 '+(e.rp*100).toFixed(1)+'%，賺賠比太差。':'失敗線離收盤 '+(e.pct*100).toFixed(1)+'%，超過 '+(HARDSTOP*100)+'%，停損太大。');
     if(e.k==='watch') return d+'<b style="color:#8b949e">觀察（先別買）</b>：長下影線、放量（'+e.vr.toFixed(1)+' 倍）、收在上半部、是近 20 天最低點。低檔有人承接，但還在下降趨勢裡，先只觀察；守住這個低點 2～3 天不再創新低、或站回 10 日線才升級成試單。';
     if(e.k==='try') return d+'<b style="color:#d2a8ff">可試單（小部位）</b>：'+md(X.d[e.wi])+' 的長下影放量低點守住了 '+e.days+' 天沒再創新低'+(e.up10?'、收盤站回 10 日線':'')+'，由「觀察」升級。停損放那天最低點下方 1%＝'+f2(e.fl)+'，部位要小。';
+    if(e.k==='pbuy') return d+'<b style="color:#e3b341">'+(e.ct?'逆勢回測買（空心三角）':'回測買')+'</b>：回測 '+e.line+'（'+f2(e.lineP)+'）守住，盤中最低 '+f2(e.low)+'，收盤站回線上、收在當天區間偏上。停損放 '+f2(e.fl)+'（離收盤 '+(e.sd*100).toFixed(1)+'%），'+(e.res!=null?'上方壓力 '+f2(e.res)+'（空間是停損的 '+e.room.toFixed(1)+' 倍）':'上方沒有明顯壓力')+'。'+(e.ct?'<b style="color:#f0883e">那時不是第 2 期（第 '+(e.s==null?'?':e.s)+' 期），Weinstein 派不做，這裡只當短線、勉強買、部位要小。</b>':(e.tight?' <b style="color:#f0883e">（勉強買：部位要小）</b>':''))+'要收盤後才確定，最快隔天進場。';
     if(e.k==='void') return d+'<b style="color:#8b949e">止跌後守了 '+(e.si!=null?(e.i-e.si):'?')+' 個交易日才失效</b>：又跌破止跌低點 '+f2(e.floor)+'（圖上改成灰色）。這不代表那段反彈沒有賺頭，只是這個低點後來沒守住。';
     return d+'<b style="color:#f85149">買入失敗</b>：收盤跌破固定失敗線 '+f2(e.fl)+'。'; }).join('<br>');
-  return '<div class="card"><b>止跌與買入（圖上藍色「止跌」、灰色「觀察」、紫色「試單」、金色「可買／回測買」）</b><div style="margin-top:4px">'+rows+'<div class="note">跌最多的那天不是買點，因為還沒止跌。這套判斷只用「當天以前」的資料、一天一天往前掃，不看後來漲不漲，所以回頭走圖時看到的標記，就是當時就能看到的。條件（跌 15% 以上、低點 3～10 天沒再破、放量 1.3 倍、漲幅至少 3% 且不小於平均振幅的一半、失敗線離買入價不超過 10%、上方壓力要比停損距離遠 2 倍；止跌要在離低點 10% 內；回測買要收在當天區間上半部且沒大跌；只在第 4 期開始新的一波）是我訂的，沒驗證過。</div></div></div>'; }
+  return '<div class="card"><b>止跌與買入（圖上藍色「止跌」、灰色「觀察」、紫色「試單」、金色「可買／回測買」，空心＝逆勢回測）</b><div style="margin-top:4px">'+rows+'<div class="note">跌最多的那天不是買點，因為還沒止跌。這套判斷只用「當天以前」的資料、一天一天往前掃，不看後來漲不漲，所以回頭走圖時看到的標記，就是當時就能看到的。條件（跌 15% 以上、低點 3～10 天沒再破、放量 1.3 倍、漲幅至少 3% 且不小於平均振幅的一半、失敗線離買入價不超過 10%、上方壓力要比停損距離遠 2 倍；止跌要在離低點 10% 內；回測買要收在當天區間上半部且沒大跌；只在第 4 期開始新的一波）是我訂的，沒驗證過。</div></div></div>'; }
 function noBuyWhy(X,t){ if(!rbMode(X,t)) return null; var rs=rsOf(X,t); if(rs&&rs.st==='buy') return null; var o=[],c=X.c[t],q;
   if(!rs||rs.st==='void'){
     var m=Math.max(0,t-15); for(q=Math.max(0,t-15);q<=t;q++) if(X.l[q]<=X.l[m]) m=q;
@@ -475,7 +500,7 @@ function render(){
   var snapM=ST.snapMsg||''; ST.snapMsg='';
   h+='<div class="row" style="margin-top:8px"><span class="sub">走到：</span><input type="date" id="dt" style="width:150px;min-width:150px" value="'+dstr(X,t)+'" min="'+dstr(X,130)+'" max="'+dstr(X,n-1)+'"><span class="sub">起點：</span><input type="date" id="dst" style="width:150px;min-width:150px" value="'+dstr(X,ST.start)+'" min="'+dstr(X,130)+'" max="'+dstr(X,n-1)+'"></div><div class="note">點日期欄會跳出日曆，選哪天就走到哪天；選到假日或週末會自動改成前一個交易日。'+(snapM?'<br><b>'+snapM+'</b>':'')+'</div></div>';
   h+='<div class="card">'+stripHtml(X,t,cv)+drawChart()+'<div class="leg" style="margin-top:6px"><span><b style="color:#e3b341">━</b> 10 日線</span><span><b style="color:#58a6ff">━</b> 20 日線</span><span><b style="color:#f0883e">━</b> 50 日線</span><span><b style="color:#bc8cff">━</b> 150 日線（≈30 週線）</span><span><b style="color:#f6e58d">▇</b> 主力成本區</span><span><b style="color:#f6e58d">▇</b> 反彈接盤區</span><span><b style="color:#ff8a3d">▇</b> 套牢壓力區</span><span><b style="color:#3fb950">━</b> 支撐</span><span><b style="color:#f85149">━</b> 壓力</span><span><b style="color:#ff6ab0">━</b> 失敗線（停損）</span></div>';
-  h+='<div class="note">圓圈數字＝關鍵 K 棒（圓圈在那根 K 棒上方，用灰色虛線往下指，不是影線；綠＝偏多、紅＝偏空、灰＝中性），說明在下面。右邊的彩色標籤是各條線和區塊的價位（鵝黃＝主力成本區／反彈接盤區上下緣（下跌後反彈時，鵝黃那塊就是低檔承接的成本區）、橘＝套牢壓力區中心、綠＝支撐、紅＝壓力、粉紅＝失敗線），白底的＝<b>目前走到這一天的收盤價（'+f2(X.c[t])+'）</b>；藍三角「止跌」、灰三角「觀察」、紫三角「試單」、金三角「可買／回測買」是下跌後反彈的判斷。</div></div>';
+  h+='<div class="note">圓圈數字＝關鍵 K 棒（圓圈在那根 K 棒上方，用灰色虛線往下指，不是影線；綠＝偏多、紅＝偏空、灰＝中性），說明在下面。右邊的彩色標籤是各條線和區塊的價位（鵝黃＝主力成本區／反彈接盤區上下緣（下跌後反彈時，鵝黃那塊就是低檔承接的成本區）、橘＝套牢壓力區中心、綠＝支撐、紅＝壓力、粉紅＝失敗線），白底的＝<b>目前走到這一天的收盤價（'+f2(X.c[t])+'）</b>；藍三角「止跌」、灰三角「觀察」、紫三角「試單」、金三角「可買／回測買」＝通過檢查的買點（空心三角＝當時不是第 2 期的逆勢回測，勉強買）。</div></div>';
   h+='<div class="card"><b>這一天發生什麼</b><div style="margin-top:4px">'+dayText(X,t)+'</div></div>';
   h+='<div class="card"><b>關鍵 K 棒（圖上的圓圈）</b>'+marksHtml()+'</div>';
   h+=reboundHtml(X,t); h+=rbHtml(X,t);
