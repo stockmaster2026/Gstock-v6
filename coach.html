@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走圖教練 v0.3（12/29（二）更新）</title>
+<title>走圖教練 v0.4（12/30（三）更新）</title>
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;--up:#3fb950;--dn:#f85149;--warn:#d29922;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 .leg span{margin-right:12px;white-space:nowrap;font-size:13px}
 .err{color:var(--dn)}
 </style></head><body><div class="wrap">
-<h1>走圖教練 <small>v0.3（12/29（二）更新）</small></h1>
+<h1>走圖教練 <small>v0.4（12/30（三）更新）</small></h1>
 <div class="sub" id="asof">資料載入中…</div>
 <div class="chips" style="margin:8px 0"><button id="tabC" class="chip on">走圖</button><button id="tabS" class="chip">整理區掃描（新）</button></div>
 <div id="paneCoach">
@@ -66,7 +66,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
   <b>整理區掃描：找「正在整理、快要表態」的股票</b>
   <div class="note" style="margin-top:4px;font-size:14px;line-height:1.7">
    · 只看每一根 K 棒的形狀和成交量，<b>不看板塊熱不熱、不看資金脈絡、也不要求一定是第 2 期</b>。第 1 期打底、剛從第 4 期翻上來的，只要 K 棒型態對就會列出來（第幾期只當參考標示）。<br>
-   · 找的型態：最近 15 天在窄區間整理、收盤貼近上緣、每天波動越來越小、整理時量縮，最近 3 天出現長下影線或放量上漲。<br>
+   · 找的型態：最近 15 天在窄區間整理、收盤貼近上緣、每天波動越來越小、整理時量縮，最近 3 天出現長下影線或放量上漲，而且<b>收盤要回到 20 日線附近</b>（離均線不超過這檔平常一天波動的 1 倍算符合、1～2 倍算差一點、超過 2 倍視為已漲上去，不列入）。<br>· 第一次切到這個分頁會自動掃描；掃完可以用上面的板塊按鈕只看某個板塊。<br>
    · 年底假期週（12/23～1/4）和半天（12/24（四））的量天生偏低，<b>不拿來算量縮或放量</b>，畫面會註明。<br>
    · 所有門檻（15 天、15% 寬、量 1.3 倍、下影線 50%…）是<b>我訂的，還沒驗證</b>；下面有「回頭驗證」按鈕，可以看這批股票過去兩個月規則準不準。這是找「值得盯」的名單，<b>不是買進訊號</b>。
   </div>
@@ -77,7 +77,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 </div>
 </div>
 <script>
-var VER="v0.3（12/29（二）更新）";
+var VER="v0.4（12/30（三）更新）";
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 var SECT=[{n:'AI 晶片',t:['NVDA','AMD']},{n:'光通訊',t:['COHR','LITE']},{n:'記憶體與儲存',t:['MU','SNDK']},{n:'半導體設備',t:['AMAT','LRCX']},{n:'七巨頭',t:['MSFT','GOOGL']},{n:'AI 電力散熱（發電端）',t:['VST','CEG']},{n:'今天 DNA 與綜合篩選都出現的',t:['CVLT']}];
 var OKD=0.30; // 成本區「算得出來」門檻（沿用 cost-test，我訂的）
@@ -645,9 +645,12 @@ function scanOne(X){
   var s5=Math.max(A,B); sc+=s5; pass.sig=s5;
   if(s5>0){ var parts=[]; if(A>0) parts.push(md(X.d[aD])+' '+aT+(A<1?'（還不夠明顯）':'')); if(B>0) parts.push(md(X.d[bD])+' '+bT+(B<1?'（還不夠大）':'')); why.push((s5===1?'✔':'△')+' 最近 3 天有表態：'+parts.join('；')); }
   else why.push('✘ 最近 3 天沒有下影線、也沒有放量上漲：主力還沒表態');
-  // ⑥ 站穩 20 日線
-  var s6=c[t]>=m20*0.99?1:(c[t]>=m20*0.96?0.5:0); sc+=s6; pass.ma=s6;
-  why.push((s6===1?'✔':(s6?'△':'✘'))+' 收盤 '+c[t].toFixed(2)+'，20 日線 '+m20.toFixed(2)+(s6===1?'，站在上面':(s6?'，略低於 20 日線（差一點）':'，明顯在 20 日線下')));
+  // ⑥ 離 20 日線多遠：用「這檔平常一天的波動（ATR14）」當尺，回到均線附近才算
+  var trs=0,kq; for(kq=t-13;kq<=t;kq++){ trs+=Math.max(h[kq]-l[kq],Math.abs(h[kq]-c[kq-1]),Math.abs(l[kq]-c[kq-1])); } var atr=trs/14;
+  var dev=atr>0?(c[t]-m20)/atr:0, devPct=c[t]/m20-1, ad=Math.abs(dev);
+  var s6=(dev>=-1&&dev<=1)?1:(((dev>1&&dev<=2)||(dev<-1&&dev>=-2))?0.5:0); sc+=s6; pass.ma=s6;
+  var dTx=dev>2?'已經離均線一大段，是漲上去的位置，不是「回到均線附近」':(dev>1?'離均線一小段（差一點）':(dev>=-1?'貼在 20 日線附近':(dev>=-2?'跌到 20 日線下方一小段（差一點）':'明顯在 20 日線下方')));
+  why.push((s6===1?'✔':(s6?'△':'✘'))+' 收盤 '+c[t].toFixed(2)+'，20 日線 '+m20.toFixed(2)+'：離 20 日線 '+(devPct>=0?'+':'')+(devPct*100).toFixed(1)+'%，約 '+ad.toFixed(1)+' 倍這檔平常一天的波動（'+(devPct>=0?'在上方':'在下方')+'）→ '+dTx);
   // 否決條件
   var dist=0; for(i=t-9;i<=t;i++){ var q2=vr(i); if(q2!=null&&q2>=1.5&&c[i]<c[i-1]) dist++; }
   if(dist>=2) warn.push('最近 10 天有 '+dist+' 天「放量下跌」（量 ≥1.5 倍收黑），像有人在出貨');
@@ -664,11 +667,12 @@ function scanOne(X){
   var vx=sxx-sx*sx/NN, vy=syy-sy*sy/NN, r2=(vx>0&&vy>0)?Math.pow(sxy-sx*sy/NN,2)/(vx*vy):0, net=(bh>bl)?(c[t]-c[t-14])/(bh-bl):0, ramp=(r2>0.7&&Math.abs(net)>0.6);
   if(ramp) warn.push('這 15 天收盤幾乎是一條斜線（'+(net>0?'一路往上爬':'一路往下滑')+'），不是橫著整理，不算「整理區」');
   var tier;
-  if(falling||s1===0||ramp) tier='early';
+  if(falling||s1===0||ramp||dev>2) tier='early';
   else if(sc>=5&&s5===1&&s1>=0.5&&!(dist>=2)&&risk<=0.12) tier='ready';
   else if(sc>=3.5&&s1>=0.5) tier='close';
   else tier='early';
-  return {tk:X.tk,price:c[t],bh:bh,bl:bl,boxPct:boxPct,pos:pos,stop:stop,risk:risk,score:sc,tier:tier,why:why,warn:warn,stage:stage,date:X.d[t],diverge:diverge,X:X};
+  var vetoDev=(dev>2&&!falling&&!ramp&&(sc-s6)>=3.5&&s1>=0.5);
+  return {tk:X.tk,price:c[t],bh:bh,bl:bl,boxPct:boxPct,pos:pos,stop:stop,risk:risk,score:sc,tier:tier,why:why,warn:warn,stage:stage,date:X.d[t],diverge:diverge,dev:dev,devPct:devPct,vetoDev:vetoDev,X:X};
 }
 // ───────── 抓資料（1 年日線，經你的代理） ─────────
 function scFetch(pi,tk,errs){
@@ -700,7 +704,7 @@ function scStart(){
     return scFetch(0,tk,[]).then(function(X){ SCS.bars[tk]=X; var r=scanOne(X); if(r){ r.sec=SCS.sec[tk]; SCS.res.push(r); } if(!last||X.d[X.d.length-1]>last.d) last={d:X.d[X.d.length-1],f:X.filled}; }).catch(function(e){ SCS.fail.push(tk); }).then(function(){ done++; upd(); return next(); });
   }
   upd(); var ps=[],k; for(k=0;k<W;k++) ps.push(next());
-  Promise.all(ps).then(function(){ SCS.run=false; $('scgo').textContent='重新掃描'; scShow(last); });
+  Promise.all(ps).then(function(){ SCS.run=false; $('scgo').textContent='重新掃描'; SCS.last=last; SCS.filter=null; scShow(last); });
 }
 function scEt(){ // 美東現在幾點（判斷今天這根是不是還沒收完）
   var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,weekday:'short'}).formatToParts(new Date()), o={}; p.forEach(function(x){o[x.type]=x.value;});
@@ -718,17 +722,20 @@ function scCard(r){
   var h='<div class="card" style="border-left:4px solid '+tn[1]+'"><div class="row" style="justify-content:space-between"><div><span style="font-size:22px;font-weight:800">'+r.tk+'</span> <span class="note">'+r.sec+(r.stage?'　第 '+r.stage+' 期':'')+'</span></div><div><b style="color:'+tn[1]+'">'+tn[0]+'</b>　<button class="scv" data-t="'+r.tk+'">看走圖 ▶</button></div></div>';
   if(r.tier==='broke'){ h+='<div style="margin-top:4px">收 '+r.price.toFixed(2)+'，已經站上整理區前高 '+r.bro.ph.toFixed(2)+'（高 '+(r.bro.pct*100).toFixed(1)+'%）'+(r.bro.vr!=null?'，今天量是均量的 '+r.bro.vr.toFixed(1)+' 倍'+(r.bro.vr>=1.4?'（有放量）':'（沒放量，突破可信度打折）'):'，今天量不可比（半天或假期週）')+(r.bro.far?'。已經離開整理區超過 3%，<b>不追</b>，等回測。':'。剛突破，還在整理區旁邊，看收盤和量是否站得住。')+'</div></div>'; return h; }
   h+='<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-top:6px"><div style="flex:1;min-width:230px">'+scDraw(r)+'<div class="note">藍色＝最近 15 天的整理區，紅虛線＝突破價</div></div><div style="flex:2;min-width:260px">';
-  h+='<div style="font-size:16px"><b>收 '+r.price.toFixed(2)+'</b>　突破價 <b>'+r.bh.toFixed(2)+'</b>（還差 '+((r.bh/r.price-1)*100).toFixed(1)+'%）　停損參考 <b>'+r.stop.toFixed(2)+'</b>（約 '+(r.risk*100).toFixed(1)+'%）</div>';
+  h+='<div style="font-size:16px"><b>收 '+r.price.toFixed(2)+'</b>　突破價 <b>'+r.bh.toFixed(2)+'</b>（還差 '+((r.bh/r.price-1)*100).toFixed(1)+'%）　停損參考 <b>'+r.stop.toFixed(2)+'</b>（約 '+(r.risk*100).toFixed(1)+'%）</div><div style="font-size:15px;margin-top:2px">離 20 日線 <b>'+(r.devPct>=0?'+':'')+(r.devPct*100).toFixed(1)+'%</b>（約 '+Math.abs(r.dev).toFixed(1)+' 倍平常一天的波動）</div>';
   h+='<ul class="why">'+r.why.map(function(w){return '<li>'+w+'</li>';}).join('')+'</ul>';
   if(r.warn.length) h+='<div style="color:#f0883e;font-size:14px">⚠ '+r.warn.join('；')+'</div>';
   return h+'<div class="note" style="margin-top:4px">得分 '+r.score.toFixed(1)+' / 6（✔=1、△=0.5）。突破要「站上 '+r.bh.toFixed(2)+' 且量 ≥ 均量 1.4 倍」才算數；現在只是快要表態，不是買進訊號。</div></div></div></div>';
 }
 function scShow(last){
-  var R=SCS.res, E=scEt(), h='', by={ready:[],close:[],early:[],broke:[]}; R.forEach(function(r){ by[r.tier].push(r); });
+  var ALL=SCS.res, f=SCS.filter, R=f?ALL.filter(function(r){return r.sec===f;}):ALL, E=scEt(), h='', by={ready:[],close:[],early:[],broke:[]}; R.forEach(function(r){ by[r.tier].push(r); });
+  var cnt={},secs=[]; ALL.forEach(function(r){ if(!(r.sec in cnt)){ cnt[r.sec]=0; secs.push(r.sec); } if(r.tier==='ready'||r.tier==='close') cnt[r.sec]++; });
+  var fh='<div class="sec">只看某個板塊（括號＝快表態＋差一點的檔數）</div><div class="chips"><button class="chip'+(f?'':' on')+'" data-s="">全部（'+ALL.filter(function(r){return r.tier==='ready'||r.tier==='close';}).length+'）</button>'+secs.map(function(n){ return '<button class="chip'+(f===n?' on':'')+'" data-s="'+n+'">'+n+'（'+cnt[n]+'）</button>'; }).join('')+'</div>';
   by.ready.sort(function(a,b){return b.score-a.score||a.risk-b.risk;}); by.close.sort(function(a,b){return b.score-a.score;}); by.broke.sort(function(a,b){return a.bro.pct-b.bro.pct;});
   var dv=R.filter(function(r){return r.diverge;});
   var lastKey=last?scKey(last.d):null, unsettled=(lastKey&&lastKey===E.date&&E.min<16*60+30&&E.wd!=='Sat'&&E.wd!=='Sun');
-  $('scst').innerHTML='資料到 <b>'+(last?mdw(last.d):'?')+'</b>（Yahoo 日線，經你的代理）'+(last&&last.f?'　<span style="color:#d29922">※ 代理有補洞：'+last.f.join('、')+'</span>':'')+(unsettled?'　<span style="color:#d29922">※ 今天美股還沒收完／Yahoo 還沒結算，最後一根 K 棒是暫時的</span>':'')+'<br>掃了 '+R.length+' 檔'+(SCS.fail.length?'，抓不到 '+SCS.fail.length+' 檔（'+SCS.fail.slice(0,12).join('、')+(SCS.fail.length>12?'…':'')+'）':'')+'。<b>快表態 '+by.ready.length+'</b>、<b>差一點 '+by.close.length+'</b>、已突破 '+by.broke.length+'、還早 '+by.early.length+'。';
+  $('scst').innerHTML='資料到 <b>'+(last?mdw(last.d):'?')+'</b>（Yahoo 日線，經你的代理）'+(last&&last.f?'　<span style="color:#d29922">※ 代理有補洞：'+last.f.join('、')+'</span>':'')+(unsettled?'　<span style="color:#d29922">※ 今天美股還沒收完／Yahoo 還沒結算，最後一根 K 棒是暫時的</span>':'')+'<br>掃了 '+ALL.length+' 檔'+(f?'（目前只看「'+f+'」'+R.length+' 檔）':'')+(SCS.fail.length?'，抓不到 '+SCS.fail.length+' 檔（'+SCS.fail.slice(0,12).join('、')+(SCS.fail.length>12?'…':'')+'）':'')+'。<b>快表態 '+by.ready.length+'</b>、<b>差一點 '+by.close.length+'</b>、已突破 '+by.broke.length+'、還早 '+by.early.length+'。';
+  h=fh+h;
   h+='<div class="card" style="border-left:4px solid #3fb950"><div class="verdict v-good" style="font-size:20px">快表態：'+by.ready.length+' 檔</div><div class="note">條件幾乎都符合：在窄區間整理、貼近上緣、波動收斂、量縮後出現下影線或放量上漲。</div></div>';
   h+=by.ready.length?by.ready.map(scCard).join(''):'<div class="card note">今天沒有檔數同時符合「快表態」的條件。看下面的「差一點」。</div>';
   h+='<div class="card" style="border-left:4px solid #d29922"><div class="verdict v-warn" style="font-size:20px">差一點：'+by.close.length+' 檔</div><div class="note">多數條件符合，但缺下影線／量沒縮到位／偏寬等其中一兩項。值得放進觀察，明天再掃。</div></div>';
@@ -740,20 +747,24 @@ function scShow(last){
   $('scout').innerHTML=h; SCS.shown=true;
   Array.prototype.forEach.call(document.querySelectorAll('.scv'),function(b){ b.onclick=function(){ scPane('coach'); $('tk').value=b.getAttribute('data-t'); load(b.getAttribute('data-t')); window.scrollTo(0,0); }; });
   $('scbt').onclick=scBack;
+  Array.prototype.forEach.call(document.querySelectorAll('#scout .chip'),function(b){ b.onclick=function(){ SCS.filter=b.getAttribute('data-s')||null; scShow(SCS.last); }; });
 }
 // ───────── 回頭驗證：同一套規則套在過去每一天，看後來 10 個交易日怎麼走 ─────────
 function scSlice(X,k){ var Y={tk:X.tk},q; ['d','o','h','l','c','v'].forEach(function(f){ Y[f]=X[f].slice(0,k+1); }); return Y; }
+function scOut(X,d){ var p0=X.c[d],j; for(j=d+1;j<=d+10;j++){ if(X.h[j]>=p0*1.08) return 0; if(X.l[j]<=p0*0.93) return 1; } return 2; }
 function scBack(){
-  var tks=Object.keys(SCS.bars), st={ready:[0,0,0],close:[0,0,0],none:[0,0,0]}, last={}, cnt=0;
+  var tks=Object.keys(SCS.bars), st={ready:[0,0,0],close:[0,0,0],none:[0,0,0]}, bk={a:[0,0,0],b:[0,0,0],c:[0,0,0]}, last={};
   tks.forEach(function(tk){ var X=SCS.bars[tk], n=X.c.length, d;
-    for(d=n-1-70;d<=n-1-10;d++){ if(d<130) continue; var r=scanOne(scSlice(X,d)); var tier=r?r.tier:'none'; if(tier==='broke'||tier==='early'||!r) tier='none'; if(r&&r.tier==='broke') continue;
-      if(tier!=='none'){ if(last[tk+tier]!=null&&d-last[tk+tier]<10) continue; last[tk+tier]=d; } else if((d-(n-71))%10) continue;   // 同一檔同一層 10 天內只算一次；沒訊號的當對照，每 10 天抽一天
-      var p0=X.c[d], res=0, j; for(j=d+1;j<=d+10;j++){ if(X.h[j]>=p0*1.08){ res=1; break; } if(X.l[j]<=p0*0.93){ res=-1; break; } }
-      st[tier][res===1?0:(res===-1?1:2)]++; cnt++; } });
+    for(d=n-1-70;d<=n-1-10;d++){ if(d<130) continue; var r=scanOne(scSlice(X,d)); if(r&&r.tier==='broke') continue; var o=scOut(X,d);
+      var tier=(r&&(r.tier==='ready'||r.tier==='close'))?r.tier:'none';
+      if(tier!=='none'){ var kk=tk+tier; if(last[kk]!=null&&d-last[kk]<10) continue; last[kk]=d; st[tier][o]++; }
+      else if(!((d-(n-71))%10)) st.none[o]++;
+      if(r&&(tier!=='none'||r.vetoDev)){ var b=r.vetoDev?'c':(Math.abs(r.dev)<=1?'a':'b'), k2=tk+'#'+b; if(last[k2]!=null&&d-last[k2]<10) continue; last[k2]=d; bk[b][o]++; } } });
   function line(nm,s){ var N=s[0]+s[1]+s[2]; return '<tr><td>'+nm+'</td><td>'+N+'</td><td>'+(N?Math.round(s[0]/N*100)+'%':'-')+'</td><td>'+(N?Math.round(s[1]/N*100)+'%':'-')+'</td><td>'+(N?Math.round(s[2]/N*100)+'%':'-')+'</td></tr>'; }
-  $('scbo').innerHTML='做法：把規則套在這批股票過去約 2 個月的每一天，看之後 10 個交易日「先漲 8%」還是「先跌 7%」（都沒到算持平）。<table><tr><td></td><td>次數</td><td>先漲 8%</td><td>先跌 7%</td><td>持平</td></tr>'+line('快表態',st.ready)+line('差一點',st.close)+line('沒訊號（對照組）',st.none)+'</table><b>怎麼讀：</b>「快表態」的「先漲 8%」比例要明顯高過對照組，才代表規則有用；次數太少（例如不到 30 次）就只是參考，不能下結論。這段期間大盤在回檔又反彈，結果會受大盤影響，不代表一直成立。';
+  var hd='<tr><td></td><td>次數</td><td>先漲 8%</td><td>先跌 7%</td><td>持平</td></tr>';
+  $('scbo').innerHTML='做法：把規則套在這批股票過去約 2 個月的每一天，看之後 10 個交易日「先漲 8%」還是「先跌 7%」（都沒到算持平）。<table>'+hd+line('快表態',st.ready)+line('差一點',st.close)+line('沒訊號（對照組）',st.none)+'</table><div style="margin-top:8px"><b>離 20 日線多遠有差嗎？</b>（只看整理型態本身夠格的）</div><table>'+hd+line('貼近（1 倍平常波動以內）',bk.a)+line('離一小段（1～2 倍）',bk.b)+line('離太遠（超過 2 倍，被排除）',bk.c)+'</table><b>怎麼讀：</b>「快表態」的「先漲 8%」比例要明顯高過對照組，規則才有用；下面三列如果「貼近」比「離太遠」好很多，就代表你說的乖離限制是對的，倍數也可以再調。次數太少（不到 30 次）只是參考。這段期間大盤在回檔又反彈，結果會受大盤影響，不代表一直成立。';
 }
-function scPane(w){ $('paneCoach').style.display=w==='coach'?'':'none'; $('paneScan').style.display=w==='scan'?'':'none'; $('tabC').className=w==='coach'?'chip on':'chip'; $('tabS').className=w==='scan'?'chip on':'chip'; }
-(function initScan(){ $('tabC').onclick=function(){ scPane('coach'); }; $('tabS').onclick=function(){ scPane('scan'); }; $('scgo').onclick=scStart; $('scst').textContent='按「開始掃描」會逐檔抓約 1 年日線（約 '+scTickers().length+' 檔，約 2～3 分鐘）。'; })();
+function scPane(w){ if(w==='scan'&&!SCS.auto){ SCS.auto=1; setTimeout(scStart,50); } $('paneCoach').style.display=w==='coach'?'':'none'; $('paneScan').style.display=w==='scan'?'':'none'; $('tabC').className=w==='coach'?'chip on':'chip'; $('tabS').className=w==='scan'?'chip on':'chip'; }
+(function initScan(){ $('tabC').onclick=function(){ scPane('coach'); }; $('tabS').onclick=function(){ scPane('scan'); }; $('scgo').onclick=scStart; $('scst').textContent='第一次切到這個分頁會自動開始掃描：逐檔抓約 1 年日線（約 '+scTickers().length+' 檔，約 2～3 分鐘）。'; })();
 
 </script></body></html>
