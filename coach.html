@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走圖教練 v0.7（12/30（三）更新）</title>
+<title>走圖教練 v0.7（12/30（三）更新 第 2 次）</title>
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;--up:#3fb950;--dn:#f85149;--warn:#d29922;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 .leg span{margin-right:12px;white-space:nowrap;font-size:13px}
 .err{color:var(--dn)}
 </style></head><body><div class="wrap">
-<h1>走圖教練 <small>v0.7（12/30（三）更新）</small></h1>
+<h1>走圖教練 <small>v0.7（12/30（三）更新 第 2 次）</small></h1>
 <div class="sub" id="asof">資料載入中…</div>
 <div class="chips" style="margin:8px 0"><button id="tabC" class="chip on">走圖</button><button id="tabS" class="chip">整理區掃描（新）</button><button id="tabH" class="chip">收割預警（新）</button></div>
 <div id="paneCoach">
@@ -57,7 +57,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
  · 圖上的標記、成本區、支撐壓力、教練的話，都是<b>用規則從價格和成交量自動算出來的</b>，不是我每天每檔手寫，所以會比真人交易員死板，偶爾會標到不重要的棒子。<br>
  · 規則參考 Minervini（趨勢模板、突破要放量、停損不要太深約 7～8%）、Weinstein（30 週線＝約 150 日線、Stage 分期）、Qullamaggie（10／20／50 日線、離均線太遠就別追）。這些我是從網路上整理的二手說明讀來的，<b>沒有逐字對過原書</b>。<br>
  · 所有門檻（1.4 倍量、乖離 4 倍、止跌／買入的條件、失敗線放在支撐下 1%、成本區 30% 內算得出…）是<b>我訂的參考範圍，還沒用資料驗證</b>。<br>
- · <b>v0.7 新增</b>：① 判決下面多一行「現在在哪一步」（觀察／可試單／可加碼／持有／準備收割），並把成本區、壓力、支撐算進停損與賺賠比；② 圖上多了「整理試單」（青綠）、「加碼點」（淺藍）、「留意收割／收割」（黃橘倒三角）；③ 判決下面可點開「部位劇本」；④ 舊的回測買加了 5／10 日線檢查；⑤ 新分頁「收割預警」；⑥ 歷史可切「最近 12 個月」或「完整」，日期都帶年份。<br>
+ · <b>v0.7 新增</b>：① 判決下面多一行「現在在哪一步」（觀察／可試單／可加碼／持有／準備收割），並把成本區、壓力、支撐算進停損與賺賠比；② 圖上多了「整理試單」（青綠）、「加碼點」（淺藍）、「留意收割／收割」（黃橘倒三角）；③ 判決下面可點開「部位劇本」；④ 舊的回測買加了 5／10 日線檢查；⑤ 新分頁「收割預警」；⑥ 歷史可切「最近 12 個月」或「完整」，日期都帶年份。<br> · <b>第 2 次更新</b>：新增「收復」訊號（從 20 日線下方站上去、或站回 50 日線帶量），走圖、整理區掃描、歷史驗證表共用同一套規則；圖上是黃綠色三角。<br>
  · 這是學習和參考，<b>不是買賣訊號</b>。它自己判斷，不依賴 DNA，可以跟其他工具對照。<br>
  · 幾乎不使用瀏覽器儲存空間：資料只放在這一頁的記憶體裡，關掉就沒了；唯一例外是「收割預警」分頁裡你輸入的持股代號（幾百個字元），不會佔共用的 5 MB。
 </div>
@@ -103,7 +103,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
  <div id="hvout"></div>
 </div>
 <script>
-var VER="v0.7（12/30（三）更新）";
+var VER="v0.7（12/30（三）更新 第 2 次）";
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 var SECT=[{n:'AI 晶片',t:['NVDA','AMD']},{n:'光通訊',t:['COHR','LITE']},{n:'記憶體與儲存',t:['MU','SNDK']},{n:'半導體設備',t:['AMAT','LRCX']},{n:'七巨頭',t:['MSFT','GOOGL']},{n:'AI 電力散熱（發電端）',t:['VST','CEG']},{n:'今天 DNA 與綜合篩選都出現的',t:['CVLT']}];
 var OKD=0.30; // 成本區「算得出來」門檻（沿用 cost-test，我訂的）
@@ -403,7 +403,7 @@ function coachVerdict(X,t){
 // ───────── v0.7：現在在哪一步（試單／加碼／持有／收割）、整理試單與收割標記、部位劇本 ─────────
 // 整理試單＝整理區掃描同一套規則（K 棒＋量）＋這裡再疊成本區、壓力、支撐。條件是我訂的，沒驗證過。
 function stepEvents(X){
-  var ev=[], n=X.n, i, lastTry=null, prevLvl=0, lastH=-99;
+  var ev=[], n=X.n, i, lastTry=null, prevLvl=0, lastH=-99, lastRc={};
   X.thin=X.d.map(function(q){ return scThin(scKey(q)); });
   for(i=130;i<n;i++){
     var sg=stageOf(X,i), r=scanOne(X,i);
@@ -411,6 +411,7 @@ function stepEvents(X){
     if(lastTry&&!lastTry.added&&i>lastTry.i){
       if(i-lastTry.i>25||X.c[i]<lastTry.stop) lastTry=null;
       else if(X.c[i]>lastTry.bh){ var q=vrOf(X,i); if(q!=null&&q>=VOL_BO&&X.c[i]<=lastTry.bh*1.05){ ev.push({i:i,k:'add',bh:lastTry.bh,vr:q,ti:lastTry.i}); } lastTry.added=true; } }
+    var rcr=scReclaim(X,i); if(rcr){ var rk=rcr.lv==='B'?'B':'A'; if(!lastRc[rk]||i-lastRc[rk]>5){ lastRc[rk]=i; ev.push({i:i,k:'rc',lv:rcr.lv,early:rcr.early,stop:rcr.stop,risk:rcr.risk,vr:rcr.vr,st5:rcr.st5,tight:rcr.tight}); } }
     var hv=scHarv(X,i), lvl=hv?hv.lvl:0;
     if(lvl>0&&(lvl>prevLvl||i-lastH>=10)){ ev.push({i:i,k:'harv',lvl:lvl,dev:hv.dev,ext:hv.ext,div:hv.div}); lastH=i; }
     prevLvl=lvl; }
@@ -434,9 +435,11 @@ function stepOf(X,t,cv){
     else { o.name='先別碰'; o.cls='bad'; o.line='下降趨勢，不試單、不加碼。'; } }
   else if(st.s===2){
     var r=scanOne(X,t); o.r=r;
-    var addEv=(X.sv||[]).filter(function(e){ return e.k==='add'&&e.i<=t&&t-e.i<=3; })[0];
+    var addEv=(X.sv||[]).filter(function(e){ return e.k==='add'&&e.i<=t&&t-e.i<=3; })[0], rcE=(X.sv||[]).filter(function(e){ return e.k==='rc'&&e.i<=t&&t-e.i<=2; }).sort(function(a,b){return b.i-a.i;})[0];
     if(addEv||(recBo&&recBo.level&&c/recBo.level-1<=0.05&&c>X.m20[t])){ var lvB=addEv?addEv.bh:recBo.level; o.name='可加碼（突破）'; o.cls='good'; o.ov=true; o.short='突破放量，有試單的人可加碼'; o.line='放量突破 '+f2(lvB)+'，現價只比突破點高 '+((c/lvB-1)*100).toFixed(1)+'%。<b>已經有試單的人</b>可以加碼（加碼比試單小，約試單的一半，且只加在賺錢的部位）；<b>還沒有部位的人</b>這就是突破買點，仍以小部位進場。'; o.det=risk(Math.max(fl.p,lvB*0.97)); o.stop=Math.max(fl.p,lvB*0.97); }
     else if(test&&pk&&pk.ok&&!pk.st5){ o.name='可加碼（回測守住）'; o.cls='good'; o.ov=true; o.short='回測守住均線，可小量加碼'; o.line='回測 '+pk.hit.nm+'（'+f2(pk.hit.m)+'）守住、收盤站回，短線 5／10 日線沒有一起往下。有部位的人可小量加碼（比試單小）；沒部位的人是回測買點，小部位。'+(pk.tight?'<b style="color:#f0883e">（勉強：停損或空間不理想，部位要小）</b>':''); o.det=risk(pk.stp); o.stop=pk.stp; }
+    else if(rcE){ o.name=rcE.lv==='B'?'可試單（站回 50 日線帶量）':(rcE.early?'可試單（收復 20 日線，提前）':'可試單（收復 20 日線）'); o.cls=rcE.early||rcE.tight?'warn':'good'; o.ov=true; o.short=rcE.early?'收復 20 日線但還在 50 日線下，更小部位':'收復均線，小部位試單';
+      o.line=(rcE.lv==='B'?'站回 50 日線，量有跟上（'+(rcE.vr==null?'量不可比':rcE.vr.toFixed(1)+' 倍均量')+'）。這是專家說的較標準進場。':'整理一陣子後，從 20 日線下方第一天站上來。'+(rcE.early?'<b style="color:#f0883e">但價格還在 50 日線下方，Minervini 的標準要求在 50 日線上：這是「提前版」，只用更小的部位（約 1/4 以下），站回 50 日線且量增再考慮加。</b>':'價格已在 50 日線上，比提前版穩。'))+(rcE.st5?' <b style="color:#f0883e">5、10 日線還在往下壓，短線沒完全轉向。</b>':'')+'停損放收復前這幾天的最低點下方。'; o.det=risk(rcE.stop); o.stop=rcE.stop; }
     else if(r&&r.tier==='ready'){ o.name='可試單'; o.cls='good'; o.ov=true; o.short='整理區快表態，小部位試單（約 1/3）'; o.line='在整理區、貼近 20 日線、短線已轉向、最近有表態。<b>試單只買整體部位的約 1/3</b>（保守 1/4、最多 1/2）；還沒突破，不要一次買滿。突破 '+f2(r.bh)+' 且放量再考慮加碼。'; o.det=risk(r.stop); o.stop=r.stop; }
     else if(r&&r.tier==='close'){ o.name='觀察（差一點）'; o.line='整理區型態差一點點（'+(r.warn.length?r.warn[0]:'有一兩項條件還沒到')+'），先放進觀察，明天再看。'; }
     else if(c>X.m20[t]&&c>X.m10[t]){ o.name='持有（沒有新動作）'; o.line='趨勢向上、價格在 10／20 日線上，沒有新的買點，也還沒到收割位置。有持股續抱，用 10 或 20 日線當停利線。'; }
@@ -466,7 +469,7 @@ function dayText(X,t){
   s+='量：'+(vr==null?'沒有量資料':'是 50 日均量的 <b>'+vr.toFixed(1)+' 倍</b>（'+vrTxt(vr)+'；1 倍＝跟平常一樣）')+'<br>';
   var p=function(m,nm){ return X[m][t]==null?'':'在 '+nm+(c>=X[m][t]?'上':'下')+' '+(Math.abs(c/X[m][t]-1)*100).toFixed(1)+'%'; };
   s+='位置：'+[p('m10','10 日線'),p('m20','20 日線'),p('m50','50 日線')].filter(function(x){return x;}).join('，')+'（10 日線是短線、20 日線是波段、50 日線是中期趨勢）<br>';
-  var sve=(X.sv||[]).filter(function(q){return q.i===t;}); if(sve.length){ s+='<div style="margin-top:6px;color:#2dd4bf">'+sve.map(function(q){ return q.k==='ctry'?'<b>整理試單位置</b>：整理區快表態（整理區掃描同一套規則，得分 '+q.score.toFixed(1)+' / 7），突破價 '+f2(q.bh)+'、停損參考 '+f2(q.stop)+'（約 '+(q.risk*100).toFixed(1)+'%）。試單只買整體部位約 1/3。':(q.k==='add'?'<b>加碼點</b>：'+md(X.d[q.ti])+' 試單位置之後，今天放量（'+q.vr.toFixed(1)+' 倍）突破整理區前高 '+f2(q.bh)+'。加碼比試單小。':'<b>'+(q.lvl===2?'收割（可考慮收一部分）':'留意收割')+'</b>：離 20 日線約 '+q.dev.toFixed(1)+' 倍平常一天的波動、離 50 日線約 '+q.ext.toFixed(1)+' 倍'+(q.div?'，且價格創高但量沒跟上':'')+'。'); }).join('<br>')+'</div>'; }
+  var sve=(X.sv||[]).filter(function(q){return q.i===t;}); if(sve.length){ s+='<div style="margin-top:6px;color:#2dd4bf">'+sve.map(function(q){ return q.k==='ctry'?'<b>整理試單位置</b>：整理區快表態（整理區掃描同一套規則，得分 '+q.score.toFixed(1)+' / 7），突破價 '+f2(q.bh)+'、停損參考 '+f2(q.stop)+'（約 '+(q.risk*100).toFixed(1)+'%）。試單只買整體部位約 1/3。':(q.k==='rc'?'<b>收復訊號（'+(q.lv==='B'?'站回 50 日線帶量':(q.early?'收復 20 日線，提前版':'收復 20 日線'))+'）</b>：停損參考 '+f2(q.stop)+'（約 '+(q.risk*100).toFixed(1)+'%）。這是更小部位的試單，不是整理區那種。':(q.k==='add'?'<b>加碼點</b>：'+md(X.d[q.ti])+' 試單位置之後，今天放量（'+q.vr.toFixed(1)+' 倍）突破整理區前高 '+f2(q.bh)+'。加碼比試單小。':'<b>'+(q.lvl===2?'收割（可考慮收一部分）':'留意收割')+'</b>：離 20 日線約 '+q.dev.toFixed(1)+' 倍平常一天的波動、離 50 日線約 '+q.ext.toFixed(1)+' 倍'+(q.div?'，且價格創高但量沒跟上':'')+'。')); }).join('<br>')+'</div>'; }
   if(ev.length){ s+='<div style="margin-top:6px">'+ev.map(function(e){return '<b>'+e.label+'</b>：'+e.why;}).join('<br>')+'</div>'; }
   else { s+='<div style="margin-top:6px" class="note">這一天沒有特別的訊號：'+(Math.abs(ret)<0.01?'小幅波動，多空在觀望。':(ret>0?'溫和上漲，量沒有特別放大，看不出大資金動作。':'溫和下跌，量沒有特別放大，看不出急著出貨。'))+'</div>'; }
   return s;
@@ -512,7 +515,7 @@ function drawChart(){
   var svX=-999,svRow=0; (X.sv||[]).forEach(function(e){ if(e.i<a||e.i>t) return; var cx=x(e.i);
     if(e.k==='harv'){ var hc=e.lvl===2?'#f0883e':'#d29922', ty=Math.max(34,y(X.h[e.i])-4); s+='<polygon points="'+cx+','+ty+' '+(cx-7)+','+(ty-14)+' '+(cx+7)+','+(ty-14)+'" fill="'+hc+'"/><text x="'+cx+'" y="'+(ty-18)+'" text-anchor="middle" fill="'+hc+'" font-size="13" font-weight="700">'+(e.lvl===2?'收割':'留意收割')+'</text>'; return; }
     var hasRb=X.rb.some(function(q){ return q.i===e.i&&(q.k==='stop'||q.k==='buy'||q.k==='try'||q.k==='watch'||q.k==='pbuy'); }), row=(cx-svX<85)?Math.min(svRow+1,2):0; svX=cx; svRow=row;
-    var ry=(hasRb?40:0)+row*32, sc2=e.k==='add'?'#79c0ff':'#2dd4bf', lab2=e.k==='add'?'加碼點':'整理試單', y0=y(X.l[e.i]);
+    var ry=(hasRb?40:0)+row*32, sc2=e.k==='add'?'#79c0ff':(e.k==='rc'?'#a3e635':'#2dd4bf'), lab2=e.k==='add'?'加碼點':(e.k==='rc'?(e.lv==='B'?'站回50':(e.early?'收復20(早)':'收復20')):'整理試單'), y0=y(X.l[e.i]);
     s+='<polygon points="'+cx+','+(y0+3+ry)+' '+(cx-8)+','+(y0+19+ry)+' '+(cx+8)+','+(y0+19+ry)+'" fill="'+sc2+'"/><text x="'+cx+'" y="'+(y0+35+ry)+'" text-anchor="middle" fill="'+sc2+'" font-size="13" font-weight="700">'+lab2+'</text>'; });
   ZL.forEach(function(z){ var tw=z.t.length*12+10; s+='<rect x="'+(pl+2)+'" y="'+(z.y-13)+'" width="'+tw+'" height="18" rx="3" fill="#0b0f14" opacity="0.92"/><text x="'+(pl+7)+'" y="'+(z.y)+'" fill="'+z.c+'" font-size="13" font-weight="700">'+z.t+'</text>'; });
   var lc=X.c[t]; s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(lc)+'" y2="'+y(lc)+'" stroke="#e6edf3" stroke-width="0.8"/>';
@@ -613,7 +616,7 @@ function render(){
   var snapM=ST.snapMsg||''; ST.snapMsg='';
   h+='<div class="row" style="margin-top:8px"><span class="sub">走到：</span><input type="date" id="dt" style="width:150px;min-width:150px" value="'+dstr(X,t)+'" min="'+dstr(X,130)+'" max="'+dstr(X,n-1)+'"><span class="sub">起點：</span><input type="date" id="dst" style="width:150px;min-width:150px" value="'+dstr(X,ST.start)+'" min="'+dstr(X,130)+'" max="'+dstr(X,n-1)+'"></div><div class="note">點日期欄會跳出日曆，選哪天就走到哪天；選到假日或週末會自動改成前一個交易日。'+(snapM?'<br><b>'+snapM+'</b>':'')+'</div></div>';
   h+='<div class="card">'+stripHtml(X,t,cv)+drawChart()+'<div class="leg" style="margin-top:6px"><span><b style="color:#e3b341">━</b> 10 日線</span><span><b style="color:#58a6ff">━</b> 20 日線</span><span><b style="color:#f0883e">━</b> 50 日線</span><span><b style="color:#bc8cff">━</b> 150 日線（≈30 週線）</span><span><b style="color:#f6e58d">▇</b> 主力成本區</span><span><b style="color:#f6e58d">▇</b> 反彈接盤區</span><span><b style="color:#ff8a3d">▇</b> 套牢壓力區</span><span><b style="color:#3fb950">━</b> 支撐</span><span><b style="color:#f85149">━</b> 壓力</span><span><b style="color:#ff6ab0">━</b> 失敗線（停損）</span></div>';
-  h+='<div class="note">圓圈數字＝關鍵 K 棒（圓圈在那根 K 棒上方，用灰色虛線往下指，不是影線；綠＝偏多、紅＝偏空、灰＝中性），說明在下面。右邊的彩色標籤是各條線和區塊的價位（鵝黃＝主力成本區／反彈接盤區上下緣（下跌後反彈時，鵝黃那塊就是低檔承接的成本區）、橘＝套牢壓力區中心、綠＝支撐、紅＝壓力、粉紅＝失敗線），白底的＝<b>目前走到這一天的收盤價（'+f2(X.c[t])+'）</b>；藍三角「止跌」、灰三角「觀察」、紫三角「試單」、金三角「可買／回測買」＝通過檢查的買點；青綠三角「整理試單」＝整理區掃描同一套規則抓到的試單位置（約整體部位 1/3）、淺藍三角「加碼點」＝試單後放量突破整理區前高、黃／橘倒三角「留意收割／收割」＝離 20 日線（或 50 日線）已經拉開約 3／4.5 倍平常一天的波動（空心三角＝當時不是第 2 期的逆勢回測，勉強買）。</div></div>';
+  h+='<div class="note">圓圈數字＝關鍵 K 棒（圓圈在那根 K 棒上方，用灰色虛線往下指，不是影線；綠＝偏多、紅＝偏空、灰＝中性），說明在下面。右邊的彩色標籤是各條線和區塊的價位（鵝黃＝主力成本區／反彈接盤區上下緣（下跌後反彈時，鵝黃那塊就是低檔承接的成本區）、橘＝套牢壓力區中心、綠＝支撐、紅＝壓力、粉紅＝失敗線），白底的＝<b>目前走到這一天的收盤價（'+f2(X.c[t])+'）</b>；藍三角「止跌」、灰三角「觀察」、紫三角「試單」、金三角「可買／回測買」＝通過檢查的買點；青綠三角「整理試單」＝整理區掃描同一套規則抓到的試單位置（約整體部位 1/3）、黃綠三角「收復20／站回50」＝第 2 期的股票從均線下方站上來（標「早」＝還在 50 日線下，只適合更小部位）、淺藍三角「加碼點」＝試單後放量突破整理區前高、黃／橘倒三角「留意收割／收割」＝離 20 日線（或 50 日線）已經拉開約 3／4.5 倍平常一天的波動（空心三角＝當時不是第 2 期的逆勢回測，勉強買）。</div></div>';
   h+='<div class="card"><b>這一天發生什麼</b><div style="margin-top:4px">'+dayText(X,t)+'</div></div>';
   h+='<div class="card"><b>關鍵 K 棒（圖上的圓圈）</b>'+marksHtml()+'</div>';
   h+=reboundHtml(X,t); h+=rbHtml(X,t);
@@ -804,7 +807,7 @@ function scStart(){
   function next(){
     if(SCS.stop||idx>=list.length) return Promise.resolve();
     var tk=list[idx++];
-    return scFetch(0,tk,[]).then(function(X){ SCS.bars[tk]=X; var r=scanOne(X); if(r){ r.sec=SCS.sec[tk]; SCS.res.push(r); } if(!last||X.d[X.d.length-1]>last.d) last={d:X.d[X.d.length-1],f:X.filled}; }).catch(function(e){ SCS.fail.push(tk); }).then(function(){ done++; upd(); return next(); });
+    return scFetch(0,tk,[]).then(function(X){ SCS.bars[tk]=X; var r=scanOne(X); if(r){ r.sec=SCS.sec[tk]; r.rc=scReclaim(X,X.c.length-1); SCS.res.push(r); } if(!last||X.d[X.d.length-1]>last.d) last={d:X.d[X.d.length-1],f:X.filled}; }).catch(function(e){ SCS.fail.push(tk); }).then(function(){ done++; upd(); return next(); });
   }
   upd(); var ps=[],k; for(k=0;k<W;k++) ps.push(next());
   Promise.all(ps).then(function(){ SCS.run=false; $('scgo').textContent='重新掃描'; SCS.last=last; SCS.filter=null; SCS.mode=null; SCS.resNow=SCS.res; scTmInit(); scShow(last); scHistRun(); });
@@ -822,6 +825,48 @@ function scDraw(r){
   for(i=a;i<=endI;i++){ var up=X.c[i]>=X.o[i],col=up?'#3fb950':'#f85149',cx=(i-a+0.5)*st; s+='<line x1="'+cx+'" x2="'+cx+'" y1="'+y(X.h[i])+'" y2="'+y(X.l[i])+'" stroke="'+col+'"/><rect x="'+(cx-st*0.3)+'" y="'+y(Math.max(X.o[i],X.c[i]))+'" width="'+(st*0.6)+'" height="'+Math.max(1,Math.abs(y(X.o[i])-y(X.c[i])))+'" fill="'+col+'"/>'; }
   if(F){ var vx=(lastI-a+0.5)*st+st*0.5; s+='<line x1="'+vx+'" x2="'+vx+'" y1="0" y2="'+H+'" stroke="#58a6ff" stroke-width="1.2"/><text x="'+(vx+3)+'" y="10" fill="#58a6ff" font-size="9">當天</text>'; }
   return s+'</svg>';
+}
+
+// ───────── v0.7 第 2 次：收復訊號（從下面站上 20 日線／站回 50 日線帶量）─────────
+// 為什麼要有：回測買只看「漲上去再回頭碰均線」、整理區掃描只看「窄箱」，都不涵蓋「整理很久之後從均線下面收復」。
+// 依據：Weinstein 第 1→2 期要看站上均線＋量增；Minervini 要求價格在 50 日線上；站回 50 日線的買點要量大於前一天或高於 50 日均量。
+// 門檻（1% 漲幅、8%、12%、1.0 倍量等）全是我訂的，沒驗證；歷史驗證表會用同一批股票對答案。
+function scReclaim(X,t){
+  var c=X.c,h=X.h,l=X.l,o=X.o,v=X.v,n=c.length,i,k; if(t<170||t>=n||!(c[t]>=5)) return null;
+  var m20=scMean(c,t-19,t); if(!(c[t]>m20)) return null;
+  var ret=c[t]/c[t-1]-1, rg=h[t]-l[t]; if(!(rg>0)||ret<0.005||c[t]<l[t]+0.5*rg) return null;   // 當天要收紅、收在當天區間上半部
+  var m150=scMean(c,t-149,t), m150o=scMean(c,t-169,t-20); if(!(m150&&m150o)||!(c[t]>m150&&m150>m150o*1.002)) return null;   // 只做第 2 期
+  var m50=scMean(c,t-49,t), m50p=scMean(c,t-59,t-10);
+  var th=X.thin, tot=0, cn=0; for(i=t-60;i<=t;i++){ var tn=th?th[i]:scThin(scKey(X.d[i])); if(!tn&&v[i]>0){ tot+=v[i]; cn++; } }
+  if(cn<5) return null; var av=tot/cn; if(c[t]*av<5e6) return null;
+  var tnT=th?th[t]:scThin(scKey(X.d[t])), vr=(tnT||v[t]<=0)?null:v[t]/av;
+  var lv=null, early=false;
+  // B：最近 3 天內才站回 50 日線，量大於前一天或高於 50 日均量（半天不算量）
+  if(c[t]>m50&&c[t]<=m50*1.10){ var cr=false; for(k=t-3;k<=t-1;k++){ if(c[k]<=scMean(c,k-49,k)) cr=true; }
+    if(cr&&vr!=null&&(vr>=1.0||(v[t]>v[t-1]&&vr>=0.8))&&ret>=0.01) lv='B'; }
+  // A：第一天站上 20 日線；之前 12 天裡至少 5 天收在 20 日線下（真的在線下待過）；不追（離 20 日線 ≤8%）
+  if(!lv&&c[t-1]<=scMean(c,t-20,t-1)&&ret>=0.01&&c[t]<=m20*1.08){ var bel=0; for(k=t-12;k<=t-1;k++){ if(c[k]<scMean(c,k-19,k)) bel++; }
+    if(bel>=5){ lv='A'; early=!(c[t]>m50); } }
+  if(!lv) return null;
+  var lo5=1e18; for(k=t-4;k<=t;k++) if(l[k]<lo5) lo5=l[k]; var stop=lo5*0.99, risk=(c[t]-stop)/c[t]; if(risk>0.12) return null;   // 停損離收盤超過 12% 不標（和回測買同一個上限）
+  var m5=scMean(c,t-4,t), m5p=scMean(c,t-7,t-3), m10=scMean(c,t-9,t), m10p=scMean(c,t-12,t-3);
+  var st5=(m5<m5p*0.997&&m10<m10p*0.998);
+  return {lv:lv,early:early,price:c[t],stop:stop,risk:risk,vr:vr,m20:m20,m50:m50,st5:st5,dn50:(m50p&&m50<m50p*0.99),tight:(risk>0.10||st5||early),date:X.d[t]};
+}
+function scRcName(r){ return r.lv==='B'?'站回 50 日線帶量':(r.early?'收復 20 日線（提前）':'收復 20 日線'); }
+function rcStats(){
+  var tks=Object.keys(SCS.bars); if(!tks.length) return '';
+  var lastAll=''; tks.forEach(function(tk){ var X=SCS.bars[tk], k=scKey(X.d[X.d.length-1]); if(k>lastAll) lastAll=k; });
+  var cut=scCutKey(lastAll,SCS.span), G=[{nm:'收復 20 日線（還在 50 日線下，提前版）'},{nm:'收復 20 日線（已在 50 日線上）'},{nm:'站回 50 日線＋量'},{nm:'對照：第 2 期的任何一天（不管有沒有訊號）'}];
+  G.forEach(function(g){ g.n=0; g.w=0; g.l=0; g.s=0; g.wb=0; });
+  function tally(g,X,d){ var o=scOut(X,d),j,wb=false; g.n++; if(o===0) g.w++; else if(o===1) g.l++; g.s+=X.c[d+10]/X.c[d]-1; for(j=d+1;j<=d+5;j++){ if(X.c[j]<scMean(X.c,j-19,j)){ wb=true; break; } } if(wb) g.wb++; }
+  tks.forEach(function(tk){ var X=SCS.bars[tk], n=X.c.length, c=X.c, d, lastB=-99; for(d=170;d<n-10;d++){ if(scKey(X.d[d])<cut||!(c[d]>=5)) continue;
+    var m150=scMean(c,d-149,d), m150o=scMean(c,d-169,d-20); if(m150&&m150o&&c[d]>m150&&m150>m150o*1.002) tally(G[3],X,d);
+    var r=scReclaim(X,d); if(!r) continue; if(r.lv==='B'){ if(d-lastB<=3) continue; lastB=d; } tally(G[r.lv==='B'?2:(r.early?0:1)],X,d); } });
+  var pc=function(x,g){ return g.n?Math.round(x/g.n*100)+'%':'-'; }, B=G[3], bd=B.n?(B.w-B.l)/B.n:0;
+  var rows=G.map(function(g){ return '<tr><td>'+g.nm+'</td><td>'+g.n+'</td><td>'+pc(g.w,g)+'</td><td>'+pc(g.l,g)+'</td><td>'+pc(g.n-g.w-g.l,g)+'</td><td>'+(g.n?scPct(g.s/g.n):'-')+'</td><td>'+(g===B?'—':pc(g.wb,g))+'</td></tr>'; }).join('');
+  var vs=G.slice(0,3).map(function(g){ if(g.n<20) return '「'+g.nm+'」只有 '+g.n+' 次，太少，不能下結論'; var df=(g.w-g.l)/g.n-bd; return '「'+g.nm+'」'+(df>0.05?'比對照好（先漲的比先跌的多出約 '+Math.round(df*100)+' 個百分點）':(df<-0.05?'不如對照（比對照差約 '+Math.round(-df*100)+' 個百分點）':'和對照差不多')); });
+  return '<div class="card" style="border:2px solid #a3e635"><b>「收復」訊號可靠嗎？（新）</b><div class="note">目前看的是「'+(SCS.span===12?'最近 12 個月':'完整期間')+'」。訊號當天收盤進場，看後來 10 個交易日「先漲 8%」還是「先跌 7%」；最後一欄＝訊號後 5 天內，收盤又跌回 20 日線下的比例（越高代表越容易假突破）。對照＝同一批股票、同樣在第 2 期的所有日子。</div><div style="overflow-x:auto"><table style="min-width:620px"><tr><td>訊號</td><td>次數</td><td>先漲 8%</td><td>先跌 7%</td><td>持平</td><td>10 天平均</td><td>5 天內跌回 20 日線</td></tr>'+rows+'</table></div><div style="margin-top:6px"><b>白話：</b>'+vs.join('；')+'。</div><div class="note" style="margin-top:4px;line-height:1.7">⚠ 怎麼讀才公平：① 同一檔連續幾天符合會重複算，次數看起來比實際多。② 這批是現在的熱門股，過去結果會被高估。③ 門檻都是我訂的。④ 如果「提前版」不如「已在 50 日線上」，就代表專家說的「等站回 50 日線再進」有道理，走圖會維持把提前版標成更小部位。</div></div>';
 }
 function scCard(r){
   var tn={ready:['快表態','#3fb950'],close:['差一點','#d29922'],early:['還早','#8b949e'],broke:['已突破','#58a6ff']}[r.tier];
@@ -848,6 +893,9 @@ function scShow(last){
   h+=by.ready.length?by.ready.map(scCard).join(''):'<div class="card note">'+(SCS.mode?'這天':'今天')+'沒有任何一檔同時符合「快表態」的條件。看下面的「差一點」。</div>';
   h+='<div class="card" style="border-left:4px solid #d29922"><div class="verdict v-warn" style="font-size:20px">差一點：'+by.close.length+' 檔</div><div class="note">多數條件符合，但缺下影線／量沒縮到位／偏寬等其中一兩項。值得放進觀察，明天再掃。</div></div>';
   h+=by.close.slice(0,25).map(scCard).join(''); if(by.close.length>25) h+='<div class="note">（只顯示得分最高的 25 檔，還有 '+(by.close.length-25)+' 檔）</div>';
+  var rcl=R.filter(function(r){return r.rc;}).sort(function(a,b){ return (a.rc.tight?1:0)-(b.rc.tight?1:0)||a.rc.risk-b.rc.risk; });
+  h+='<div class="card" style="border-left:4px solid #a3e635"><div class="verdict" style="font-size:20px;color:#a3e635">剛收復均線：'+rcl.length+' 檔（新）</div><div class="note">第 2 期的股票，在線下待過一陣子之後，今天第一次站上 20 日線，或剛站回 50 日線且量有跟上。這跟上面的「整理區」是不同型態，條件是我訂的，可不可靠看「歷史：板塊」最下面的驗證表。「提前」＝還在 50 日線下，專家標準是站回 50 日線再進，這種只適合更小部位。</div></div>';
+  h+=rcl.slice(0,30).map(function(r){ var q=r.rc; return '<div class="card" style="border-left:4px solid #a3e635"><div class="row" style="justify-content:space-between"><div><span style="font-size:20px;font-weight:800">'+r.tk+'</span> <span class="note">'+r.sec+'</span></div><div><b style="color:#a3e635">'+scRcName(q)+'</b>　<button class="scv" data-t="'+r.tk+'">看走圖 ▶</button></div></div><div style="margin-top:4px">收 '+q.price.toFixed(2)+'　停損參考 <b>'+q.stop.toFixed(2)+'</b>（約 '+(q.risk*100).toFixed(1)+'%）　量 '+(q.vr==null?'不可比':'是均量的 '+q.vr.toFixed(1)+' 倍')+'</div>'+((q.st5||q.dn50)?'<div style="color:#f0883e;font-size:14px">⚠ '+(q.st5?'5 日線和 10 日線還在往下壓；':'')+(q.dn50?'50 日線還在往下彎':'')+'</div>':'')+'</div>'; }).join(''); if(rcl.length>30) h+='<div class="note">（只顯示 30 檔）</div>';
   if(by.broke.length) h+='<details><summary>已突破整理區（'+by.broke.length+' 檔，不追，只看有沒有放量）</summary>'+by.broke.slice(0,30).map(scCard).join('')+'</details>';
   if(dv.length) h+='<details><summary>價量背離：價格創高但量沒跟上（'+dv.length+' 檔，小心名單）</summary><div class="card note">'+dv.map(function(r){return '<b>'+r.tk+'</b>（'+r.sec+'）：'+r.warn.filter(function(w){return w.indexOf('創近 20')>=0;})[0];}).join('<br>')+'</div></details>';
   if(by.early.length) h+='<details><summary>還早（'+by.early.length+' 檔，不列細節）</summary><div class="card note">'+by.early.map(function(r){return r.tk;}).join('、')+'</div></details>';
@@ -896,7 +944,7 @@ function scAsOf(s){
   if(d0<130){ $('sctm').innerHTML='<span class="err">這天太早：規則需要前面至少約半年的資料，最早只能回到 '+scYmw(X0.d[130])+'。</span>'; return; }
   var key=scKey(X0.d[d0]), res=[];
   tks.forEach(function(tk){ var X=SCS.bars[tk], n=X.c.length, d=-1, q; for(q=n-1;q>=0;q--){ if(scKey(X.d[q])===key){ d=q; break; } if(scKey(X.d[q])<key) break; }
-    if(d<130) return; var r=scanOne(scSlice(X,d)); if(!r) return; r.sec=SCS.sec[tk]; r.full={X:X,d:d}; r.fwd=scFwd(X,d,r); res.push(r); });
+    if(d<130) return; var r=scanOne(scSlice(X,d)); if(!r) return; r.sec=SCS.sec[tk]; r.rc=scReclaim(X,d); r.full={X:X,d:d}; r.fwd=scFwd(X,d,r); res.push(r); });
   SCS.res=res; SCS.filter=null; SCS.mode={key:key,label:scYmw(X0.d[d0]),ts:X0.d[d0],snap:(key!==s)};
   scShow(SCS.last);
 }
@@ -978,6 +1026,7 @@ function scHistRender(){
   else if(Math.abs(V12.k-V24.k)>=2) vd='兩個期間結論不一致（12 個月：'+V12.t+'；完整：'+V24.t+'）。只有一邊好看，常是早期「當時不熱門的股票也被放進名單」造成的，這個結論要打折。';
   else vd='兩個期間結論相近但不明顯（12 個月：'+V12.t+'；完整：'+V24.t+'）。可靠度普通。';
   h+='<div class="card" style="border:2px solid #58a6ff"><b>「名單多」可靠嗎？（兩個期間並排）</b><table style="margin-top:6px"><tr><td></td><td>板塊×交易日數</td><td>之後 10 天比全市場平均多漲（跌）</td><td>其中比市場強的比例</td></tr>'+prow('最近 12 個月：名單多的日子',P12.pool.many)+prow('最近 12 個月：其他日子（對照）',P12.pool.other)+prow('完整：名單多的日子',P24.pool.many)+prow('完整：其他日子（對照）',P24.pool.other)+'</table><div style="margin-top:6px"><b>白話：</b>'+vd+'</div><div class="note" style="margin-top:6px;line-height:1.7">⚠ 連續好幾天的名單其實是同一波，算出來的日子數會比實際獨立事件多很多，所以數字看起來比真實可靠。掃描名單是現在挑的（偏向今年強的股票），過去結果會被高估，越早的日子越明顯。這個「25%」門檻是我訂的。</div></div>';
+  h+=rcStats();
   $('schs').innerHTML=h; scBindSpan('schs');
 }
 
