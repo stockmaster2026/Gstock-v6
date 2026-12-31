@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資日記 v1.2（12/22（二）更新）</title>
+<title>投資日記 v1.2（12/30（三）更新）</title>
 <style>
 :root{--bg:#0b1020;--card:#121a30;--card2:#18223d;--bd:#26335a;--tx:#e8ecf5;--sc:#9aa6c4;--gold:#ffcc5c;--gr:#2fd4a0;--rd:#ff5c7a;--am:#ffb84d;--or:#ff8a4d;--bl:#4aa3ff;--pu:#9b8cff}
 *{box-sizing:border-box}
@@ -119,7 +119,7 @@ ul.fl{margin:6px 0 0 18px;font-size:13.5px;line-height:1.75}
 </style>
 </head>
 <body>
-<header><h1>投資日記<span class="ver">v1.2（12/22（二）更新）</span><span class="ver" id="dver" style="font-size:12px;margin-left:8px"></span></h1></header>
+<header><h1>投資日記<span class="ver">v1.2（12/30（三）更新）</span><span class="ver" id="dver" style="font-size:12px;margin-left:8px"></span></h1></header>
 <div class="wrap">
   <div id="tm"></div>
   <div id="nav"></div>
@@ -321,12 +321,12 @@ function mini(e){
    +'<div class="gl">'+ST_LIST.map(function(s){return '<span'+(s===mk.state?' class="cur"':'')+'>'+s+'</span>'}).join("")+'</div>'
    +moveBox(e)
    +'<div class="mets">'
-   +metCard("S&amp;P 500",mk.spx.c.toLocaleString(),mk.spx.p,rd_.spx||genRead(mk.spx.p,"大盤"))
+   +metCard((mk.spxLabel||"S&amp;P 500"),mk.spx.c.toLocaleString(),mk.spx.p,rd_.spx||genRead(mk.spx.p,"大盤"))
    +metCard("Nasdaq",mk.ndx.c.toLocaleString(),mk.ndx.p,rd_.ndx||genRead(mk.ndx.p,"科技股"))
    +metCard("Dow",mk.dow.c.toLocaleString(),mk.dow.p,rd_.dow||genRead(mk.dow.p,"藍籌"))
    +'<div class="met"><small>VIX（'+mk.vix.prevDate+' 為 '+mk.vix.prev+'）</small><b>'+mk.vix.c+'</b> <span class="'+(mk.vix.c>mk.vix.prev?"dn":"up")+' rd">'+(mk.vix.c>mk.vix.prev?"升高":"回落")+'</span><div class="sub">'+(rd_.vix||(mk.vix.c>=25?"超過 25 通常代表市場緊張":mk.vix.c>=20?"高於 20，還沒回到平靜":"低於 20，市場相對平靜"))+'</div></div>'
    +'</div>'
-   +'<div class="box" style="margin-top:8px">S&amp;P 近 5 日 '+mk.spx5d+'%，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%＝<b>'+mk.state+'（第 '+lvN+' 級／5）</b>：'+(ST_NOTE[mk.state]||'')+'。<br><b>VIX '+mk.vix.c+'</b>（另外看，不併入等級）：'+(mk.vix.c>=30?'恐慌':mk.vix.c>=25?'恐慌升高':mk.vix.c>=20?'偏緊張':'平靜')+'。<br><span class="sub">五級＝平穩（&lt;3%）／小回檔（3～5%）／回檔（5～10%）／修正（10～20%）／熊市（≥20%），只看 S&amp;P 距高點；VIX ≥25 算恐慌升高。這些切線是一般常見的經驗切法，我沒驗證過。高點用 10/6 紀錄收盤 7,818.93。</span></div>'+plainBox(e,"thermo")+'</div>';
+   +'<div class="box" style="margin-top:8px">'+(mk.spxLabel?'SPY':'S&amp;P')+' 近 5 日 '+(mk.spx5d==null?'（今天沒算）':mk.spx5d+'%')+'，距 '+mk.highDate+' 高點約 '+mk.fromHigh+'%＝<b>'+mk.state+'（第 '+lvN+' 級／5）</b>：'+(ST_NOTE[mk.state]||'')+'。<br><b>VIX '+mk.vix.c+'</b>（另外看，不併入等級）：'+(mk.vix.c>=30?'恐慌':mk.vix.c>=25?'恐慌升高':mk.vix.c>=20?'偏緊張':'平靜')+'。<br><span class="sub">五級＝平穩（&lt;3%）／小回檔（3～5%）／回檔（5～10%）／修正（10～20%）／熊市（≥20%），只看 S&amp;P 距高點；VIX ≥25 算恐慌升高。這些切線是一般常見的經驗切法，我沒驗證過。高點用 10/6 紀錄收盤 7,818.93。</span></div>'+plainBox(e,"thermo")+'</div>';
   h+=indexCard(e);
   M.push(h.length);/* 水位 */
   var ss=e.sectors.slice().sort(function(a,b){return b.w-a.w});
@@ -355,7 +355,7 @@ function mini(e){
     if(!arr.length)return;
     h+='<div class="gh" style="color:'+gname[g][1]+'">'+gname[g][0]+'（'+arr.length+'）</div>';
     arr.forEach(function(a){
-      h+='<div class="ab"><span><b>'+a.t+'</b><small>'+a.sec+'</small></span><span class="'+(a.p>=0?"up":"dn")+'">'+(a.p>0?"+":"")+a.p+'%</span><span>'+a.vol+'×</span><span>'+a.pos+'%</span><span>'+a.read+'</span></div>';
+      h+='<div class="ab"><span><b>'+a.t+'</b><small>'+a.sec+'</small></span><span class="'+(a.p>=0?"up":"dn")+'">'+(a.p>0?"+":"")+a.p+'%</span><span>'+a.vol+'×</span><span>'+(isNaN(a.pos)?'—':a.pos+'%')+'</span><span>'+a.read+'</span></div>';
     });
   });
   h+='<div class="fine">量＝今天成交量是 50 日平均的幾倍；位置＝收盤在當天高低區間的哪裡（100% 是最高）。</div>'+plainBox(e,"abn")+'</div>';
