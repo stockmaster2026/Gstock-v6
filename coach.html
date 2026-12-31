@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>走圖教練 v0.7（12/30（三）更新 第 6 次）</title>
+<title>走圖教練 v0.7（12/30（三）更新 第 7 次）</title>
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;--up:#3fb950;--dn:#f85149;--warn:#d29922;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
 .leg span{margin-right:12px;white-space:nowrap;font-size:13px}
 .err{color:var(--dn)}
 </style></head><body><div class="wrap">
-<h1>走圖教練 <small>v0.7（12/30（三）更新 第 6 次）</small></h1>
+<h1>走圖教練 <small>v0.7（12/30（三）更新 第 7 次）</small></h1>
 <div class="sub" id="asof">資料載入中…</div>
 <div class="chips" style="margin:8px 0"><button id="tabC" class="chip on">走圖</button><button id="tabS" class="chip">整理區掃描（新）</button><button id="tabH" class="chip">收割預警（新）</button></div>
 <div id="paneCoach">
@@ -57,7 +57,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
  · 圖上的標記、成本區、支撐壓力、教練的話，都是<b>用規則從價格和成交量自動算出來的</b>，不是我每天每檔手寫，所以會比真人交易員死板，偶爾會標到不重要的棒子。<br>
  · 規則參考 Minervini（趨勢模板、突破要放量、停損不要太深約 7～8%）、Weinstein（30 週線＝約 150 日線、Stage 分期）、Qullamaggie（10／20／50 日線、離均線太遠就別追）。這些我是從網路上整理的二手說明讀來的，<b>沒有逐字對過原書</b>。<br>
  · 所有門檻（1.4 倍量、乖離 4 倍、止跌／買入的條件、失敗線放在支撐下 1%、成本區 30% 內算得出…）是<b>我訂的參考範圍，還沒用資料驗證</b>。<br>
- · <b>v0.7 新增</b>：① 判決下面多一行「現在在哪一步」（觀察／可試單／可加碼／持有／準備收割），並把成本區、壓力、支撐算進停損與賺賠比；② 圖上多了「整理試單」（青綠）、「加碼點」（淺藍）、「留意收割／收割」（黃橘倒三角）；③ 判決下面可點開「部位劇本」；④ 舊的回測買加了 5／10 日線檢查；⑤ 新分頁「收割預警」；⑥ 歷史可切「最近 12 個月」或「完整」，日期都帶年份。<br> · <b>第 2～6 次更新</b>：新增「收復」訊號（停損超過 12% 的不當試單，但會標空心三角並說明原因）；所有驗證表可切「後來 10／20 個交易日」，預設 20（一個波段常要約 20 根 K 棒）（從 20 日線下方站上去、或站回 50 日線帶量），走圖、整理區掃描、歷史驗證表共用同一套規則；圖上是黃綠色三角。<br>
+ · <b>v0.7 新增</b>：① 判決下面多一行「現在在哪一步」（觀察／可試單／可加碼／持有／準備收割），並把成本區、壓力、支撐算進停損與賺賠比；② 圖上多了「整理試單」（青綠）、「加碼點」（淺藍）、「留意收割／收割」（黃橘倒三角）；③ 判決下面可點開「部位劇本」；④ 舊的回測買加了 5／10 日線檢查；⑤ 新分頁「收割預警」；⑥ 歷史可切「最近 12 個月」或「完整」，日期都帶年份。<br> · <b>第 2～7 次更新</b>：新增「收復」訊號（停損超過 12% 的不當試單，但會標空心三角並說明原因）；所有驗證表可切「後來 10／20 個交易日」，預設 20（一個波段常要約 20 根 K 棒）（從 20 日線下方站上去、或站回 50 日線帶量），走圖、整理區掃描、歷史驗證表共用同一套規則；圖上是黃綠色三角。<br>
  · 這是學習和參考，<b>不是買賣訊號</b>。它自己判斷，不依賴 DNA，可以跟其他工具對照。<br>
  · 幾乎不使用瀏覽器儲存空間：資料只放在這一頁的記憶體裡，關掉就沒了；唯一例外是「收割預警」分頁裡你輸入的持股代號（幾百個字元），不會佔共用的 5 MB。
 </div>
@@ -103,7 +103,7 @@ details summary{cursor:pointer;color:var(--blue);margin:6px 0}
  <div id="hvout"></div>
 </div>
 <script>
-var VER="v0.7（12/30（三）更新 第 6 次）";
+var VER="v0.7（12/30（三）更新 第 7 次）";
 var PROXIES=['https://gstock-proxy.cykjas.workers.dev/?url=','https://corsproxy.io/?key=00bcaf2a&url=','https://api.allorigins.win/raw?url=','https://api.codetabs.com/v1/proxy/?quest='];
 var SECT=[{n:'AI 晶片',t:['NVDA','AMD']},{n:'光通訊',t:['COHR','LITE']},{n:'記憶體與儲存',t:['MU','SNDK']},{n:'半導體設備',t:['AMAT','LRCX']},{n:'七巨頭',t:['MSFT','GOOGL']},{n:'AI 電力散熱（發電端）',t:['VST','CEG']},{n:'今天 DNA 與綜合篩選都出現的',t:['CVLT']}];
 var OKD=0.30; // 成本區「算得出來」門檻（沿用 cost-test，我訂的）
@@ -1073,45 +1073,52 @@ function scHabit(X,eps){
   return h+'<div class="note" style="margin-top:6px;line-height:1.7">⚠ 買點定義：被列出後 20 個交易日內第一次收盤站上整理區前高（不看量），這是我訂的，不一定是你實際會進場的位置。名單是現在挑的熱門股，過去結果會偏好看。</div></div>';
 }
 // ───────── v0.7 第 6 次：個股查詢的時間圖（橫向色帶＋標價位＋結果）─────────
+function scMD(ts){ var d=dO(ts); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
+// 每一段第一天之後：先碰到 +8% 還是 −7%（和 scOut 同一規則），記下碰到的那一天；都沒碰到就看第 N 天
+function scEpEnd(X,e){ var n=X.c.length, p0=X.c[e.start], j, H=SCS.hor, lastJ=Math.min(n-1,e.start+H);
+  for(j=e.start+1;j<=lastJ;j++){ if(X.h[j]>=p0*1.08) return {j:j,out:0,p:p0*1.08,done:true}; if(X.l[j]<=p0*0.93) return {j:j,out:1,p:p0*0.93,done:true}; }
+  return {j:lastJ,out:(lastJ-e.start>=H?2:3),p:X.c[lastJ],done:(lastJ-e.start>=H)}; }
 function scEpSvg(X,d0,eps){
-  var n=X.c.length, W=1000, H=480, L=12, R=W-62, T=46, B=H-96, hi=-1e18, lo=1e18, d, i, N=n-d0;
+  var n=X.c.length, W=1000, H=500, L=12, R=W-62, T=50, B=H-100, hi=-1e18, lo=1e18, d, i, N=n-d0;
   for(d=d0;d<n;d++){ if(X.h[d]>hi) hi=X.h[d]; if(X.l[d]<lo) lo=X.l[d]; }
   var pad=(hi-lo)*0.04; hi+=pad; lo-=pad;
   var bw=(R-L)/N, xo=function(k){ return L+(k-d0+0.5)*bw; }, yo=function(p){ return T+(hi-p)/(hi-lo)*(B-T); };
   var fp=function(p){ return p>=100?p.toFixed(0):p.toFixed(2); };
   var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;background:#0b0f14;border-radius:8px;font-family:-apple-system,sans-serif">';
-  // 價格刻度（5 條）
   for(i=0;i<=4;i++){ var pv=lo+(hi-lo)*i/4, yy=yo(pv); s+='<line x1="'+L+'" x2="'+R+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#222b36" stroke-width="1"/><text x="'+(R+6)+'" y="'+(yy+4).toFixed(1)+'" fill="#8b949e" font-size="13">'+fp(pv)+'</text>'; }
-  // 月份刻度
-  var lastM='', first=true;
-  for(d=d0;d<n;d++){ var k=scKey(X.d[d]), m=k.slice(0,7); if(m!==lastM){ lastM=m; var xx=xo(d), yr=k.slice(0,4), mo=+k.slice(5,7); s+='<line x1="'+xx.toFixed(1)+'" x2="'+xx.toFixed(1)+'" y1="'+T+'" y2="'+B+'" stroke="#1a222c" stroke-width="1"/><text x="'+xx.toFixed(1)+'" y="'+(H-8)+'" fill="#8b949e" font-size="12" text-anchor="'+(first?'start':'middle')+'">'+((first||mo===1)?yr+'/'+mo:mo+'月')+'</text>'; first=false; } }
-  // 色帶：這一段被列出的那幾天，高度涵蓋這幾天的最低～最高價
-  eps.forEach(function(e,ix){ var col=e.best===2?'#58a6ff':'#f0883e', x1=xo(e.start)-bw/2, x2=xo(e.end)+bw/2, mx=-1e18, mn=1e18, k;
+  // 月份刻度（年份只標在 1 月；第一個月如果離 1 月太近，年份標在第一個月）
+  var ms=[], lastM=''; for(d=d0;d<n;d++){ var k=scKey(X.d[d]), m=k.slice(0,7); if(m!==lastM){ lastM=m; ms.push({x:xo(d),yr:k.slice(0,4),mo:+k.slice(5,7)}); } }
+  ms.forEach(function(q,ix){ var withYr=(ix===0)||(q.mo===1&&!(ix===1&&ms[1].x-ms[0].x<70)); if(ix===0&&ms.length>1&&ms[1].mo===1&&ms[1].x-ms[0].x<70) withYr=true;
+    var skipYr=(q.mo===1&&ix===1&&ms[1].x-ms[0].x<70); var lab=skipYr?q.mo+'月':(withYr?q.yr+'/'+q.mo:q.mo+'月');
+    s+='<line x1="'+q.x.toFixed(1)+'" x2="'+q.x.toFixed(1)+'" y1="'+T+'" y2="'+B+'" stroke="#1a222c" stroke-width="1"/><text x="'+q.x.toFixed(1)+'" y="'+(H-8)+'" fill="#8b949e" font-size="12" text-anchor="'+(ix===0?'start':'middle')+'">'+lab+'</text>'; });
+  eps.forEach(function(e){ var col=e.best===2?'#58a6ff':'#f0883e', x1=xo(e.start)-bw/2, x2=xo(e.end)+bw/2, mx=-1e18, mn=1e18, k;
     for(k=e.start;k<=e.end;k++){ if(X.h[k]>mx) mx=X.h[k]; if(X.l[k]<mn) mn=X.l[k]; }
     var wd=Math.max(7,x2-x1), xa=(x1+x2)/2-wd/2, ya=yo(mx)-4, yb=yo(mn)+4;
     s+='<rect x="'+xa.toFixed(1)+'" y="'+ya.toFixed(1)+'" width="'+wd.toFixed(1)+'" height="'+(yb-ya).toFixed(1)+'" rx="4" fill="'+col+'" fill-opacity="0.30" stroke="'+col+'" stroke-width="2"/>'; e._xa=xa; e._wd=wd; e._ya=ya; e._yb=yb; });
-  // 價格線
   var pts=[]; for(d=d0;d<n;d++) pts.push(xo(d).toFixed(1)+','+yo(X.c[d]).toFixed(1)); s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#e6edf3" stroke-width="1.8" stroke-linejoin="round"/>';
-  // 結果箭頭＋標籤（標籤用「列」排開，擠不下就只留點，詳情看下面的卡片）
-  var topUsed=[[],[],[]], botUsed=[[],[],[]];
+  var topUsed=[[],[],[],[]], botUsed=[[],[],[],[]];
   function place(used,x0,x1){ var r,q; for(r=0;r<used.length;r++){ var ok=true; for(q=0;q<used[r].length;q++){ if(!(x1<used[r][q][0]||x0>used[r][q][1])){ ok=false; break; } } if(ok){ used[r].push([x0,x1]); return r; } } return -1; }
-  eps.forEach(function(e,ix){ var col=e.best===2?'#58a6ff':'#f0883e', f=e.r&&e.r.fwd, sx=xo(e.start), sy=yo(X.c[e.start]);
-    var d2=Math.min(n-1,e.start+SCS.hor), done=!!(f&&f.k>=SCS.hor), out=f?f.out:3, rc=out===0?'#3fb950':(out===1?'#f85149':'#8b949e');
-    var ex=xo(d2), ey=yo(X.c[d2]), ret=X.c[d2]/X.c[e.start]-1;
-    if(d2>e.start){ s+='<line x1="'+sx.toFixed(1)+'" y1="'+sy.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="'+rc+'" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="5.5" fill="#0b0f14" stroke="'+rc+'" stroke-width="2.5"/>'; }
+  eps.forEach(function(e,ix){ var col=e.best===2?'#58a6ff':'#f0883e', sx=xo(e.start), sy=yo(X.c[e.start]), en=scEpEnd(X,e); e.en=en;
+    var rc=en.out===0?'#3fb950':(en.out===1?'#f85149':'#8b949e'), ex=xo(en.j), ey=yo(en.out<2?en.p:X.c[en.j]);
+    if(en.j>e.start){ s+='<line x1="'+sx.toFixed(1)+'" y1="'+sy.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="'+rc+'" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="5.5" fill="#0b0f14" stroke="'+rc+'" stroke-width="2.5"/>'; }
     s+='<circle cx="'+sx.toFixed(1)+'" cy="'+sy.toFixed(1)+'" r="5.5" fill="'+col+'" stroke="#fff" stroke-width="1.5"/>';
-    // 上方標籤：編號圈＋第一天收盤價
-    var tw=70, tx=Math.min(e._xa,R-tw), r1=place(topUsed,tx-2,tx+tw);
-    if(r1>=0){ var ty=e._ya-12-r1*20; s+='<circle cx="'+(tx+9).toFixed(1)+'" cy="'+ty.toFixed(1)+'" r="9" fill="'+col+'"/><text x="'+(tx+9).toFixed(1)+'" y="'+(ty+4.5).toFixed(1)+'" font-size="12" font-weight="700" fill="#0b0f14" text-anchor="middle">'+(ix+1)+'</text><text x="'+(tx+22).toFixed(1)+'" y="'+(ty+4.5).toFixed(1)+'" font-size="13" fill="'+col+'" font-weight="700">$'+fp(X.c[e.start])+'</text>'; }
-    // 下方標籤：N 天後的結果
-    if(d2>e.start){ var lab=(done?(out===0?'▲ ':(out===1?'▼ ':'－ ')):'未滿 ')+'$'+fp(X.c[d2])+' '+(ret>=0?'+':'')+(ret*100).toFixed(1)+'%', lw=lab.length*7.4+8, bx=Math.min(R-lw,Math.max(L,ex-lw/2)), r2=place(botUsed,bx-2,bx+lw);
-      if(r2>=0){ s+='<text x="'+bx.toFixed(1)+'" y="'+(Math.max(ey,e._yb)+20+r2*17).toFixed(1)+'" font-size="13" font-weight="700" fill="'+rc+'">'+lab+'</text>'; } } });
+    var tw=104, tx=Math.min(e._xa,R-tw), r1=place(topUsed,tx-2,tx+tw);
+    if(r1>=0){ var ty=e._ya-12-r1*20; s+='<circle cx="'+(tx+9).toFixed(1)+'" cy="'+ty.toFixed(1)+'" r="9" fill="'+col+'"/><text x="'+(tx+9).toFixed(1)+'" y="'+(ty+4.5).toFixed(1)+'" font-size="12" font-weight="700" fill="#0b0f14" text-anchor="middle">'+e.no+'</text><text x="'+(tx+22).toFixed(1)+'" y="'+(ty+4.5).toFixed(1)+'" font-size="12.5" fill="'+col+'" font-weight="700">'+scMD(X.d[e.start])+' $'+fp(X.c[e.start])+'</text>'; }
+    if(en.j>e.start){ var lab=(en.out===0?'▲ ':(en.out===1?'▼ ':(en.out===2?'－ ':'未滿 ')))+scMD(X.d[en.j])+' $'+fp(en.out<2?en.p:X.c[en.j]), lw=lab.length*7.2+8, bx=Math.min(R-lw,Math.max(L,ex-lw/2)), r2=place(botUsed,bx-2,bx+lw);
+      if(r2>=0){ s+='<text x="'+bx.toFixed(1)+'" y="'+(Math.max(ey,e._yb)+20+r2*17).toFixed(1)+'" font-size="12.5" font-weight="700" fill="'+rc+'">'+lab+'</text>'; } } });
   s+='</svg>';
   return s;
 }
+function scEpTable(X,eps){
+  var SG={1:'第 1 期（打底）',2:'第 2 期（上升）',3:'第 3 期（高檔）',4:'第 4 期（下降）'};
+  var rows=eps.map(function(e){ var en=e.en||scEpEnd(X,e), st=e.r&&e.r.stage, p0=X.c[e.start], pe=en.out<2?en.p:X.c[en.j], ret=pe/p0-1;
+    var rs=en.out===0?'<b style="color:#3fb950">先漲 8%</b>':(en.out===1?'<b style="color:#f85149">先跌 7%</b>':(en.out===2?'<b style="color:#8b949e">持平</b>':'<b style="color:#8b949e">還不滿 '+SCS.hor+' 天</b>'));
+    return '<tr><td><b>'+e.no+'</b></td><td style="white-space:nowrap">'+scYmw(X.d[e.start])+(e.end!==e.start?'<br>～ '+scYmw(X.d[e.end]):'')+'</td><td>'+p0.toFixed(2)+'</td><td'+(st===4?' style="color:#f85149"':'')+'>'+(st?SG[st]:'-')+'</td><td style="white-space:nowrap">'+scYmw(X.d[en.j])+'</td><td>'+pe.toFixed(2)+' ('+(ret>=0?'+':'')+(ret*100).toFixed(1)+'%)</td><td>'+rs+'</td></tr>'; }).join('');
+  return '<div style="overflow-x:auto;margin-top:8px"><table style="min-width:640px;font-size:14px"><tr><td>段</td><td>被列出的日期</td><td>第一天收盤</td><td>當時趨勢</td><td>結果日（先碰到門檻那天，沒碰到＝第 '+SCS.hor+' 天）</td><td>價位（相對第一天）</td><td>結果</td></tr>'+rows+'</table></div><div class="note">「當時趨勢」是用 150 日線簡化判斷的（價格在線上且線往上＝第 2 期上升；價格在線下且線往下＝第 4 期下降，標紅）。整理區掃描本身不挑趨勢，走圖的「整理試單」才只在第 2 期標。</div>';
+}
 function scEpLegend(){ var sw=function(c,t){ return '<span style="white-space:nowrap;margin-right:14px"><span style="display:inline-block;width:22px;height:11px;background:'+c+';opacity:.55;border:2px solid '+c+';border-radius:3px;vertical-align:-1px"></span> '+t+'</span>'; };
   var ln=function(c,t){ return '<span style="white-space:nowrap;margin-right:14px"><span style="display:inline-block;width:22px;border-top:3px dashed '+c+';vertical-align:3px"></span> '+t+'</span>'; };
-  return '<div class="note" style="line-height:2.1;margin-top:6px">'+sw('#58a6ff','亮藍色帶＝快表態的那幾天')+sw('#f0883e','亮橘色帶＝差一點的那幾天')+'<br><span style="margin-right:14px">● 實心點＝這一段第一天的收盤（旁邊寫價錢，圈圈裡的數字＝第幾段，對應下面每段的說明）</span><br><span style="margin-right:14px">○ 空心點＝第一天之後 '+SCS.hor+' 個交易日的收盤（寫價錢和漲跌）</span><br>'+ln('#3fb950','先漲 8%（▲）')+ln('#f85149','先跌 7%（▼）')+ln('#8b949e','持平（－）或還不滿 '+SCS.hor+' 天（未滿）')+'<br>白線＝收盤價；右邊是價格刻度，下面是月份。結果以「先碰到 +8% 還是 −7%」為準，標籤上的漲跌是 '+SCS.hor+' 天後的實際漲跌，兩者可能不同。</div>'; }
+  return '<div class="note" style="line-height:2.1;margin-top:6px">'+sw('#58a6ff','亮藍色帶＝快表態的那幾天')+sw('#f0883e','亮橘色帶＝差一點的那幾天')+'<br><span style="margin-right:14px">● 實心點＝這一段第一天的收盤（旁邊寫價錢，圈圈裡的數字＝第幾段，對應下面每段的說明）</span><br><span style="margin-right:14px">○ 空心點＝第一天之後，股價先碰到 +8% 或 −7% 的那一天（寫日期和價位）；兩個都沒碰到就標第 '+SCS.hor+' 個交易日的收盤</span><br>'+ln('#3fb950','先漲 8%（▲）')+ln('#f85149','先跌 7%（▼）')+ln('#8b949e','持平（－）或還不滿 '+SCS.hor+' 天（未滿）')+'<br>白線＝收盤價；右邊是價格刻度，下面是月份。圖上日期是月/日，完整日期（含星期、年）在下面的表格。</div>'; }
 function scStockEps(tk,X){
   var n=X.c.length, d, eps=[], cur=null, codes=[], flaggedDays=0, cut=scCutKey(scKey(X.d[n-1]),SCS.span), d0=130, _cy=CURY, h='';
   while(d0<n-1&&scKey(X.d[d0])<cut) d0++;
@@ -1123,7 +1130,7 @@ function scStockEps(tk,X){
   var oc=[0,0,0,0]; eps.forEach(function(e){ var r0=scanOne(X,e.start); r0.full={X:X,d:e.start}; r0.fwd=scFwd(X,e.start,r0); r0.sec=SCS.sec[tk]||''; e.r=r0; oc[r0.fwd?r0.fwd.out:3]++; });
   eps.forEach(function(e,ix){ e.no=ix+1; });
   var sv=scEpSvg(X,d0,eps);
-  h=scSpanBar()+'<div class="card"><b>'+tk+'</b> <span class="note">'+(SCS.sec[tk]||'')+'　資料到 '+scYmw(X.d[n-1])+'</span><div style="margin-top:6px">'+(SCS.span===12?'最近 12 個月':'完整期間')+'（'+scYmw(X.d[d0])+' 起，約 '+N+' 個交易日）裡，<b>有 '+eps.length+' 段</b>時間符合「整理區、回到 20 日線附近」，共 '+flaggedDays+' 天被列出。</div>'+(eps.length?'<div style="margin-top:4px">每一段從第一天算，後來 '+SCS.hor+' 個交易日：先漲 8% 的 <b>'+oc[0]+'</b> 段、先跌 7% 的 <b>'+oc[1]+'</b> 段、持平 <b>'+oc[2]+'</b> 段'+(oc[3]?'、還不滿 '+SCS.hor+' 天 '+oc[3]+' 段':'')+'。段數少就只是這一檔的個案，不能代表規則。</div>':'')+'<div style="margin-top:8px">'+sv+''+scEpLegend()+'</div></div>';
+  h=scSpanBar()+'<div class="card"><b>'+tk+'</b> <span class="note">'+(SCS.sec[tk]||'')+'　資料到 '+scYmw(X.d[n-1])+'</span><div style="margin-top:6px">'+(SCS.span===12?'最近 12 個月':'完整期間')+'（'+scYmw(X.d[d0])+' 起，約 '+N+' 個交易日）裡，<b>有 '+eps.length+' 段</b>時間符合「整理區、回到 20 日線附近」，共 '+flaggedDays+' 天被列出。</div>'+(eps.length?'<div style="margin-top:4px">每一段從第一天算，後來 '+SCS.hor+' 個交易日：先漲 8% 的 <b>'+oc[0]+'</b> 段、先跌 7% 的 <b>'+oc[1]+'</b> 段、持平 <b>'+oc[2]+'</b> 段'+(oc[3]?'、還不滿 '+SCS.hor+' 天 '+oc[3]+' 段':'')+'。段數少就只是這一檔的個案，不能代表規則。</div>':'')+'<div style="margin-top:8px">'+sv+''+scEpLegend()+(eps.length?scEpTable(X,eps):'')+'</div></div>';
   if(eps.length) h+=scHabit(X,eps);
   if(!eps.length) h+='<div class="card note">這一檔在這段期間沒有任何一天符合條件。可以在下面輸入日期，看它某一天的條件各自過不過。</div>';
   eps.slice().reverse().slice(0,15).forEach(function(e){ h+='<div class="sec" style="margin-top:12px;font-size:14px"><b>第 '+e.no+' 段　'+scYmw(X.d[e.start])+(e.end!==e.start?' ～ '+scYmw(X.d[e.end]):'')+'</b>：被列出 '+e.days+' 天，最高等級「'+(e.best===2?'快表態':'差一點')+'」（下面是這一段第一天的情況）</div>'+scCard(e.r); });
